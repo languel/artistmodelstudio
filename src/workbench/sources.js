@@ -1,5 +1,5 @@
 /**
- * Sources: the project's named streams (a camera, an image or video from Assets, an animated image),
+ * Sources: the project's named streams (a camera, an image, video or sound file from Assets, an animated image),
  * shared by every scene and board, reached from code by name: source('cam').
  *
  * Each source is sampled (continuous: every frame; interval: every N seconds; hold: once) into a
@@ -17,6 +17,8 @@ import { micLive } from './micSource.js';
 import { boardLive } from './boardSource.js';
 import { timelineLive } from './timelineSource.js';
 import { soundLive, signalAtTake } from './soundSource.js';
+import { audioFileLive } from './audioFileSource.js';
+import { midiLive } from './midiSource.js';
 import { setSignalProvider } from '../process/keyframes.js';
 
 const KEY = 'ams_sources_v1';
@@ -64,7 +66,7 @@ export class Sources {
   async add({ kind, assetId, name, sampling = 'continuous', interval = 2, url, mediaKind, meta, lazy = false, boardId }) {
     const asset = kind === 'asset' ? await this.app.assetStore.get(assetId) : null;
     if (kind === 'asset' && !asset) throw new Error('No such asset');
-    const d = { name: this.uniqueName(name || (kind === 'camera' ? 'cam' : kind === 'mic' ? 'mic' : kind === 'sound' ? 'sound' : String(asset?.title || 'source').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'source')), kind, ...(assetId ? { assetId } : {}), ...(boardId ? { boardId } : {}), ...(url ? { url, mediaKind, ...(meta ? { meta } : {}) } : {}), ...(lazy ? { lazy: true } : {}), sampling, interval };
+    const d = { name: this.uniqueName(name || (kind === 'camera' ? 'cam' : kind === 'mic' ? 'mic' : kind === 'midi' ? 'midi' : kind === 'sound' ? 'sound' : String(asset?.title || 'source').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24) || 'source')), kind, ...(assetId ? { assetId } : {}), ...(boardId ? { boardId } : {}), ...(url ? { url, mediaKind, ...(meta ? { meta } : {}) } : {}), ...(lazy ? { lazy: true } : {}), sampling, interval };
     this.defs.push(d);
     this.save();
     if (lazy) return d.name;   // a lazy stream starts when a board that shows it is on screen and big enough (see wake)
@@ -96,7 +98,9 @@ export class Sources {
     if (e) e.sampler = new SourceSampler({ mode: d.sampling, interval: d.interval });
     if (e && ('loop' in patch || 'in' in patch || 'out' in patch)) { e.live?.setLoop?.(d.loop); e.live?.setRange?.(d.in, d.out); }
     if (e && 'volume' in patch) e.live?.setVolume?.(d.volume ?? 0);
-    if (e && 'speed' in patch) e.live?.setRate?.(d.speed ?? 1);   // playback speed: a GIF or video only (a camera is live)
+    if (e && 'speed' in patch) e.live?.setRate?.(d.speed ?? 1);
+    if (e && 'range' in patch) e.live?.setScale?.(d.range);   // a MIDI source: 127 (MIDI's own values) or 1 (0..1)
+    if (e && 'deviceId' in patch) e.live?.setDevice?.(d.deviceId);   // playback speed: a GIF or video only (a camera is live)
     this.save();
   }
 
@@ -106,6 +110,10 @@ export class Sources {
     this.entries.set(d.name, e);
     if (d.kind === 'camera') e.live = await LiveSource.webcam();
     else if (d.kind === 'mic') e.live = await micLive();
+    else if (d.kind === 'midi') {   // MIDI in: controllers and notes (docs/sources-parity.md); sketches that read `midi` get it too
+      e.live = await midiLive({ deviceId: d.deviceId || '', range: d.range ?? 127 });
+      e.live.onMessage = data => { if (this.list.find(x => x.kind === 'midi')?.name === d.name) this.app.frames?.sendMidi?.(data, e.live.range); };
+    }
     else if (d.kind === 'sound') e.live = soundLive(this.app);   // the take's sound at the playhead
     else if (d.kind === 'board') e.live = boardLive(this.app, d.boardId);   // a board's picture, live
     else if (d.kind === 'timeline') e.live = timelineLive(this.app, d.cameraId || null);   // the sequence at the playhead
@@ -114,6 +122,7 @@ export class Sources {
       const a = d.kind === 'url' ? { blob: await fetch(d.url).then(r => { if (!r.ok) throw new Error(`The address answered ${r.status}`); return r.blob(); }) } : await this.app.assetStore.get(d.assetId);
       if (!a?.blob) throw new Error('its asset is gone');
       if (a.blob.type.startsWith('video/')) e.live = await LiveSource.video(URL.createObjectURL(a.blob));
+      else if (a.blob.type.startsWith('audio/')) e.live = await audioFileLive(URL.createObjectURL(a.blob));   // a sound file: its spectrum is the picture
       else {
         e.live = await LiveSource.animated(a.blob).catch(() => null);
         if (!e.live) {
@@ -128,6 +137,7 @@ export class Sources {
       }
     }
     e.live?.setRate?.(d.speed ?? 1);
+    if (e.live?.kind === 'audio' && d.volume == null) { d.volume = 0.8; this.save(); }   // a sound file is there to be heard
     e.live?.setVolume?.(d.volume ?? 0);   // muted unless raised
     // A clip cut from a long film waits at its in point (a paused first frame there).
     const vd = e.live?.video?.duration;
@@ -296,20 +306,32 @@ export class Sources {
         return m.data[Math.max(0, Math.min(m.h - 1, Math.floor(v * m.h))) * m.w + Math.max(0, Math.min(m.w - 1, Math.floor(u * m.w)))] || 0;
       },
       // A microphone: its loudness now (0..1) and n loudness values from low to high pitch (0 for any other source).
-      get level() { return e.live?.kind === 'mic' || e.live?.kind === 'sound' ? e.live.level : 0; },
-      bands: n => (e.live?.kind === 'mic' || e.live?.kind === 'sound' ? e.live.bands(n) : new Array(n || 8).fill(0)),
-      // The sound source (the take's sound at the playhead) also knows: onset (a hit just happened), bass, mid, treble, centroid (brightness),
+      get level() { return e.live?.kind === 'mic' || e.live?.kind === 'sound' || e.live?.kind === 'audio' || e.live?.kind === 'midi' ? e.live.level : 0; },
+      // MIDI (src/workbench/midiSource.js): controllers, notes and bend, in MIDI's own values or 0..1 (the source's range).
+      cc: (n, ch) => (e.live?.kind === 'midi' ? e.live.cc(n, ch) : 0),
+      note: (n, ch) => (e.live?.kind === 'midi' ? e.live.note(n, ch) : 0),
+      get notes() { return e.live?.kind === 'midi' ? e.live.notes : []; },
+      recent: ms => (e.live?.kind === 'midi' ? e.live.recent(ms) : []),
+      get bend() { return e.live?.kind === 'midi' ? e.live.bend : 0; },
+      get last() { return e.live?.kind === 'midi' ? e.live.last : null; },
+      get range() { return e.live?.kind === 'midi' ? e.live.range : 1; },
+      raw: (kind, n, ch) => (e.live?.kind === 'midi' ? e.live.raw(kind, n, ch) : 0),
+      unit: (kind, n, ch) => (e.live?.kind === 'midi' ? e.live.unit(kind, n, ch) : 0),
+      get onNote() { return e.live?.onNote || null; },
+      set onNote(f) { if (e.live?.kind === 'midi') e.live.onNote = typeof f === 'function' ? f : null; },
+      bands: n => (e.live?.kind === 'mic' || e.live?.kind === 'sound' || e.live?.kind === 'audio' ? e.live.bands(n) : new Array(n || 8).fill(0)),
+      // The sound source (the take's sound at the playhead) and a sound file also know: onset (a hit just happened), bass, mid, treble, centroid (brightness),
       // pitch, clarity, pitchHz, spectrum(n) (the FFT) and signal(name: also fft0..fft63, band0..band7); all 0..1 except pitchHz (0 for any other source).
-      get onset() { return e.live?.kind === 'sound' ? e.live.onset : 0; },
-      get bass() { return e.live?.kind === 'sound' ? e.live.bass : 0; },
-      get mid() { return e.live?.kind === 'sound' ? e.live.mid : 0; },
-      get treble() { return e.live?.kind === 'sound' ? e.live.treble : 0; },
-      get centroid() { return e.live?.kind === 'sound' ? e.live.centroid : 0; },
-      get pitch() { return e.live?.kind === 'sound' ? e.live.pitch : 0; },       // the note, 0..1 on a log scale (60 Hz to 1 kHz); holds through a gap
-      get clarity() { return e.live?.kind === 'sound' ? e.live.clarity : 0; },   // how sure it is there is one pitch (0..1)
-      get pitchHz() { return e.live?.kind === 'sound' ? e.live.pitchHz : 0; },   // the frequency now (0 when there is none)
-      spectrum: n => (e.live?.kind === 'sound' ? e.live.spectrum(n) : new Array(n || 64).fill(0)),
-      signal: nm => (e.live?.kind === 'sound' ? e.live.signal(nm) : nm === 'level' && e.live?.kind === 'mic' ? e.live.level : 0),
+      get onset() { return e.live?.kind === 'sound' || e.live?.kind === 'audio' ? e.live.onset : 0; },
+      get bass() { return e.live?.kind === 'sound' || e.live?.kind === 'audio' ? e.live.bass : 0; },
+      get mid() { return e.live?.kind === 'sound' || e.live?.kind === 'audio' ? e.live.mid : 0; },
+      get treble() { return e.live?.kind === 'sound' || e.live?.kind === 'audio' ? e.live.treble : 0; },
+      get centroid() { return e.live?.kind === 'sound' || e.live?.kind === 'audio' ? e.live.centroid : 0; },
+      get pitch() { return e.live?.kind === 'sound' || e.live?.kind === 'audio' ? e.live.pitch : 0; },       // the note, 0..1 on a log scale (60 Hz to 1 kHz); holds through a gap
+      get clarity() { return e.live?.kind === 'sound' || e.live?.kind === 'audio' ? e.live.clarity : 0; },   // how sure it is there is one pitch (0..1)
+      get pitchHz() { return e.live?.kind === 'sound' || e.live?.kind === 'audio' ? e.live.pitchHz : 0; },   // the frequency now (0 when there is none)
+      spectrum: n => (e.live?.kind === 'sound' || e.live?.kind === 'audio' ? e.live.spectrum(n) : new Array(n || 64).fill(0)),
+      signal: nm => (e.live?.kind === 'sound' || e.live?.kind === 'audio' || e.live?.kind === 'midi' ? e.live.signal(nm) : nm === 'level' && e.live?.kind === 'mic' ? e.live.level : 0),
       pixels: (w, h) => {
         const out = new Float32Array(w * h * 3);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = rgb((x + 0.5) / w, (y + 0.5) / h); const i = (y * w + x) * 3; out[i] = c[0]; out[i + 1] = c[1]; out[i + 2] = c[2]; }

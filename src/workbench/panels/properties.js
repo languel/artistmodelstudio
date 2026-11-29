@@ -258,7 +258,7 @@ export function mountProperties(el, app, { compact = false } = {}) {
         time.textContent = pos ? (pos.duration ? `${t(pos.time)} / ${t(pos.duration)} · ${pos.frame}/${pos.frames}` : `${pos.frame + 1}/${pos.frames}`) : '—';
         if (play.dataset.state !== (playing ? 'pause' : 'play')) { play.dataset.state = playing ? 'pause' : 'play'; play.innerHTML = icon(playing ? 'pause' : 'play'); play.title = playing ? 'Pause' : 'Play'; }
         if (playing && speed.value !== String(sp)) speed.value = String(sp);
-        const st = app.mediaState(mediaName), has = app.sources.entries.get(mediaName)?.live?.kind === 'video' && st.sound !== false;
+        const st = app.mediaState(mediaName), has = /^(video|audio)$/.test(app.sources.entries.get(mediaName)?.live?.kind) && st.sound !== false;
         loopBtn.innerHTML = icon(st.loop ? 'repeat' : 'repeatOff'); loopBtn.title = st.loop ? 'Looping: click to stop at the end' : 'Stops at the end: click to loop';
         loopBtn.classList.toggle('on', st.loop);
         const ranged = st.inP > 0 || st.outP < 1, dur = st.pos?.duration;

@@ -865,6 +865,25 @@ export class Workbench {
     return [...boardsOf(this.store.doc)].reverse().find(b => !b.hidden && wx >= b.x && wx <= b.x + b.width && wy >= b.y && wy <= b.y + b.height) || null;
   }
 
+  /** The board under the pointer (not a frame), else the active one: what Ctrl+Enter and Ctrl+. act on. */
+  boardUnderPointer() {
+    const p = this.pointerClient;
+    if (p) {
+      const [wx, wy] = this.canvas.toWorld(...this.canvas.local({ clientX: p[0], clientY: p[1] }));
+      const b = [...boardsOf(this.store.doc)].reverse().find(x => !x.hidden && !isFrame(x) && wx >= x.x && wx <= x.x + x.width && wy >= x.y && wy <= x.y + x.height);
+      if (b) return b;
+    }
+    return boardById(this.store.doc, this.activeBoard || MAIN);
+  }
+
+  /** Play (on) or stop (off) the board under the pointer, for performing: no toggling, so a key pressed twice does no harm. */
+  runBoardUnderPointer(on) {
+    const b = this.boardUnderPointer();
+    if (!b) return;
+    if (this.isBoardLive(b.id) !== on) this.toggleBoardRun(b.id);
+    this.log(`${on ? 'Play' : 'Stop'}: “${b.title || 'board'}”.`);
+  }
+
   /** A scene as studio JSON on the clipboard: paste it (Cmd+V) in any browser or tab and it opens as a new scene. */
   async copyScene(id = this.scenes.list.active) {
     const doc = await this.scenes.docOf(id);
@@ -1551,6 +1570,9 @@ export class Workbench {
     this.scoreOverlay = new ScoreOverlay(this);   // and shows them: travelers, lit events
     this.modularOverlay = new ModularOverlay(this);   // the modular synth on the canvas, live: playheads, scopes, the sound on its cables
     this.physics = new PhysicsStudio(this);   // boards with physics on: their marks fall, roll and swing (src/physics)
+    // Where the pointer last was (screen), for the keys that act on the board under it (Ctrl+Enter plays it, Ctrl+. stops it).
+    this.pointerClient = null;
+    window.addEventListener('pointermove', e => { this.pointerClient = [e.clientX, e.clientY]; }, { capture: true, passive: true });
     this.shortcuts = new Shortcuts(this);
     this.userActions = new UserActions(this);   // (the keys and clicks you make, and what they do: View → Show user actions)
     this.registerPanels();
@@ -1723,8 +1745,8 @@ export class Workbench {
     // the one you have for it already, or a new one at the middle of the view. (It is not put under
     // the main board: the asset card's reference button does that.)
     const isDrawing = a.program?.type === 'ams-process' || a.program?.actions;
-    if (!isDrawing && (a.kind === 'video' || /^(video|image)\//.test(a.blob?.type || ''))) { await this.previewAsset(a); return; }
-    if (a.kind === 'audio' || a.kind === 'text') { this.docks.open('timeline'); this.log(`Drag “${a.title}” onto the Timeline (or the canvas, for text).`); return; }
+    if (!isDrawing && (a.kind === 'video' || /^(video|image|audio)\//.test(a.blob?.type || ''))) { await this.previewAsset(a); return; }   // (a sound file too: its spectrum, playing; drag it onto the Timeline for a clip)
+    if (a.kind === 'text') { this.docks.open('timeline'); this.log(`Drag “${a.title}” onto the Timeline (or the canvas, for text).`); return; }
     if (a.kind === 'take' && a.program?.clips) { await this.openTake(a.id); return; }
     if (a.kind === 'script' && a.program?.cues) { this.script.register(a.program); this.script.play(a.program.id); return; }
     if (a.kind === 'walkthrough' && a.program?.steps) { await this.walkthroughs.loadUser(); this.walkthroughs.start(a.program.id); return; }
@@ -1792,7 +1814,7 @@ export class Workbench {
     let i = 0;
     for (const a of assets) {
       let name = this.sources.list.find(d => d.kind === 'asset' && d.assetId === a.id)?.name;
-      if (!name) { name = await this.sources.add({ kind: 'asset', assetId: a.id }); if (this.sources.entries.get(name)?.live?.kind === 'video') this.sources.update(name, { speed: 0 }); }
+      if (!name) { name = await this.sources.add({ kind: 'asset', assetId: a.id }); if (/^(video|audio)$/.test(this.sources.entries.get(name)?.live?.kind)) this.sources.update(name, { speed: 0 }); }
       const b = await this.placeSource(name, [(i % cols) * gx + 1300, Math.floor(i / cols) * gy + 100], { go: false });
       this.store.updateBoard(b.id, { title: a.title });
       i++;
@@ -1916,7 +1938,7 @@ export class Workbench {
     if (!name) {
       name = await this.sources.add({ kind: 'asset', assetId: a.id });
       // GIFs play as they arrive; a movie waits (on its first frame) for the player's play.
-      if (this.sources.entries.get(name)?.live?.kind === 'video') this.sources.update(name, { speed: 0 });
+      if (/^(video|audio)$/.test(this.sources.entries.get(name)?.live?.kind)) this.sources.update(name, { speed: 0 });
       const dur = this.sources.entries.get(name)?.live?.video?.duration, d = a.meta?.defaults;
       if (dur && (d?.in != null || d?.out != null)) this.sources.update(name, { in: (d.in ?? 0) / dur, out: (d.out ?? dur) / dur });
     }
@@ -2214,7 +2236,7 @@ export class Workbench {
   async placeSource(name, at, { go = true } = {}) {
     // Its shape comes from its picture: a video's once it has one (its canvas starts as a placeholder).
     await this.sources.whenReady([name], 5000);
-    const video = this.sources.entries.get(name)?.live?.video;
+    const live = this.sources.entries.get(name)?.live, video = live?.kind === 'video' ? live.video : null;   // (a sound file's element has no picture)
     for (let i = 0; video && !video.videoWidth && i < 50; i++) await new Promise(r => setTimeout(r, 100));
     const view = this.sources.view(name), long = 800;
     const dm = this.sources.def(name)?.meta || {};
@@ -2649,7 +2671,7 @@ export class Workbench {
       this.canvas.select([el.id]);
       return;
     }
-    if (a.kind === 'audio') { this.log('Sound goes on the Timeline: drag it there.'); this.docks.open('timeline'); return; }
+    if (a.kind === 'audio' || /^audio\//.test(a.blob?.type || '')) { if (!a.blob) throw new Error('This sound has no file'); await this.previewAsset(a, at); return; }   // a source (on the Timeline it is a clip)
     if (a.kind === 'stream' && a.meta?.stream) { await this.streamAsset(a, at); return; }
     // A clip or an animated GIF: a source, a board showing it and its controls.
     if (a.kind === 'video' || /^video\//.test(a.blob?.type || '') || a.blob?.type === 'image/gif') { await this.previewAsset(a, at); return; }

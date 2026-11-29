@@ -69,7 +69,7 @@ export function defaultCommands(app) {
     cmd('panel.properties', 'Panels', 'Properties', ['alt+;'], () => app.docks.open('properties'), { global: true }),
     cmd('view.present', 'View', 'Present the boards', ['mod+alt+p'], () => app.present()),
     cmd('view.perform', 'View', 'Perform: the active board alone, filling the screen, running, with no interface (Esc leaves; Ctrl+Opt+F: whole board or fill)', ['ctrl+alt+p', 'mod+alt+shift+p'], () => app.perform(), { global: true }),
-    cmd('ui.all', 'View', 'Zen mode: hide all the interface, leaving only the drawing (again to bring it back)', ['alt+z', 'mod+.'], () => app.toggleZen(), { global: true }),
+    cmd('ui.all', 'View', 'Zen mode: hide all the interface, leaving only the drawing (again to bring it back)', ['alt+z', ...(IS_MAC ? ['mod+.'] : [])], () => app.toggleZen(), { global: true }),
     cmd('view.theme', 'View', 'Dark / light theme', ['alt+shift+d'], () => app.toggleTheme()),
     cmd('ui.perf', 'View', 'Show / hide the performance readout (fps, redraw time)', [], () => app.togglePerf()),
     cmd('ui.boardPerf', 'View', 'Show / hide performance under boards (runs, code and fit time, source and sketch fps)', [], () => app.toggleBoardPerf()),
@@ -89,6 +89,8 @@ export function defaultCommands(app) {
     cmd('sm.undo', 'Board', 'Stop motion: remove the last frame', ['alt+backspace'], () => { const b = app.stopmotionFor(); if (b) app.stopmotion.remove(b.id, app.stopmotion.state(b.id).at); }),
     cmd('sm.prev', 'Board', 'Stop motion: back a frame', ['alt+shift+arrowleft'], () => { const b = app.stopmotionFor(); if (b) { app.stopmotion.stop(b.id, false); app.stopmotion.step(b.id, -1); } }),
     cmd('sm.next', 'Board', 'Stop motion: forward a frame', ['alt+shift+arrowright'], () => { const b = app.stopmotionFor(); if (b) { app.stopmotion.stop(b.id, false); app.stopmotion.step(b.id, 1); } }),
+    cmd('board.play', 'Board', 'Play the board under the pointer (else the active one), for performing', [IS_MAC ? 'ctrl+enter' : 'mod+enter'], () => app.runBoardUnderPointer(true), { code: true }),
+    cmd('board.stop', 'Board', 'Stop (pause) the board under the pointer (else the active one), for performing', [IS_MAC ? 'ctrl+.' : 'mod+.'], () => app.runBoardUnderPointer(false), { code: true }),
     cmd('board.next', 'View', 'Next board (PageDown), as in a presentation: from the active board down the list, whatever the mode', ['alt+arrowright', 'pagedown'], () => app.stepBoard(1)),
     cmd('board.prev', 'View', 'Previous board (PageUp)', ['alt+arrowleft', 'pageup'], () => app.stepBoard(-1)),
     cmd('view.toggle', 'View', 'Picture / process view', ['\\'], () => app.setViewMode(app.view.mode === 'picture' ? 'process' : 'picture')),
@@ -187,7 +189,7 @@ export class Shortcuts {
     const typing = e.target.closest?.('input, textarea, select, [contenteditable], .cm-editor');
     const c = this.find(combo);
     if (!c) return;
-    if (typing && !c.global) return;
+    if (typing && !c.global && !(c.code && e.target.closest?.('.cm-editor'))) return;   // (code: works in a code editor too, for live coding)
     e.preventDefault();
     try { const r = c.run(); r?.catch?.(err => this.app.log(err.message, 'error')); } catch (err) { this.app.log(err.message, 'error'); }
   }

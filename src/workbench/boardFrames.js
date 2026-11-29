@@ -27,6 +27,7 @@ import { createCodeEditor } from './codeEditor.js';
 import { runScript } from '../process/script.js';
 import { icon } from './icons.js';
 import { rangeOf } from '../process/stopmotion.js';
+import { parseMidi, midiState, midiReader } from './midiSource.js';
 // p5.js for sketches, bundled with the studio as plain text (no network needed; the package does not
 // export the file by name), loaded when a sketch first runs.
 const loadP5 = () => import('../../node_modules/p5/lib/p5.min.js?raw').then(m => m.default);
@@ -125,6 +126,13 @@ function frameDoc(kind, code, token, board, p5Source = '', files = {}, perf = fa
   // to high), spectrum (32), wave (64 samples, -1..1), steps (a sequencer's name or kind → the step it plays), notes (the notes since the last
   // message: { note, velocity, module, kind, channel }), last (the last note), count; patch.onNote = n => … runs for each. (wave: scaled to its peak)
   window.patch = { on: false, level: 0, bass: 0, mid: 0, treble: 0, bands: [0, 0, 0, 0, 0, 0, 0, 0], spectrum: new Array(32).fill(0), wave: new Array(64).fill(0), steps: {}, notes: [], last: null, count: 0, onNote: null };
+  // MIDI from the studio's MIDI source (sent while a sketch reads it): midi.cc(7), midi.note(60), midi.notes, midi.bend, midi.signal('cc.1.7'),
+  // midi.onNote = n => …; MIDI's own values (0..127) unless the source is set to 0..1. The same code as source('midi') (midiSource.js).
+  const __midi = (() => { ${parseMidi.toString()}
+${midiState.toString()}
+${midiReader.toString()}
+ const live = { range: 127, onNote: null }, st = midiState(); return { live, st, parse: parseMidi, reader: midiReader(st, live) }; })();
+  window.midi = __midi.reader;
   window.__ctl = (k, f) => { ctlSet[k] = f; if (k in ctlVals) f(ctlVals[k]); };
   // p5.js code reads windowWidth and windowHeight; so may any sketch here (the board's size), to be copied as it is.
   ${kind === 'p5' ? '' : "Object.defineProperties(window, { windowWidth: { get: () => innerWidth, configurable: true }, windowHeight: { get: () => innerHeight, configurable: true } });"}
@@ -136,7 +144,7 @@ function frameDoc(kind, code, token, board, p5Source = '', files = {}, perf = fa
     const bare = !e.altKey && !e.ctrlKey && !e.metaKey;
     // PageUp and PageDown (and Alt with the arrows) step through the boards from inside a sketch too; so do the arrows while presenting.
     const step = (bare && (e.key === 'PageUp' || e.key === 'PageDown' || (present && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')))) || (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'));
-    if (!((e.altKey && (e.ctrlKey || e.metaKey)) || e.key === 'Escape' || step || (holdKeys && (e.key === 'h' || e.key === 'H') && bare))) return;
+    if (!((e.altKey && (e.ctrlKey || e.metaKey)) || ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'Enter' || e.key === '.')) || e.key === 'Escape' || step || (holdKeys && (e.key === 'h' || e.key === 'H') && bare))) return;
     parent.postMessage({ amsFrame: token, type: 'hotkey', ev: { key: e.key, code: e.code, keyCode: e.keyCode, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, shiftKey: e.shiftKey } }, '*');
   }, true);
   // How large the board is shown, as the pixel ratio: a canvas drawn at it stays sharp when the board is enlarged (Perform, zoom).
@@ -192,6 +200,11 @@ function frameDoc(kind, code, token, board, p5Source = '', files = {}, perf = fa
       const P = window.patch;
       Object.assign(P, d.s); P.notes = d.notes || [];
       for (const n of P.notes) { P.last = n; P.count++; try { P.onNote?.(n); } catch (err) { console.error(err); } }
+    }
+    if (d.type === 'midi') {
+      __midi.live.range = d.range === 1 ? 1 : 127;
+      const m = __midi.parse(d.data);
+      if (__midi.st.apply(m) && m.type === 'note') { try { __midi.live.onNote?.({ note: m.number, velocity: __midi.live.range === 1 ? m.value : m.raw, channel: m.channel }); } catch (err) { console.error(err); } }
     }
     if (d.type === 'input' && d.ev) { try { replay(d.ev); } catch { /* an event the sketch cannot take */ } }
     if (d.type === 'run') { if (d.on && held) { const q = held; held = null; q.forEach(cb => raf0(cb)); } else if (!d.on && !held) held = []; }
@@ -380,6 +393,8 @@ export class BoardFrames {
   /** The modular synth's live state to every running sketch that reads it (`patch.level`, `patch.onNote`…). */
   sendPatch(msg) { for (const f of this.frames.values()) if (f.wantsPatch && f.running && f.iframe) { try { f.iframe.contentWindow?.postMessage({ amsFrame: f.token, type: 'patch', ...msg }, '*'); } catch { /* gone */ } } }
   wantsPatch() { for (const f of this.frames.values()) if (f.wantsPatch && f.running) return true; return false; }
+  /** A MIDI message (bytes) from the MIDI source to every running sketch that reads `midi`. */
+  sendMidi(data, range) { for (const f of this.frames.values()) if (f.wantsMidi && f.running && f.iframe) { try { f.iframe.contentWindow?.postMessage({ amsFrame: f.token, type: 'midi', data, range }, '*'); } catch { /* gone */ } } }
   setPresenting(on) { for (const f of this.frames.values()) { try { f.iframe?.contentWindow?.postMessage({ amsFrame: f.token, type: 'present', on: Boolean(on) }, '*'); } catch { /* gone */ } } }
 
   holdKeys(id, on) { const f = this.frames.get(id); try { f?.iframe?.contentWindow?.postMessage({ amsFrame: f.token, type: 'holdkeys', on: Boolean(on) }, '*'); } catch { /* gone */ } }
@@ -455,6 +470,7 @@ export class BoardFrames {
     const files = Object.fromEntries(wanted.filter(n => this.files[n]).map(n => [n, this.files[n]]));
     if (!f.running || f.code !== inst.sig || f.size !== `${b.width}x${b.height}`) {
       f.code = inst.sig; f.vals = { ...inst.values, ...(this.app.player?.ctlValuesFor?.(b.id) || {}) }; f.size = `${b.width}x${b.height}`; f.running = true; f.errors = [];
+      f.wantsMidi = /\bmidi\s*\.\s*(cc|note|notes|recent|bend|level|last|range|raw|unit|signal|onNote)\b/.test(code);   // (only sketches that read the MIDI source are sent it)
       f.wantsPatch = /\bpatch\s*\.\s*(on|level|bass|mid|treble|bands|spectrum|wave|steps|notes|last|count|onNote)\b/.test(code);   // (only sketches that read the modular synth are sent it)
       f.iframe?.remove();
       const iframe = document.createElement('iframe');
@@ -835,7 +851,7 @@ export class BoardFrames {
     if (spd > 0 && sel.value !== String(spd)) sel.value = String(spd);
     // Volume, for a clip that can have sound (a GIF or a silent clip has none): muted until raised.
     const st = this.app.mediaState(b.source), vol = el.querySelector('.vol');
-    vol.hidden = !(live?.kind === 'video' && st.sound !== false);
+    vol.hidden = !((live?.kind === 'video' || live?.kind === 'audio') && st.sound !== false);
     if (!vol.hidden) {
       const mb = vol.querySelector('button'), muted = st.volume <= 0;
       if (mb.dataset.state !== (muted ? 'mute' : 'volume')) { mb.dataset.state = muted ? 'mute' : 'volume'; mb.innerHTML = f.icons[muted ? 'mute' : 'volume']; mb.title = muted ? 'Unmute' : 'Mute'; }
