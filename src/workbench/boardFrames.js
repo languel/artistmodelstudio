@@ -128,10 +128,14 @@ function frameDoc(kind, code, token, board, p5Source = '', files = {}, perf = fa
   window.patch = { on: false, level: 0, bass: 0, mid: 0, treble: 0, bands: [0, 0, 0, 0, 0, 0, 0, 0], spectrum: new Array(32).fill(0), wave: new Array(64).fill(0), steps: {}, notes: [], last: null, count: 0, onNote: null };
   // MIDI from the studio's MIDI source (sent while a sketch reads it): midi.cc(7), midi.note(60), midi.notes, midi.bend, midi.signal('cc.1.7'),
   // midi.onNote = n => …; MIDI's own values (0..127) unless the source is set to 0..1. The same code as source('midi') (midiSource.js).
-  const __midi = (() => { ${parseMidi.toString()}
-${midiState.toString()}
-${midiReader.toString()}
- const live = { range: 127, onNote: null }, st = midiState(); return { live, st, parse: parseMidi, reader: midiReader(st, live) }; })();
+  // The production bundle can rename the functions. Bind their source to stable names inside the frame.
+  const __midi = (() => {
+    const parse = (${parseMidi.toString()});
+    const createState = (${midiState.toString()});
+    const createReader = (${midiReader.toString()});
+    const live = { range: 127, onNote: null }, st = createState();
+    return { live, st, parse, reader: createReader(st, live) };
+  })();
   window.midi = __midi.reader;
   window.__ctl = (k, f) => { ctlSet[k] = f; if (k in ctlVals) f(ctlVals[k]); };
   // p5.js code reads windowWidth and windowHeight; so may any sketch here (the board's size), to be copied as it is.
