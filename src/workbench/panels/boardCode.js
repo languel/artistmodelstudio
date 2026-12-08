@@ -41,7 +41,10 @@ export function mountBoardCode(root, app) {
     out.classList.remove('error'); editor.markError(null);
     out.textContent = `${res.marks} mark${res.marks === 1 ? '' : 's'}${res.logs?.length ? ` · ${res.logs.join(' · ')}` : ''}`;
   };
-  const editor = createCodeEditor(host, { value: '', onRun: run, onStop: () => app.frames.stopWalzer(id), onNotice: note => app.log?.(note), onChange: () => {
+  const editor = createCodeEditor(host, { value: '', onRun: run, onStop: () => app.frames.stopWalzer(id), onFontSize: codeFontSize => {
+    if (kindOf() !== 'walzer') return false;
+    app.store.updateBoard(id, { codeFontSize });
+  }, onNotice: note => app.log?.(note), onChange: () => {
     if (loading) return;
     clearTimeout(timer);
     if (kindOf() !== 'drawing') { if (kindOf() === 'p5' || kindOf() === 'three') app.frames?.ctl?.(id, editor.value); timer = setTimeout(save, 400); return; }
@@ -54,6 +57,7 @@ export function mountBoardCode(root, app) {
   // a snippet under its own name.
   const snippetSelect = b => {
     const kind = boardKind(b), { builtin, user } = snippetsFor(kind);
+    const short = builtin.filter(x => !x.longForm), long = builtin.filter(x => x.longForm);
     const opt = (value, label) => h('option', { value }, label);
     const sel = h('select', { class: 'wb-select wb-snippets', title: 'Snippets: start this board from one (Cmd+Z undoes it). “Save” keeps this code as a snippet named after the board', onchange: async () => {
       const v = sel.value; sel.value = ''; sel.blur();
@@ -65,7 +69,8 @@ export function mountBoardCode(root, app) {
       editor.value = sn.code; editor.focus();
     } },
       opt('', '{ } Snippets'),
-      builtin.length ? h('optgroup', { label: 'Built in' }, ...builtin.map(x => opt(x.id, x.title))) : null,
+      short.length ? h('optgroup', { label: 'Built in' }, ...short.map(x => opt(x.id, x.title))) : null,
+      long.length ? h('optgroup', { label: 'Long compositions' }, ...long.map(x => opt(x.id, x.title))) : null,
       user.length ? h('optgroup', { label: 'Yours' }, ...user.map(x => opt(x.id, x.title))) : null,
       h('optgroup', { label: 'Keep' }, opt('save', `Save as “${b.title}”`), ...user.map(x => opt(`rm:${x.id}`, `Remove “${x.title}”`))));
     return sel;

@@ -205,7 +205,7 @@ A **project** holds **scenes**, and a scene holds **boards**. It is enough to wr
   - **The main board** is the old artboard at the origin, so every older drawing, score and training record is unchanged.
   - **Editing boards.** Drag out more with the Board tool. In Select or Board mode, drag a selected board by its border or drag a visible title to move the board and its marks. Resize from any corner. The opposite corner stays fixed on movable boards. The main board keeps its origin. Corner handles match the selection outline and take the accent color on hover.
   - **Board title.** The title switch in Board Properties hides the name, number and play/pause glyph together. Use **Ctrl+Enter** to play and **Ctrl+.** to stop the board under the pointer on macOS.
-  - **Canvas navigation over boards.** Hold **Option** while scrolling with two fingers to pan the canvas. Hold **Option** while pinching to zoom the canvas at the pointer.
+  - **Canvas navigation over boards.** Hold **Option** while scrolling with two fingers to pan the canvas. Hold **Option** while pinching to zoom the canvas at the pointer. A pinch over a codeboard zooms the canvas without a modifier.
   - **Which board a mark is on:** marks belong to the board they are drawn on. Outside the boards is the **blackboard**: kept, but in no board's picture.
   - **Training** uses the board marked with the dot in the Boards panel.
 - **Board code** (Code → Board): a board's own score, run with the board as its artboard. Each run replaces its last run's marks, so the board is live while you edit or move its sliders.
@@ -704,7 +704,15 @@ Choose **Walzer** in **Code → Board**. Write labeled patterns directly in the 
 
 The sounding notes and instrument tokens light up in the editor. The highlights follow the evaluated source and clear while the draft differs. Open **Snippets** for ambient swells, minimalist phasing, breakcore, drum & bass, IDM, lounge and nu jazz, or a Balkan 7/8 pattern. The demos use built-in synth voices. Sample-based scripts can fetch recordings the first time they play.
 
-**Properties → Board → Code Style** applies to Walzer and linked Code boards. Toggle the toolbar, line numbers, folding and diagnostic marks. Choose a transparent background and a per-board text theme. With diagnostic marks hidden, Walzer still checks the script when you run it. **Alt/Option+Shift+F** formats and **Alt/Option+Shift+M** minifies the selection or the whole script. Both shortcuts work with the toolbar hidden, and both preserve Walzer's string literals.
+The **Long compositions** group contains three originals of about 3½ minutes. Start at the beginning of the Timeline and set the scene tempo and signature to the values in the script, since tempo is shared across the scene.
+
+| Composition | Timing | Sections |
+| --- | --- | --- |
+| [Shifted Cells](../examples/walzer/shifted-cells.music.js) | 128 BPM, 4/4 | Statement, gradual phasing, a held-chord interlude, cross-accents, return and coda |
+| [Night Bus](../examples/walzer/night-bus.music.js) | 174 BPM, 4/4 | Pad intro, two-step drop, sparse tunnel passage, breakdown, heavier second drop and outro |
+| [Crooked Courtyard](../examples/walzer/crooked-courtyard.music.js) | 144 BPM, 7/8 | Gaida-style drone, 2+2+3 dance, kaval replies, a tapan break and a final dance |
+
+**Properties → Board → Code Style** applies to Walzer and linked Code boards. Toggle the toolbar, line numbers, folding and diagnostic marks. Choose a transparent background, a per-board text theme, and a font size down to 0.5 px. The font shortcuts adjust the focused codeboard’s size. With diagnostic marks hidden, Walzer still checks the script when you run it. **Alt/Option+Shift+F** formats and **Alt/Option+Shift+M** minifies the selection or the whole script. Both shortcuts work with the toolbar hidden, and both preserve Walzer's string literals.
 
 Walzer audio plays in the served studio. Standalone HTML and offline film exports omit the Walzer soundtrack.
 
@@ -714,7 +722,7 @@ All the code editors (board, brush, sculpt, selection, clip) share these, and **
 - **Format** (Alt+Shift+F): the selection, or all the code, with Prettier (studio code keeps its no-semicolon style). **Minify** (Alt+Shift+M): whitespace and comments go, the comments that make controls stay and each control keeps a line of its own, so a minimized sketch still has its sliders. Both are also buttons in the code panel's header. They load the first time they are used.
 - **Code help** (on by default; Settings → Code editor → Code help): in p5.js, three.js and Walzer boards, completion and hover docs from the libraries' own types (TypeScript's language service in a worker; `ams` and `ams.params` are known too). The files are built into `public/lang/` by `npm run lang` (also run before `dev` and `build`; not committed) and fetched the first time a sketch is edited. Nothing is sent anywhere.
 - Ligatures (->, !=, ... drawn as one shape) are off, so a run of dots or dashes shows as many characters as it has; Settings → Code editor → Ligatures turns them on, and Font picks the editor's font (any installed on the computer, or one by name). Alt+Z wraps or unwraps long lines. **Colour dots** (Settings → Code editor): a dot before every colour written in the code (`#hex`, `rgb()`, `hsl()`, `0x…`) opens the picker; a colour that has a control already (`/* color */`, `/* palette */`) keeps that one.
-- Cmd+Shift +/− changes the text size in code editors only; Cmd+Enter runs; Cmd+/ comments; Settings also has indent, line numbers, wrapping and where controls are shown.
+- **Cmd+=** and **Cmd+−** zoom the canvas. With a code editor focused, **Cmd+Shift+=** and **Cmd+Shift+−** adjust the code font size; Cmd+Enter runs; Cmd+/ comments; Settings also has indent, line numbers, wrapping and where controls are shown.
 
 **HTML and p5.js** run in sandboxed frames over their boards, with a bridge to the studio, `window.ams`:
 - `innerWidth` and `innerHeight`: the board's size, and the same names in any browser, page, IDE preview, three.js or p5.js sketch, so code moves in and out without changes (they are what p5.js's `windowWidth` and `windowHeight` read, and those work here too, in every kind of board). `ams.width`, `ams.height` and `ams.board` say the same;
