@@ -127,4 +127,4 @@ Quick start: pick **Reference Fitter** as the engine, choose a reference in the 
 
 MIT © 2026 Artist Model Studio (artmost) contributors. Exported sketches vendor p5.js (LGPL-2.1) and p5.brush (MIT) unmodified; the built-in score sound is jzz and jzz-synth-tiny (MIT) with g200kg's webaudio-tinysynth (MIT); three.js is MIT; bundled reference images are public domain (see `fixtures/references/*/sources.json`).
 
-Walzer runs in the browser through its AudioWorklet and WASM engine. The build copies the engine, MIT license and third-party notices to `walzer/` in the served studio. Sample-based scripts can load recordings from Walzer's upstream library. See the shipped notices for those samples.
+Walzer runs in the browser through its AudioWorklet and WASM engine. Clean installs use the pinned upstream npm archive in `vendor/`; the lockfile records its original SHA-512 integrity. The build copies the engine, MIT license and third-party notices to `walzer/` in the served studio. Sample-based scripts can load recordings from Walzer's upstream library. See the shipped notices for those samples.

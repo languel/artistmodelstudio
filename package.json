@@ -45,7 +45,7 @@
     "prettier": "^3.9.10",
     "terser": "^5.51.2",
     "three": "^0.187.0",
-    "walzerjs": "0.1.0"
+    "walzerjs": "file:vendor/walzerjs-0.1.0.tgz"
   },
   "devDependencies": {
     "@types/p5": "^1.7.7",
