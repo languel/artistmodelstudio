@@ -36,7 +36,7 @@ export function mountCode(root, app) {
       h('button', { class: `wb-icon-btn${v.lineNumbers ? ' on' : ''}`, title: v.lineNumbers ? 'Hide line numbers' : 'Show line numbers', html: icon('lineNumbers'), onclick: () => setCodeView({ lineNumbers: !v.lineNumbers }) }),
       h('button', { class: 'wb-icon-btn', title: `${tip} (click for the next)`, html: icon(ic), onclick: () => setCodeView({ sliders: SLIDERS[(i + 1) % SLIDERS.length][0] }) }),
       h('button', { class: 'wb-icon-btn', title: 'Format the selection, or all the code (Alt+Shift+F)', html: icon('format'), onclick: () => activeCodeEditor()?.format() }),
-      h('button', { class: 'wb-icon-btn', title: 'Minimize the selection, or all the code (Alt+Shift+M)', html: icon('minimize'), onclick: () => activeCodeEditor()?.minimize() }));
+      h('button', { class: 'wb-icon-btn', title: 'Minify the selection, or all the code (Alt+Shift+M)', html: icon('minimize'), onclick: () => activeCodeEditor()?.minimize() }));
     for (const el of Object.values(views)) el.classList.toggle('sliders-preview', v.sliders === 'preview');
   };
   onCodeView(drawToggles);

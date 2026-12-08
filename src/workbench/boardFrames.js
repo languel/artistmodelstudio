@@ -1,3 +1,5 @@
+import { canMinify } from './codeTools.js';
+import { compilerText, usesWalzer, walzerFrame, WalzerBoard } from './walzer.js';
 /**
  * Boards that hold documents and programs, drawn over the canvas: a DOM layer that follows the
  * camera and places each one at its board (after underscores' livecode nodes, with the board as
@@ -16,7 +18,7 @@
  *   await ams.frame(name)                a source's current picture (an ImageBitmap)
  * Marks drawn on a document board stay visible over it (annotations).
  */
-import { boardsOf, boardKind, boardById, findBoard, MAIN, opacityOf, blendOf, cssBlend } from '../process/boards.js';
+import { boardsOf, boardKind, boardById, findBoard, MAIN, opacityOf, blendOf, cssBlend, codeThemeOf, hasTransparentCode } from '../process/boards.js';
 import { renderMarkdown, esc } from '../process/markdown.js';
 import { renderToCanvas } from '../process/render.js';
 import { collectThree, threeLoader } from '../process/threeModules.js';
@@ -154,6 +156,20 @@ function frameDoc(kind, code, token, board, p5Source = '', files = {}, perf = fa
   // How large the board is shown, as the pixel ratio: a canvas drawn at it stays sharp when the board is enlarged (Perform, zoom).
   let ratio = ${Math.max(1, Number(scale) || 1)};
   try { Object.defineProperty(window, 'devicePixelRatio', { get: () => ratio, configurable: true }); } catch { /* keep the browser's */ }
+  // Wheel and Safari pinch gestures don't bubble out of the iframe.
+  let cameraPinch = false;
+  for (const type of ['wheel', 'gesturestart', 'gesturechange', 'gestureend']) {
+    addEventListener(type, e => {
+      if (type === 'gesturestart') cameraPinch = e.altKey;
+      if (type === 'wheel' ? !e.altKey : !cameraPinch) return;
+      if (type === 'gestureend') cameraPinch = false;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      parent.postMessage({ amsFrame: token, type: 'camera-gesture', gesture: type,
+        x: e.clientX / innerWidth, y: e.clientY / innerHeight,
+        deltaX: e.deltaX, deltaY: e.deltaY, ctrlKey: e.ctrlKey, metaKey: e.metaKey, scale: e.scale }, '*');
+    }, { capture: true, passive: false });
+  }
   let fwd = false;
   for (const t of ['pointermove', 'pointerdown', 'pointerup', 'mousemove', 'mousedown', 'mouseup', 'click', 'wheel', 'keydown', 'keyup']) {
     addEventListener(t, e => {
@@ -242,6 +258,7 @@ function frameDoc(kind, code, token, board, p5Source = '', files = {}, perf = fa
     frame: name => ask('frame', { name })
   });
 })();`;
+  const soundBridge = kind === 'html' && usesWalzer(code) ? `<script>(${walzerFrame.toString()})(${JSON.stringify(token)})</script>` : '';
   const style = `html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}canvas{display:block;width:100%!important;height:100%!important;object-fit:contain}`;   // a canvas of another size than the board: fitted whole
   // A lesson written for a page expects its elements (#stage to draw in, #tabs #panel #tree for its controls, #hud, #inset):
   // a three.js board that asks for them by id gets them, the controls in a small floating column.
@@ -251,7 +268,7 @@ function frameDoc(kind, code, token, board, p5Source = '', files = {}, perf = fa
     ? `${scaffold}<script>${bridge}</script><script>window.__amsFiles = ${JSON.stringify(files).replace(/</g, '\\u003c')};</script><script type="application/json" id="three-modules">${JSON.stringify(threeMods?.modules || {}).replace(/</g, '\\u003c')}</script><script type="module">${threeLoader(token)}</script>`
     : kind === 'p5'
     ? `<script>${bridge}</script><script>${p5Source.replace(/<\/script/gi, '<\\/script')}</script>${usesP5Sound(code) ? `<script crossorigin="anonymous" src="${P5_SOUND_URL}"></script>` : ''}<script>${fileLoader(files)}</script>${/\bml5\./.test(code) ? '<script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/ml5@1/dist/ml5.min.js"></script>' : ''}<script>${code.replace(/<\/script/gi, '<\\/script')}</script>`
-    : `<script>${bridge}</script>${code}`;
+    : `<script>${bridge}</script>${soundBridge}${code}`;
   return `<!doctype html><html><head><meta charset="utf-8"><style>${style}</style></head><body>${body}</body></html>`;
 }
 
@@ -303,10 +320,10 @@ export class BoardFrames {
     if (sig !== this.titles) { this.titles = sig; this.relink(); }
     for (const b of boardsOf(doc)) {
       const kind = boardKind(b);
-      if (kind === 'drawing' || kind === 'frame' || b.hidden || !(this.canvas.boardOnScreen(b, 0.05) || this.app.outputs?.wants(b.id) || this.renderWants?.has(b.id))) continue;   // (a board sent to an output runs off screen too)
+      if (kind === 'drawing' || kind === 'frame' || b.hidden || !(this.canvas.boardOnScreen(b, 0.05) || (!b.paused && (kind === 'walzer' || (kind === 'html' && usesWalzer(b.code)))) || this.app.outputs?.wants(b.id) || this.renderWants?.has(b.id))) continue;   // (a board sent to an output runs off screen too)
       seen.add(b.id);
       let f = this.frames.get(b.id);
-      if (f && f.kind !== kind) { f.el.remove(); f = null; }
+      if (f && f.kind !== kind) { this.release(b.id, f); f = null; }
       if (!f) { f = this.create(b, kind); this.frames.set(b.id, f); }
       this.refresh(f, b);
       // The board's zoom changed enough to matter: the sketch draws at the new pixel ratio.
@@ -395,6 +412,10 @@ export class BoardFrames {
   /** Ask a board's sketch to pass H and Shift+H to the studio (Perform's controls), or not. */
   /** Tell every running sketch whether the boards are being presented (its arrow keys then step the presentation). */
   /** The modular synth's live state to every running sketch that reads it (`patch.level`, `patch.onNote`…). */
+  silenceWalzer() { for (const f of this.frames.values()) f.walzer?.panic(); }
+
+  syncWalzer() { for (const f of this.frames.values()) f.walzer?.clock(); }
+
   sendPatch(msg) { for (const f of this.frames.values()) if (f.wantsPatch && f.running && f.iframe) { try { f.iframe.contentWindow?.postMessage({ amsFrame: f.token, type: 'patch', ...msg }, '*'); } catch { /* gone */ } } }
   wantsPatch() { for (const f of this.frames.values()) if (f.wantsPatch && f.running) return true; return false; }
   /** A MIDI message (bytes) from the MIDI source to every running sketch that reads `midi`. */
@@ -407,6 +428,7 @@ export class BoardFrames {
   sendPipe(f) { try { f.iframe.contentWindow?.postMessage({ amsFrame: f.token, type: 'pipe', on: Boolean(this.pipes?.has(f.id) || this.taps?.get(f.id)?.size) }, '*'); } catch { /* gone */ } }
 
   release(id, f) {
+    f.walzer?.dispose();
     this.frames.delete(id);
     clearTimeout(f.timer); clearInterval(f.liveTimer); f.smTap?.(); f.editor?.destroy(); f.panel?.destroy();
     if ((f.kind === 'p5' || f.kind === 'three') && f.running) { this.snap(f); setTimeout(() => f.el.remove(), 400); }   // its last picture first
@@ -425,6 +447,11 @@ export class BoardFrames {
     if (f.kind === 'player') { this.refreshPlayer(f, b); return; }
     if (f.kind === 'playlist') { this.refreshPlaylist(f, b); return; }
     if (f.kind === 'stopmotion') { this.refreshStopmotion(f, b); return; }
+    if (f.kind === 'walzer') {
+      this.refreshCode(f, { ...b, of: b.id });
+      this.refreshWalzer(f, b);
+      return;
+    }
     if (f.kind === 'code') { this.refreshCode(f, b); return; }
     if (f.kind === 'markdown') {
       if (f.code !== code || f.version !== this.linkVersion) {
@@ -436,7 +463,10 @@ export class BoardFrames {
       return;
     }
     // html and p5: a sandboxed frame. p5 runs while the board is live and on screen.
-    const run = f.kind === 'html' || this.app.isBoardActive?.(b.id, b);
+    const sound = f.kind === 'html' && usesWalzer(code);
+    if (f.walzer && (!sound || b.paused)) { f.walzer.dispose(); f.walzer = null; }
+    if (sound && !b.paused && !f.walzer) f.walzer = new WalzerBoard(this.app, f);
+    const run = f.kind === 'html' ? (!sound || !b.paused) : this.app.isBoardActive?.(b.id, b);
     const interactive = (this.app.activeBoard || MAIN) === b.id;
     f.el.classList.toggle('interactive', interactive);
     if (!run) {
@@ -485,7 +515,8 @@ export class BoardFrames {
       f.perf = Boolean(this.app.perfWanted?.(b));
       iframe.srcdoc = frameDoc(f.kind, code, f.token, b, this.p5Source, files, f.perf, f.threeMods, this.seeds.get(b.id) ?? null, f.vals, f.scaleSent = this.pixelRatioFor(), Boolean(this.renderMode));
       f.iframe = iframe;
-      iframe.addEventListener('load', () => { this.sendPipe(f); this.sendForward(f); });   // (an output may be waiting for it)
+      iframe.addEventListener('load', () => { this.sendPipe(f); this.sendForward(f);
+        if (f.walzer) compilerText().then(text => { if (f.iframe === iframe) f.walzer?.clock(text); }).catch(err => f.walzer?.error(err)); });   // (an output may be waiting for it)
       f.el.append(iframe);
       this.app.outputs?.reload(b.id, iframe.srcdoc);   // (a window showing it starts again with it)
     }
@@ -529,24 +560,29 @@ export class BoardFrames {
    * sketch changes as you type), and what changes that board's code from elsewhere (a slider, the Code panel) shows here.
    */
   refreshCode(f, b) {
-    const target = b.of ? boardById(this.app.store.doc, b.of) : null;
+    const target = f.kind === 'walzer' ? b : b.of ? boardById(this.app.store.doc, b.of) : null;
     const tk = target ? boardKind(target) : null;
-    const lang = { three: 'three', p5: 'p5', html: 'html', markdown: 'markdown', drawing: 'ams' }[tk] || 'p5';
+    const lang = { walzer: 'walzer', three: 'three', p5: 'p5', html: 'html', markdown: 'markdown', drawing: 'ams' }[tk] || 'p5';
     f.of = b.of;
     f.el.classList.toggle('interactive', (this.app.activeBoard || MAIN) === b.id);
-    const code = target?.code || '';
+    const code = (tk === 'walzer' ? target.walzerDraft ?? target.code : target?.code) || '';
+    const run = () => {
+      if (f.tk === 'walzer') { clearTimeout(f.timer); f.dirty = false; this.runWalzer(f.of, f.editor.value); }
+      else this.restart(f.of);
+    };
     if (!f.editor) {
       f.el.classList.add('wb-code-board');
-      const head = document.createElement('div'); head.className = 'wb-cb-head';
+      const head = f.toolbar = document.createElement('div'); head.className = 'wb-cb-head';
       f.name = document.createElement('span'); f.name.className = 'wb-cb-name';
       const mk = (glyph, title, fn) => { const x = document.createElement('button'); x.className = 'wb-icon-btn'; x.title = title; x.innerHTML = icon(glyph); x.addEventListener('click', fn); return x; };
-      head.append(f.name, document.createElement('span'), mk('format', 'Format the code (Alt+Shift+F)', () => f.editor.format()), mk('play', 'Run: start the sketch again (Cmd+Enter)', () => this.restart(f.of)));
+      f.minify = mk('minimize', 'Minify the selection or all code (Alt+Shift+M)', () => f.editor.minimize());
+      head.append(f.name, document.createElement('span'), mk('format', 'Format the code (Alt+Shift+F)', () => f.editor.format()), f.minify, mk('play', 'Run: start the sketch again (Cmd+Enter)', run));
       head.children[1].style.flex = '1';
       const host = document.createElement('div'); host.className = 'wb-cb-host';
       f.el.append(head, host);
       f.editor = createCodeEditor(host, {
         value: code, language: lang,
-        onRun: () => this.restart(f.of), onNotice: note => this.app.log?.(note),
+        onRun: run, onStop: () => this.stopWalzer(f.of), onNotice: note => this.app.log?.(note),
         onChange: () => {
           if (f.loading) return;
           f.dirty = true;
@@ -561,17 +597,65 @@ export class BoardFrames {
       if (at) requestAnimationFrame(() => requestAnimationFrame(() => { try { f.editor?.scrollToLine(code.slice(0, at.index).split('\n').length); } catch { /* gone */ } }));
     }
     f.tk = tk;
-    f.title = target ? `${target.title} · ${lang === 'ams' ? 'studio code' : lang === 'three' ? 'three.js' : lang === 'p5' ? 'p5.js' : lang}` : 'No board to show';
+    f.el.dataset.codeTheme = codeThemeOf(b);
+    f.el.classList.toggle('wb-code-transparent', hasTransparentCode(b));
+    const type = { ams: 'studio code', three: 'three.js', p5: 'p5.js', walzer: 'Walzer', html: 'HTML', markdown: 'Markdown' }[lang];
+    f.toolbar.hidden = Boolean(b.hideCodeToolbar);
+    f.minify.hidden = !canMinify(lang);
+    f.editor.setBoardStyle(b);
+    f.title = target ? `${target.title} · ${type}` : 'No board to show';
     if (f.name && !f.hasError) f.name.textContent = f.title;
     if (f.lang !== lang) { f.lang = lang; f.editor.setLanguage(lang); }
     // What the board's code is now, when it was changed somewhere else (not while this editor is being used).
     if (target && !f.dirty && f.editor.value !== code && !f.editor.view.hasFocus) { f.loading = true; f.editor.value = code; f.loading = false; f.lastCode = code; }
   }
 
+  runWalzer(id, source) {
+    if (!id) return;
+    this.app.store.updateBoard(id, { code: source, walzerDraft: null });
+    if (boardById(this.app.store.doc, id)?.paused) this.app.toggleBoardRun(id);
+    this.app.player.play();
+  }
+
+  stopWalzer(id) {
+    if (this.app.isBoardLive(id)) this.app.toggleBoardRun(id);
+  }
+
+  // The editor stays mounted across runs. Only the opaque-origin compiler frame
+  // is replaced, so live edits preserve the caret, selection and undo history.
+  refreshWalzer(f, b) {
+    if (b.paused) {
+      f.walzer?.dispose(); f.iframe?.remove(); f.walzer = f.iframe = null;
+      return;
+    }
+    if (f.walzer && f.code === b.code) return;
+    f.showSounding ||= (source, spans) => {
+      f.editor.setSounding(source, spans);
+      this.app.boardCode?.sounding(b.id, source, spans);
+      for (const other of this.frames.values()) if (other.kind === 'code' && other.of === b.id) other.editor?.setSounding(source, spans);
+    };
+    f.walzer ||= new WalzerBoard(this.app, f);
+    f.code = b.code;
+    const iframe = document.createElement('iframe');
+    iframe.hidden = true;
+    iframe.setAttribute('sandbox', 'allow-scripts');
+    iframe.title = 'Walzer compiler';
+    const literal = JSON.stringify(b.code || '').replace(/</g, '\\u003c');
+    iframe.srcdoc = `<script type="text/walzer" data-intensity="energy"></script><script>document.scripts[0].textContent=${literal};(${walzerFrame.toString()})(${JSON.stringify(f.token)})</script>`;
+    f.iframe?.remove();
+    f.iframe = iframe;
+    iframe.onload = () => compilerText().then(text => { if (f.iframe === iframe) f.walzer.clock(text); }).catch(err => f.walzer?.error(err));
+    f.el.append(iframe);
+  }
+
   /** The code board's text goes to the board it is on. */
   pushCode(f) {
     const t = f.of ? boardById(this.app.store.doc, f.of) : null;
     f.dirty = false;
+    if (t?.kind === 'walzer') {
+      if ((t.walzerDraft ?? t.code ?? '') !== f.editor.value) this.app.store.updateBoard(t.id, { walzerDraft: f.editor.value });
+      return;
+    }
     if (!t || (t.code || '') === f.editor.value) {
       // Back to the code that is stored (a mistake was undone): it ran, so the message goes.
       if (f.hasError) { f.hasError = false; f.name?.classList.remove('error'); if (f.name) f.name.textContent = f.title; }
@@ -949,6 +1033,30 @@ export class BoardFrames {
       return;
     }
     const f = this.frames.get(id);
+    if (d.type === 'camera-gesture') {
+      const iframe = f?.iframe;
+      if (!iframe || e.source !== iframe.contentWindow) return;
+      if (d.gesture === 'gestureend') { this.canvas.pinchCamera({ type: d.gesture }); return; }
+      if (!Number.isFinite(d.x) || !Number.isFinite(d.y)) return;
+      const rect = iframe.getBoundingClientRect();
+      const point = { clientX: rect.left + rect.width * d.x, clientY: rect.top + rect.height * d.y };
+      if (d.gesture === 'wheel' && Number.isFinite(d.deltaX) && Number.isFinite(d.deltaY)) {
+        this.canvas.wheelCamera({ ...point, deltaX: d.deltaX, deltaY: d.deltaY, ctrlKey: d.ctrlKey, metaKey: d.metaKey });
+      } else if (d.gesture === 'gesturestart' || d.gesture === 'gesturechange') {
+        this.canvas.pinchCamera({ ...point, type: d.gesture, scale: d.scale });
+      }
+      return;
+    }
+    if (f?.kind === 'walzer' && e.source !== f.iframe?.contentWindow) return;
+    if (f?.kind === 'walzer' && d.type === 'error') {
+      f.hasError = true; f.name.textContent = d.message; f.name.classList.add('error');
+      if (f.editor.value === (f.code || '')) f.editor.markError(d.line || 1, d.message, { scroll: false });
+    }
+    if (f?.kind === 'walzer' && d.type === 'walzer-song') {
+      f.hasError = false; f.name.textContent = f.title; f.name.classList.remove('error');
+      if (f.editor.value === (f.code || '')) f.editor.markError(null);
+    }
+    if (d.type === 'walzer-song') { if (e.source === f?.iframe?.contentWindow) f.walzer?.accept(d); return; }
     const reply = (msg, transfer) => e.source?.postMessage({ amsFrame: d.amsFrame, type: 'reply', id: d.id, ...msg }, '*', transfer);
     if (d.type === 'perf') { this.perf.set(id, { fps: d.fps, calls: d.calls, ms: d.ms, at: performance.now() }); return; }
     if (d.type === 'input') { this.app.outputs?.forward(id, d.ev, d.amsFrame); return; }

@@ -12,7 +12,7 @@
  * still board with a still source is composed once; effects and masks are computed at most FX_CAP pixels across
  * and drawn up; a run of point effects is one pass over the pixels (fx.js).
  */
-import { boardsOf, findBoard, MAIN, isLayered } from '../process/boards.js';
+import { boardsOf, findBoard, MAIN, isLayered, hasTransparentCode } from '../process/boards.js';
 import { renderDocument } from '../process/render.js';
 import { nextChange } from '../process/envelope.js';
 import { compileFx, fxKey, runPoint, toMask, fxIsEmpty } from '../process/fx.js';
@@ -190,7 +190,7 @@ export class Composer {
     const k = Math.min(1, (fxOn ? FX_CAP : PIC_CAP) / Math.max(1, Math.max(b.width, b.height) * o.scale)), s = o.scale * k;
     const W = Math.max(1, Math.round(b.width * s)), H = Math.max(1, Math.round(b.height * s));
     const under = b.source ? this.app.sources.stamp(b.source) : '';
-    const baseKey = [this.sig(b.id), this.anim.has(b.id) ? Math.floor(o.now / 40) : '', W, H, o.transparent ? 't' : '', o.mode, under, fxKey(b.fx), b.ground, b.source ? `${b.sourceOpacity}${b.sourceBlend}${b.sourceFit}${fxKey(b.sourceFx)}` : ''].join('|');
+    const baseKey = [this.sig(b.id), this.anim.has(b.id) ? Math.floor(o.now / 40) : '', W, H, o.transparent ? 't' : '', o.mode, under, fxKey(b.fx), b.ground, hasTransparentCode(b), b.source ? `${b.sourceOpacity}${b.sourceBlend}${b.sourceFit}${fxKey(b.sourceFx)}` : ''].join('|');
     const slot = o.transparent ? `${b.id}:t` : b.id;
     // The picture before the mask.
     let base = this.pictures.get(`${slot}#b`);
@@ -200,7 +200,11 @@ export class Composer {
       if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
       const ctx = c.getContext('2d');
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.clearRect(0, 0, W, H);
-      if (!o.transparent) { ctx.fillStyle = b.ground || '#ffffff'; ctx.fillRect(0, 0, W, H); const u = this.underlay(b); if (u) this.paintUnderlay(ctx, b, u, s); }
+      if (!o.transparent) {
+        if (!hasTransparentCode(b)) { ctx.fillStyle = b.ground || '#ffffff'; ctx.fillRect(0, 0, W, H); }
+        const u = this.underlay(b);
+        if (u) this.paintUnderlay(ctx, b, u, s);
+      }
       const marks = o.doc.elements.filter(x => (x.board || MAIN) === b.id);
       if (marks.length) renderDocument(ctx, { ...o.doc, elements: marks }, { mode: o.mode || 'picture', transform: { x: -b.x * s, y: -b.y * s, scale: s }, ground: false, screenNotes: true, now: o.now });
       if (fxOn) this.runStack(c, this.compile(b.fx).stages);

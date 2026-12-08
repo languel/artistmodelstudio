@@ -305,7 +305,7 @@ export class TakePlayer {
   position() { return this.playing ? this.t + (performance.now() - (this.at ?? performance.now())) * this.rate : this.t; }
 
   // (past a take's end too: that is where the next thing goes; playing from there starts it over)
-  seek(t) { this.t = Math.max(0, Number.isFinite(t) ? t : this.duration); this.applied = null; /* a jump re-applies every lane: a value changed by hand goes back */ this.at = performance.now(); this.render(); this.syncAudio(); if (!this.playing) this.scrubCursor(); this.emit(); }
+  seek(t) { this.seekVersion = (this.seekVersion || 0) + 1; this.t = Math.max(0, Number.isFinite(t) ? t : this.duration); this.applied = null; /* a jump re-applies every lane: a value changed by hand goes back */ this.at = performance.now(); this.render(); this.syncAudio(); if (!this.playing) this.scrubCursor(); this.emit(); }
 
   /** The selection frames recorded with the interactions: the marks selected at this moment get a dashed frame, as they did when they were picked. */
   drawSelection(ctx, tf, doc) {

@@ -3,12 +3,36 @@
  * they are used. Both keep the comments that make controls (`0.4 /* 0..1 *\/`, `// @param …`, toggle, color, palette),
  * so a formatted or minimized sketch still has its sliders.
  */
-const PARSER = { ams: 'babel', p5: 'babel', three: 'babel', markdown: 'markdown', html: 'html' };
+import { javascriptLanguage } from '@codemirror/lang-javascript';
+
+const PARSER = { walzer: 'babel', ams: 'babel', p5: 'babel', three: 'babel', markdown: 'markdown', html: 'html' };
 
 /** A comment that is a control: kept by the minimizer. */
 export const isControlComment = text => /^\s*(?:-?[\d.]+\s*(?:\.{2,3}|…)|toggle|on\/off|bool(?:ean)?|colou?r|palette|[^*\n|]+\|[^*\n]+\s*$|@param)/.test(text);
 
 const errorOf = e => ({ message: String(e?.message || e).split('\n')[0].replace(/\s*\(\d+:\d+\)\s*$/, ''), line: e?.loc?.start?.line || e?.loc?.line || Number(/\((\d+):\d+\)/.exec(e?.message || '')?.[1]) || 0 });
+
+// Walzer evaluates double-quoted mini-notation and single-quoted JS strings differently.
+function stringRanges(text) {
+  const ranges = [];
+  javascriptLanguage.parser.parse(text).iterate({
+    enter(node) { if (node.name === 'String') ranges.push({ from: node.from, to: node.to }); }
+  });
+  return ranges;
+}
+
+function preserveWalzerStrings(source, formatted) {
+  const before = stringRanges(source);
+  const after = stringRanges(formatted);
+  if (before.length !== after.length) throw new Error('Formatting changed the Walzer string literals.');
+  let cursor = 0;
+  let result = '';
+  for (const [i, span] of after.entries()) {
+    result += formatted.slice(cursor, span.from) + source.slice(before[i].from, before[i].to);
+    cursor = span.to;
+  }
+  return result + formatted.slice(cursor);
+}
 
 /**
  * The text formatted. `range` ({ from, to }, offsets): only that part is formatted (Prettier widens it to whole statements).
@@ -22,9 +46,11 @@ export async function formatSource(text, language, range = null, opts = {}) {
     // Studio code is written without semicolons; keep whichever the text mostly uses.
     const lines = text.split('\n').filter(l => l.trim() && !/^\s*(\/\/|\/\*|\*)/.test(l));
     const semi = lines.filter(l => /;\s*(\/\/.*)?$/.test(l)).length * 2 >= lines.length;
-    const out = await format(text, { parser, plugins, semi, singleQuote: true, tabWidth: 2, printWidth: opts.width || 90, embeddedLanguageFormatting: 'off', ...(range ? { rangeStart: range.from, rangeEnd: range.to } : {}) });
+    const walzer = language === 'walzer';
+    const formatted = await format(text, { parser, plugins, semi, singleQuote: !walzer, ...(walzer ? { quoteProps: 'preserve' } : {}), tabWidth: 2, printWidth: opts.width || 90, embeddedLanguageFormatting: 'off', ...(range ? { rangeStart: range.from, rangeEnd: range.to } : {}) });
+    if (walzer) return { text: preserveWalzerStrings(text, formatted) };
     // Prettier puts a comment after the semicolon (1; /* 0..4 */): a control's comment belongs right after its value (1 /* 0..4 */;).
-    const home = out.replace(/;([ \t]*)(\/\*([^*]*(?:\*(?!\/)[^*]*)*)\*\/)/g, (m, sp, c, body) => (isControlComment(body) ? ` ${c};` : m));
+    const home = formatted.replace(/;([ \t]*)(\/\*([^*]*(?:\*(?!\/)[^*]*)*)\*\/)/g, (m, sp, c, body) => (isControlComment(body) ? ` ${c};` : m));
     return { text: opts.wrapComments ? wrapComments(home, opts.width || 90) : home };
   } catch (e) { return { error: errorOf(e) }; }
 }
@@ -46,12 +72,15 @@ async function loadPlugins(parser) {
   return [await import('prettier/plugins/babel'), await import('prettier/plugins/estree')];
 }
 
+export const canMinify = language => ['ams', 'p5', 'three', 'walzer'].includes(language);
+
 /** The code with whitespace and comments (but not control comments) removed. Resolves { text } or { error }. */
 export async function minifySource(text, language) {
-  if (!['ams', 'p5', 'three'].includes(language)) return { error: { message: 'Minimize works on code (studio, p5.js, three.js).', line: 0 } };
+  if (!canMinify(language)) return { error: { message: 'Minify works on Studio, p5.js, three.js and Walzer code.', line: 0 } };
   try {
     const { minify } = await import('terser');
     const r = await minify(text, { module: /^\s*(import|export)\b/m.test(text), compress: false, mangle: false, parse: { bare_returns: true }, format: { quote_style: 3, comments: (_, c) => isControlComment(c.value) } });
+    if (language === 'walzer') return { text: preserveWalzerStrings(text, r.code) + '\n' };
     // A control stays on a line of its own (that is what lets it change while the sketch runs).
     const own = r.code.replace(/(?<=.)((?:const|let|var) [\w$]+=[^;\n]*?\/\*([^*]*)\*\/;?)/g, (m, decl, c) => (isControlComment(c) ? `\n${decl}\n` : m)).replace(/\n{2,}/g, '\n');
     return { text: own.replace(/;?\s*$/, '\n') };

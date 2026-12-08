@@ -9,7 +9,7 @@
  * (mouse pressure is estimated from speed). Wheel pans; Ctrl/Cmd+wheel or pinch zooms.
  */
 import { sculptMark, SCULPTABLE, nearMark, falloff, effectiveSculpt } from '../process/sculpt.js';
-import { boardsOf, boardDoc, boardNumbers, boardAt, boardForPoints, boardsInFrame, MAIN, BLACKBOARD, opacityOf, blendOf, canvasBlend } from '../process/boards.js';
+import { boardsOf, boardDoc, boardNumbers, boardAt, boardForPoints, boardsInFrame, MAIN, BLACKBOARD, opacityOf, blendOf, canvasBlend, hasTransparentCode } from '../process/boards.js';
 import { closeLasso, lazyFollow, lazyCatchUp, straightEnd, effectiveLazy } from '../process/strokes.js';
 import { rdp } from '../process/sculpt.js';
 import { eraseMark, sweepTouches } from '../process/erase.js';
@@ -231,7 +231,7 @@ export class CanvasView {
     ctx.shadowColor = 'rgba(0,0,0,0.35)';
     ctx.shadowBlur = 18;
     for (const b of boards) {
-      if (b.kind === 'frame' || b.hidden || this.composedIds?.has(b.id)) continue;
+      if (b.kind === 'frame' || b.hidden || hasTransparentCode(b) || this.composedIds?.has(b.id)) continue;
       const [bx, by] = this.toScreen(b.x, b.y);
       ctx.shadowColor = b.hideBorder ? 'transparent' : 'rgba(0,0,0,0.35)';   // no border: no shadow either
       ctx.fillStyle = b.ground;
@@ -312,7 +312,7 @@ export class CanvasView {
         mode: 'process', transform: { x: this.cam.x, y: this.cam.y, scale: this.cam.z }, ground: false
       });
     }
-    if (this.previewDoc) { this.drawPreviewOverlay?.(ctx, { x: this.cam.x, y: this.cam.y, scale: this.cam.z }, this.w, this.h); return; }
+    if (this.previewDoc) { if (this.boardFrame) this.boardFrame.hidden = true; this.drawPreviewOverlay?.(ctx, { x: this.cam.x, y: this.cam.y, scale: this.cam.z }, this.w, this.h); return; }
     this.drawBoards(ctx, css);
     this.drawLiveOverlay?.(ctx, { x: this.cam.x, y: this.cam.y, scale: this.cam.z }, this.w, this.h);   // (a take being put together: its media and captions over the live canvas)
     // Direct selection: the selected (and hovered) marks' points as small squares; selected points filled.
@@ -736,14 +736,37 @@ export class CanvasView {
   }
 
   // ---- input ------------------------------------------------------------------------
+  wheelCamera(e) {
+    if (e.ctrlKey || e.metaKey) this.zoomAt(...this.local(e), Math.exp(-e.deltaY * 0.01));
+    else { this.cam.x -= e.deltaX; this.cam.y -= e.deltaY; this.saveCam(); this.invalidate(); }
+  }
+
+  pinchCamera(e) {
+    if (e.type === 'gestureend') { this.pinchScale = null; return; }
+    if (!(Number.isFinite(e.scale) && e.scale > 0)) return;
+    if (e.type === 'gesturechange' && this.pinchScale) this.zoomAt(...this.local(e), e.scale / this.pinchScale);
+    this.pinchScale = e.scale;
+  }
+
   bind() {
     const c = this.canvas;
-    c.addEventListener('wheel', e => {
+    c.addEventListener('wheel', e => { e.preventDefault(); this.wheelCamera(e); }, { passive: false });
+    // Option reserves trackpad gestures for the canvas even over an editor or a board edge.
+    this.host.addEventListener('wheel', e => {
+      if (!e.altKey || !e.target.closest('.wb-canvas, .wb-frames, .wb-board-frame')) return;
       e.preventDefault();
-      const [sx, sy] = this.local(e);
-      if (e.ctrlKey || e.metaKey) this.zoomAt(sx, sy, Math.exp(-e.deltaY * 0.01));
-      else { this.cam.x -= e.deltaX; this.cam.y -= e.deltaY; this.saveCam(); this.invalidate(); }
-    }, { passive: false });
+      e.stopPropagation();
+      this.wheelCamera(e);
+    }, { capture: true, passive: false });
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
+      this.host.addEventListener(type, e => {
+        if (!e.altKey && !this.pinchScale) return;
+        if (!e.target.closest('.wb-canvas, .wb-frames, .wb-board-frame')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.pinchCamera(e);
+      }, { capture: true, passive: false });
+    }
 
     window.addEventListener('keydown', e => {
       if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
@@ -1029,9 +1052,11 @@ export class CanvasView {
     const doc = this.store.doc, boards = boardsOf(doc);
     this.boardLabels = [];
     this.runButtons = [];
+    const selected = boards.find(b => b.id === this.selectedBoard);
+    this.updateBoardFrame(this.presenting ? null : selected);
     if (this.presenting || (boards.length < 2 && !this.selectedBoard)) return;
     const text = css.getPropertyValue('--wb-text').trim() || '#ddd', muted = css.getPropertyValue('--wb-muted').trim() || '#888';
-    const accent = css.getPropertyValue('--wb-accent-2').trim() || '#c8664f', sel = css.getPropertyValue('--wb-select').trim() || '#8a8a8a';
+    const sel = css.getPropertyValue('--wb-select').trim() || '#8a8a8a';
     ctx.save();
     ctx.font = '12px ui-sans-serif, system-ui, sans-serif';
     ctx.textBaseline = 'bottom';
@@ -1042,67 +1067,100 @@ export class CanvasView {
       // Its performance, under it (the board's own switch, or View → Performance under boards).
       const perf = this.boardPerf?.(b);
       if (perf) { ctx.save(); ctx.fillStyle = muted; ctx.font = '11px ui-monospace, Menlo, monospace'; ctx.textBaseline = 'top'; ctx.fillText(perf, bx, by + h + 6, Math.max(120, w * 1.6)); ctx.restore(); }
-      const noTitle = b.hideLabel && !on;   // no title (selected, it shows, so it can be moved); a board that runs keeps its play button
       if (b.kind === 'player' && b.hidden) return;
-      const label = `${this.numbers.has(b.id) ? `${this.numbers.get(b.id)}  ` : ''}${b.title}${this.showTrain !== false && (doc.train === b.id || (!doc.train && b.main && boards.length > 1)) ? '  ·  trains' : ''}`;   // (an embedded editor has no model to train: the host sets showTrain false)
-      // Boards with processes (code, following sources, a source under them) get a play / pause button
-      // after the title. Like a player's, it shows what a click does: pause while running, play when paused.
-      const runs = b.kind === 'p5' || b.kind === 'three' || (!b.kind && Boolean(b.follow || b.source || b.code));   // documents (markdown, html) and frames have nothing to play
-      // The play / pause button comes first, then the title, then icons for what is switched on.
-      if (noTitle && !runs) return;
-      const lead = runs ? 14 : 0, marks = (b.locked ? 1 : 0) + (b.hidden ? 1 : 0);
-      const room = Math.max(40, w - lead - marks * 16);
-      const tw = Math.min(ctx.measureText(label).width, room);
-      if (runs) {
-        // Sized and centred on the title's digits.
-        // (The text sits on a 'bottom' baseline: its letters' own baseline is a descent higher.)
-        const dm = ctx.measureText('0'), cy = Math.round(by - 5 - (dm.fontBoundingBoxDescent ?? 3) - dm.actualBoundingBoxAscent / 2) + 0.5;
-        const live = Boolean(this.isBoardLive?.(b.id)), gx = bx;
+      if (!b.hideLabel) {
+        const label = `${this.numbers.has(b.id) ? `${this.numbers.get(b.id)}  ` : ''}${b.title}${this.showTrain !== false && (doc.train === b.id || (!doc.train && b.main && boards.length > 1)) ? '  ·  trains' : ''}`;   // (an embedded editor has no model to train: the host sets showTrain false)
+        // Boards with processes (code, following sources, a source under them) get a play / pause button
+        // before the title. Like a player's, it shows what a click does: pause while running, play when paused.
+        const runs = b.kind === 'p5' || b.kind === 'three' || (!b.kind && Boolean(b.follow || b.source || b.code));   // documents (markdown, html) and frames have nothing to play
+        // The play / pause button comes first, then the title, then icons for what is switched on.
+        const lead = runs ? 14 : 0, marks = (b.locked ? 1 : 0) + (b.hidden ? 1 : 0);
+        const room = Math.max(40, w - lead - marks * 16);
+        const tw = Math.min(ctx.measureText(label).width, room);
+        if (runs) {
+          // Sized and centred on the title's digits.
+          // (The text sits on a 'bottom' baseline: its letters' own baseline is a descent higher.)
+          const dm = ctx.measureText('0'), cy = Math.round(by - 5 - (dm.fontBoundingBoxDescent ?? 3) - dm.actualBoundingBoxAscent / 2) + 0.5;
+          const live = Boolean(this.isBoardLive?.(b.id)), gx = bx;
+          ctx.save();
+          ctx.fillStyle = muted;
+          if (live) { ctx.fillRect(gx, cy - 3.5, 2.5, 7); ctx.fillRect(gx + 5, cy - 3.5, 2.5, 7); }   // pause
+          else { ctx.beginPath(); ctx.moveTo(gx, cy - 3.5); ctx.lineTo(gx + 7, cy); ctx.lineTo(gx, cy + 3.5); ctx.closePath(); ctx.fill(); }   // play
+          ctx.restore();
+          this.runButtons.push({ id: b.id, x: gx - 4, y: cy - 10, w: 18, h: 20 });
+        }
+        ctx.fillStyle = on ? text : muted;
+        ctx.fillText(label, bx + lead, by - 5, room);
+        this.boardLabels.push({ id: b.id, x: bx + lead - 2, y: by - 20, w: tw + 4, h: 18 });
+        // Locked and hidden: just an icon after the title.
+        let ix = bx + lead + tw + 8;
         ctx.save();
-        ctx.fillStyle = muted;
-        if (live) { ctx.fillRect(gx, cy - 3.5, 2.5, 7); ctx.fillRect(gx + 5, cy - 3.5, 2.5, 7); }   // pause
-        else { ctx.beginPath(); ctx.moveTo(gx, cy - 3.5); ctx.lineTo(gx + 7, cy); ctx.lineTo(gx, cy + 3.5); ctx.closePath(); ctx.fill(); }   // play
+        ctx.strokeStyle = muted; ctx.lineWidth = 1.3; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        if (b.locked) {
+          ctx.strokeRect(ix + 1.5, by - 12, 8, 6);
+          ctx.beginPath(); ctx.moveTo(ix + 3.5, by - 12); ctx.lineTo(ix + 3.5, by - 14.5); ctx.arc(ix + 5.5, by - 14.5, 2, Math.PI, 0); ctx.lineTo(ix + 7.5, by - 12); ctx.stroke();
+          ix += 16;
+        }
+        if (b.hidden) {
+          ctx.beginPath(); ctx.moveTo(ix, by - 9); ctx.quadraticCurveTo(ix + 5.5, by - 16, ix + 11, by - 9); ctx.quadraticCurveTo(ix + 5.5, by - 2, ix, by - 9); ctx.moveTo(ix + 1, by - 3); ctx.lineTo(ix + 10, by - 15); ctx.stroke();
+        }
         ctx.restore();
-        this.runButtons.push({ id: b.id, x: gx - 4, y: cy - 10, w: 18, h: 20 });
       }
-      if (noTitle) return;
-      ctx.fillStyle = on ? text : muted;
-      ctx.fillText(label, bx + lead, by - 5, room);
-      this.boardLabels.push({ id: b.id, x: bx + lead - 2, y: by - 20, w: tw + 4, h: 18 });
-      // Locked and hidden: just an icon after the title.
-      let ix = bx + lead + tw + 8;
-      ctx.save();
-      ctx.strokeStyle = muted; ctx.lineWidth = 1.3; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-      if (b.locked) {
-        ctx.strokeRect(ix + 1.5, by - 12, 8, 6);
-        ctx.beginPath(); ctx.moveTo(ix + 3.5, by - 12); ctx.lineTo(ix + 3.5, by - 14.5); ctx.arc(ix + 5.5, by - 14.5, 2, Math.PI, 0); ctx.lineTo(ix + 7.5, by - 12); ctx.stroke();
-        ix += 16;
-      }
-      if (b.hidden) {
-        ctx.beginPath(); ctx.moveTo(ix, by - 9); ctx.quadraticCurveTo(ix + 5.5, by - 16, ix + 11, by - 9); ctx.quadraticCurveTo(ix + 5.5, by - 2, ix, by - 9); ctx.moveTo(ix + 1, by - 3); ctx.lineTo(ix + 10, by - 15); ctx.stroke();
-      }
-      ctx.restore();
-      if (on) {
+      if (on && b.id !== this.selectedBoard) {
         ctx.strokeStyle = sel; ctx.lineWidth = 1.5; ctx.strokeRect(bx - 0.5, by - 0.5, w + 1, h + 1);
-        if (this.boardSet.size <= 1) { ctx.fillStyle = accent; ctx.fillRect(bx + w - 5, by + h - 5, 10, 10); }   // (its corner: for one board)
       }
     });
     ctx.restore();
   }
 
-  /** The play / pause button after a board's title under a screen point (its board id), or null. */
+  /** Hit targets above embedded editors and iframes. Only the edges and corners take the pointer. */
+  updateBoardFrame(board) {
+    if (!board) {
+      if (this.boardFrame) this.boardFrame.hidden = true;
+      return;
+    }
+    if (!this.boardFrame) {
+      const frame = this.boardFrame = document.createElement('div');
+      frame.className = 'wb-board-frame';
+      const add = (side, handle) => {
+        const target = document.createElement('div');
+        target.className = `wb-board-${handle.kind} ${side}`;
+        target.addEventListener('pointerdown', e => {
+          if (e.button !== 0 && e.button !== 1) return;
+          e.preventDefault();
+          target.setPointerCapture(e.pointerId);
+          if (this.space || e.button === 1) { this.spaceUsed = true; this.startPan(e); return; }
+          this.startBoardDrag(e, { ...handle, id: this.selectedBoard });
+        });
+        target.addEventListener('contextmenu', e => {
+          e.preventDefault();
+          (e.altKey && this.onBoardParams ? this.onBoardParams : this.onBoardContext)?.(this.selectedBoard, e);
+        });
+        frame.append(target);
+      };
+      for (const edge of ['top', 'right', 'bottom', 'left']) add(edge, { kind: 'edge' });
+      for (const [side, left, top] of [['nw', true, true], ['ne', false, true], ['sw', true, false], ['se', false, false]]) {
+        add(side, { kind: 'resize', left, top });
+      }
+      this.host.append(frame);
+    }
+    const [x, y] = this.toScreen(board.x, board.y);
+    const frame = this.boardFrame;
+    frame.hidden = false;
+    frame.classList.toggle('group', this.boardSet.size > 1);
+    frame.classList.toggle('fixed-origin', board.main && this.boardSet.size <= 1);
+    frame.classList.toggle('editable', ['select', 'board'].includes(this.getTool()));
+    Object.assign(frame.style, { left: `${x}px`, top: `${y}px`, width: `${board.width * this.cam.z}px`, height: `${board.height * this.cam.z}px` });
+  }
+
+  /** The play / pause button beside a board's title under a screen point (its board id), or null. */
   runButtonAt(sx, sy) {
     const r = (this.runButtons || []).find(q => sx >= q.x && sx <= q.x + q.w && sy >= q.y && sy <= q.y + q.h);
     return r ? r.id : null;
   }
 
-  /** The board title (or the selected board's resize corner) under a screen point. */
+  /** The board title under a screen point. */
   boardHandleAt(sx, sy) {
-    const doc = this.store.doc;
-    if (this.selectedBoard && this.boardSet.size <= 1) {
-      const b = boardsOf(doc).find(x => x.id === this.selectedBoard);
-      if (b) { const [bx, by] = this.toScreen(b.x + b.width, b.y + b.height); if (Math.abs(sx - bx) < 8 && Math.abs(sy - by) < 8) return { id: b.id, kind: 'resize' }; }
-    }
     const l = (this.boardLabels || []).find(r => sx >= r.x && sx <= r.x + r.w && sy >= r.y && sy <= r.y + r.h);
     return l ? { id: l.id, kind: 'title' } : null;
   }
@@ -1129,23 +1187,24 @@ export class CanvasView {
     this.invalidate();
   }
 
-  /** Drag a board by its title (its marks come along), or resize it from its corner. One undo step. */
+  /** Drag a board by its title or border (its marks come along), or resize it from a corner. One undo step. */
   startBoardDrag(e, hd) {
     const doc = this.store.doc;
     const b0 = boardsOf(doc).find(b => b.id === hd.id);
     if (!b0) return;
     // Shift+click a title: in or out of the group (no drag); dragging a selected one moves them all.
     if (e.shiftKey && hd.kind === 'title') { this.selectBoard(hd.id, true); return; }
-    if (!(hd.kind === 'title' && this.boardSet.has(hd.id) && this.boardSet.size > 1)) this.selectBoard(hd.id);
-    const group = hd.kind === 'title' && this.boardSet.size > 1 ? boardsOf(doc).filter(b => this.boardSet.has(b.id) && !b.main && !b.locked) : [];
-    if (hd.kind === 'title' && b0.main && !group.length) return;   // the main board stays at the origin
+    const resize = hd.kind === 'resize';
+    if (resize || !this.boardSet.has(hd.id) || this.boardSet.size <= 1) this.selectBoard(hd.id);
+    const group = !resize && this.boardSet.size > 1 ? boardsOf(doc).filter(b => this.boardSet.has(b.id) && !b.main && !b.locked) : [];
+    if (!resize && b0.main && !group.length) return;   // the main board stays at the origin
     if (b0.locked) { this.flash('This board is locked'); return; }
     const before = JSON.stringify(doc);
     const [wx, wy] = this.toWorld(...this.local(e));
     // A frame carries the boards it holds (and their marks) along.
     // (a frame in a group carries its boards too)
     const movers = group.length ? group : [b0];
-    const carried = hd.kind === 'title' ? movers.filter(b => b.kind === 'frame').flatMap(f => boardsInFrame(doc, f)).filter(b => !b.main && !movers.some(m => m.id === b.id)) : [];
+    const carried = !resize ? movers.filter(b => b.kind === 'frame').flatMap(f => boardsInFrame(doc, f)).filter(b => !b.main && !movers.some(m => m.id === b.id)) : [];
     const carriedIds = new Set(carried.map(b => b.id));
     const moverIds = new Set(movers.filter(b => !b.main).map(b => b.id));
     const marks = doc.elements.filter(el => moverIds.has(el.board) || carriedIds.has(el.board)).map(el => [el, el.points.map(p => p.slice())]);
@@ -1158,11 +1217,17 @@ export class CanvasView {
       let dx = x - wx, dy = y - wy;
       if (!moved && Math.hypot(dx, dy) * this.cam.z < 3) return;
       moved = true;
-      if (hd.kind === 'resize') {
-        let [w, h] = [Math.max(40, b0.width + dx), Math.max(40, b0.height + dy)];
+      if (resize) {
+        let w = Math.max(40, b0.width + (hd.left ? -dx : dx));
+        let h = Math.max(40, b0.height + (hd.top ? -dy : dy));
         if (this.grid.snap) [w, h] = this.snapPt(w, h);
-        if (b0.main) Object.assign(doc.artboard, { width: Math.round(w), height: Math.round(h) });
-        else Object.assign(doc.boards.find(b => b.id === hd.id), { width: Math.round(w), height: Math.round(h) });
+        w = Math.max(40, Math.round(w)); h = Math.max(40, Math.round(h));
+        if (b0.main) Object.assign(doc.artboard, { width: w, height: h });
+        else Object.assign(doc.boards.find(b => b.id === hd.id), {
+          x: hd.left ? b0.x + b0.width - w : b0.x,
+          y: hd.top ? b0.y + b0.height - h : b0.y,
+          width: w, height: h
+        });
       } else {
         if (this.grid.snap) { const [sx0, sy0] = this.snapPt(b0.x + dx, b0.y + dy); dx = sx0 - b0.x; dy = sy0 - b0.y; }
         Object.assign(doc.boards.find(b => b.id === hd.id) || {}, { x: Math.round(b0.x + dx), y: Math.round(b0.y + dy) });
@@ -1173,12 +1238,15 @@ export class CanvasView {
       this.invalidate();
     };
     const up = () => {
-      window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointermove', mv);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
       this.pointer = false;
-      if (moved) this.store.commitFrom(before, hd.kind === 'resize' ? 'resize board' : 'move board');
+      if (moved) this.store.commitFrom(before, resize ? 'resize board' : 'move board');
     };
     window.addEventListener('pointermove', mv);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
   }
 
   /** Flip the path (smooth ↔ straight): the stroke being drawn, or else the selected marks (one undo step). */

@@ -57,3 +57,13 @@ npm run dev
 ```
 
 MIT licensed. Bundled reference images are public domain; third-party licenses are listed in the [technical overview](docs/technical.md#licenses).
+
+### Live coding with Walzer
+
+In **Code → Board**, select **Walzer**. The board itself is a CodeMirror editor. Edit a labeled pattern or a Walzer song module and press **Cmd/Ctrl+Enter** to evaluate it on the scene transport. Edits stay in the draft until evaluated. **Ctrl+.** stops this board. The Timeline pauses or resumes the whole scene.
+
+Compiled events light their source tokens by track during playback. The highlights follow the sounding version and clear when the draft differs. Code Help provides local TypeScript completions and hover signatures for the Walzer API. One cycle occupies one scene bar. Tempo, signature, playback rate, loops and seeks come from the scene. A numeric score output named `energy` sets layer intensity from 0 to 1. The starter uses locally synthesized voices. Sample patterns may fetch recordings on first use.
+
+Try the seven built-in demos in **Snippets**. Use **Properties → Board → Code Style** to set up the editor for a performance. [Walzer and codeboard controls](docs/workbench.md#walzer-live-coding).
+
+Playback runs in the served studio. A standalone HTML board export or offline film render does not include the Walzer soundtrack.

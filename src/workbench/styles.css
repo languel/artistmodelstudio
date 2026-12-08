@@ -1124,9 +1124,10 @@ input[type="search"]::-webkit-search-cancel-button:hover { background: var(--wb-
 .cm-tooltip .cm-ts-doc { max-width: min(440px, calc(100vw - 32px)); }
 
 /* A code board: an editor on another board's code (a lesson's right column). It takes the pointer when it is the board you are on. */
-.wb-bframe-code { display: flex; flex-direction: column; background: var(--wb-panel-2, #1e1e1e); border-radius: 6px; }
-.wb-bframe-code.interactive { pointer-events: auto; }
+.wb-bframe-code, .wb-bframe-walzer { display: flex; flex-direction: column; background: var(--wb-panel-2, #1e1e1e); border-radius: 6px; }
+.wb-bframe-code.interactive, .wb-bframe-walzer.interactive { pointer-events: auto; }
 .wb-cb-head { flex: none; display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px 0 12px; color: var(--wb-muted); font: 12px var(--font-ui, system-ui, sans-serif); }
+.wb-cb-head[hidden], .wb-cb-head button[hidden] { display: none; }
 .wb-cb-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wb-cb-host { flex: 1; min-height: 0; padding: 0 6px 6px; }
 .wb-cb-host .cm-editor { height: 100%; border-color: transparent; background: transparent; }
@@ -1500,3 +1501,70 @@ input[type="search"]::-webkit-search-cancel-button:hover { background: var(--wb-
 .wb-modbar { top: 104px; }
 .wb-mod-actions { display: flex; gap: 4px; flex-wrap: wrap; }
 .wb-mod-cable { display: flex; justify-content: space-between; align-items: center; font-size: var(--ui-small, 11px); }
+
+.cm-walzer-hit {
+  background: hsl(var(--walzer-hue) 80% 56% / .35);
+  border-radius: 2px;
+  box-shadow: inset 0 -2px hsl(var(--walzer-hue) 70% 53%);
+  animation: wb-walzer-hit 240ms ease-out;
+}
+@keyframes wb-walzer-hit { from { background-color: hsl(var(--walzer-hue) 85% 62% / .8); } }
+@media (prefers-reduced-motion: reduce) { .cm-walzer-hit { animation: none; } }
+
+.wb-bframe-walzer iframe[hidden] { display: none; }
+
+.wb-code-board.wb-code-transparent { background: transparent; }
+.wb-code-board[data-code-theme="mono"] {
+  --cm-keyword: var(--wb-text);
+  --cm-string: var(--wb-text);
+  --cm-number: var(--wb-text);
+  --cm-comment: var(--wb-muted);
+  --cm-fn: var(--wb-text);
+  --cm-prop: var(--wb-text);
+  --cm-punct: var(--wb-muted);
+}
+.wb-code-board[data-code-theme="midnight"] {
+  --wb-text: #e4edf9;
+  --wb-muted: #9daec6;
+  --wb-panel-2: #172135;
+  --cm-keyword: #d8b5fb;
+  --cm-string: #a2d6c5;
+  --cm-number: #f8c899;
+  --cm-comment: #9daec6;
+  --cm-fn: #ecf3ff;
+  --cm-prop: #a8ceff;
+  --cm-punct: #b2bcd2;
+}
+.wb-code-board[data-code-theme="paper"] {
+  --wb-text: #2c251e;
+  --wb-muted: #685d50;
+  --wb-panel-2: #f8f1e4;
+  --cm-keyword: #784362;
+  --cm-string: #376557;
+  --cm-number: #8c4b29;
+  --cm-comment: #685d50;
+  --cm-fn: #2c251e;
+  --cm-prop: #3d5278;
+  --cm-punct: #685d50;
+}
+
+.wb-board-frame { position: absolute; z-index: 2; pointer-events: none; outline: 1.5px solid var(--wb-select, #8a8a8a); }
+.wb-board-edge, .wb-board-resize { position: absolute; touch-action: none; }
+.wb-board-frame.editable .wb-board-edge,
+.wb-board-frame.editable .wb-board-resize { pointer-events: auto; }
+.wb-board-edge { cursor: move; }
+.wb-board-edge.top, .wb-board-edge.bottom { left: 0; right: 0; height: 10px; }
+.wb-board-edge.left, .wb-board-edge.right { top: 0; bottom: 0; width: 10px; }
+.wb-board-edge.top { top: -5px; }
+.wb-board-edge.bottom { bottom: -5px; }
+.wb-board-edge.left { left: -5px; }
+.wb-board-edge.right { right: -5px; }
+.wb-board-frame.fixed-origin .wb-board-edge { pointer-events: none; }
+.wb-board-resize { display: grid; place-items: center; width: 16px; height: 16px; }
+.wb-board-frame.group .wb-board-resize { display: none; }
+.wb-board-resize::before { content: ''; width: 10px; height: 10px; background: var(--wb-select, #8a8a8a); }
+.wb-board-resize:hover::before { background: var(--wb-accent-2, #c8664f); }
+.wb-board-resize.nw { top: -8px; left: -8px; cursor: nwse-resize; }
+.wb-board-resize.ne { top: -8px; right: -8px; cursor: nesw-resize; }
+.wb-board-resize.sw { bottom: -8px; left: -8px; cursor: nesw-resize; }
+.wb-board-resize.se { bottom: -8px; right: -8px; cursor: nwse-resize; }

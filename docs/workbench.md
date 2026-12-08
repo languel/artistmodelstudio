@@ -203,7 +203,9 @@ A **project** holds **scenes**, and a scene holds **boards**. It is enough to wr
 - **Boards** (;, or the Boards panel) are artboards in one drawing, in order, like slides.
   - **Numbers:** a board's number, in the Boards panel and above the board, is its place in the presentation (what Present and Alt+1–9 step through): the frames in reading order (rows top to bottom, left to right), or, in a scene without frames, the boards in their sequence. A board inside a frame, or beside frames, is not a slide and has no number.
   - **The main board** is the old artboard at the origin, so every older drawing, score and training record is unchanged.
-  - **Editing boards:** drag out more with the Board tool. A board's title selects it, moves it (with its marks) and renames it; its right-click menu exports it, trains on it, reorders or duplicates it.
+  - **Editing boards.** Drag out more with the Board tool. In Select or Board mode, drag a selected board by its border or drag a visible title to move the board and its marks. Resize from any corner. The opposite corner stays fixed on movable boards. The main board keeps its origin. Corner handles match the selection outline and take the accent color on hover.
+  - **Board title.** The title switch in Board Properties hides the name, number and play/pause glyph together. Use **Ctrl+Enter** to play and **Ctrl+.** to stop the board under the pointer on macOS.
+  - **Canvas navigation over boards.** Hold **Option** while scrolling with two fingers to pan the canvas. Hold **Option** while pinching to zoom the canvas at the pointer.
   - **Which board a mark is on:** marks belong to the board they are drawn on. Outside the boards is the **blackboard**: kept, but in no board's picture.
   - **Training** uses the board marked with the dot in the Boards panel.
 - **Board code** (Code → Board): a board's own score, run with the board as its artboard. Each run replaces its last run's marks, so the board is live while you edit or move its sliders.
@@ -676,6 +678,7 @@ A board holds one kind of thing. Choose it in Code → Board, where its source i
 - **HTML:** a page.
 - **p5.js:** a sketch.
 - **three.js:** a sketch, an ES module that imports `'three'` and its addons (controls, postprocessing, loaders…); the studio bundles them, so no network. A three.js board that asks for the elements a lesson page has (`document.getElementById('stage')`, `'tabs'`, `'panel'`, `'tree'`, `'hud'`, `'inset'`) gets them, so a lesson written for its own page runs in a board.
+- **Walzer.** A live-coding board whose editor highlights each sounding note or sample in the source.
 - **Code view:** a board that is an editor on another board's code (a p5.js, three.js or HTML board's menu → *Code view* makes one beside it), for teaching: a board with a header (the board's name, format, run), the code formatted and highlighted, with line numbers and the controls and colour dots in the code. It is not a copy: what you type is that board's code (a sketch changes as you type, a control restarts nothing), and what changes that code elsewhere (the Code panel, a slider, an agent) shows in it. Click it to use it; the Code panel shows the code of the board it is on. It is left out of an exported page (the sketch's own code box is there).
 
 Documents show as you type. Marks drawn on a document board stay on top of it, as annotations.
@@ -695,11 +698,21 @@ A document longer than its board scrolls inside it: the wheel over it scrolls it
 
 **Export a sketch** (the export button in the code panel, or the board's menu → Export): a p5.js or three.js board becomes **one HTML file that runs on its own**, offline, filling the window (F is full screen): *Standalone page* is the sketch and the library; *Page with controls* adds a small panel with the sliders, toggles, selects, colours and palettes the code declares, which H (or the gear) shows and hides (`?ui=0` opens it hidden). The gear only appears when the pointer is near the corner; Shift+H hides all of the panel (the gear still comes back near the corner, and a click shows the panel again), so an installation shows nothing. The **</>** glyph at the bottom of the panel shows the sketch's code over the page and copies it (the glyph again, or Esc, hides it), so a student can read and copy what they made. Build in the studio, export, open the file on the installation's machine. Controls that rewrite code (a number in an expression) are not in the panel; the live ones are. A p5.js sketch that loads files by name needs them beside the page. An HTML board exports as the file it is.
 
+### Walzer live coding
+
+Choose **Walzer** in **Code → Board**. Write labeled patterns directly in the canvas editor or use a Walzer song module. Press **Cmd/Ctrl+Enter** to apply the draft and start scene playback. **Ctrl+.** stops the board on macOS. Edits stay in the saved draft until you apply them. The Timeline controls scene playback, and each Walzer cycle occupies one scene bar. Tempo, time signature, playback rate, seeks and loops follow the Timeline. A numeric score output named `energy` controls layer intensity from 0 to 1.
+
+The sounding notes and instrument tokens light up in the editor. The highlights follow the evaluated source and clear while the draft differs. Open **Snippets** for ambient swells, minimalist phasing, breakcore, drum & bass, IDM, lounge and nu jazz, or a Balkan 7/8 pattern. The demos use built-in synth voices. Sample-based scripts can fetch recordings the first time they play.
+
+**Properties → Board → Code Style** applies to Walzer and linked Code boards. Toggle the toolbar, line numbers, folding and diagnostic marks. Choose a transparent background and a per-board text theme. With diagnostic marks hidden, Walzer still checks the script when you run it. **Alt/Option+Shift+F** formats and **Alt/Option+Shift+M** minifies the selection or the whole script. Both shortcuts work with the toolbar hidden, and both preserve Walzer's string literals.
+
+Walzer audio plays in the served studio. Standalone HTML and offline film exports omit the Walzer soundtrack.
+
 ### The code editor
 
 All the code editors (board, brush, sculpt, selection, clip) share these, and **Settings → Code editor** sets them:
-- **Format** (Alt+Shift+F): the selection, or all the code, with Prettier (studio code keeps its no-semicolon style). **Minimize** (Alt+Shift+M): whitespace and comments go, the comments that make controls stay and each control keeps a line of its own, so a minimized sketch still has its sliders. Both are also buttons in the code panel's header. They load the first time they are used.
-- **Code help** (on by default; Settings → Code editor → Code help): in p5.js and three.js boards, completion and hover docs from the libraries' own types (TypeScript's language service in a worker; `ams` and `ams.params` are known too). The files are built into `public/lang/` by `npm run lang` (also run before `dev` and `build`; not committed) and fetched the first time a sketch is edited. Nothing is sent anywhere.
+- **Format** (Alt+Shift+F): the selection, or all the code, with Prettier (studio code keeps its no-semicolon style). **Minify** (Alt+Shift+M): whitespace and comments go, the comments that make controls stay and each control keeps a line of its own, so a minimized sketch still has its sliders. Both are also buttons in the code panel's header. They load the first time they are used.
+- **Code help** (on by default; Settings → Code editor → Code help): in p5.js, three.js and Walzer boards, completion and hover docs from the libraries' own types (TypeScript's language service in a worker; `ams` and `ams.params` are known too). The files are built into `public/lang/` by `npm run lang` (also run before `dev` and `build`; not committed) and fetched the first time a sketch is edited. Nothing is sent anywhere.
 - Ligatures (->, !=, ... drawn as one shape) are off, so a run of dots or dashes shows as many characters as it has; Settings → Code editor → Ligatures turns them on, and Font picks the editor's font (any installed on the computer, or one by name). Alt+Z wraps or unwraps long lines. **Colour dots** (Settings → Code editor): a dot before every colour written in the code (`#hex`, `rgb()`, `hsl()`, `0x…`) opens the picker; a colour that has a control already (`/* color */`, `/* palette */`) keeps that one.
 - Cmd+Shift +/− changes the text size in code editors only; Cmd+Enter runs; Cmd+/ comments; Settings also has indent, line numbers, wrapping and where controls are shown.
 

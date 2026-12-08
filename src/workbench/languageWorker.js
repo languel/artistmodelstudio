@@ -27,7 +27,7 @@ const init = (async () => {
       allowJs: true, checkJs: false, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
       types: [], skipLibCheck: true, allowSyntheticDefaultImports: true, esModuleInterop: true, baseUrl: '/',
       // 'three' and its addons, as the sketch imports them
-      paths: { three: ['node_modules/@types/three/index.d.ts'], 'three/addons/*': ['node_modules/@types/three/examples/jsm/*'], 'three/examples/jsm/*': ['node_modules/@types/three/examples/jsm/*'] }
+      paths: { walzerjs: ['node_modules/walzerjs/dist-lib/index.d.ts'], three: ['node_modules/@types/three/index.d.ts'], 'three/addons/*': ['node_modules/@types/three/examples/jsm/*'], 'three/examples/jsm/*': ['node_modules/@types/three/examples/jsm/*'] }
     }),
     getScriptFileNames: () => roots,
     getScriptVersion: path => String(versions[path] || 0),

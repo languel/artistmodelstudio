@@ -3,6 +3,7 @@
  * Every field is part of the record: role, stage, brush and its parameters, color,
  * the reason ("why"), and who made it.
  */
+import { codeView } from '../codeView.js';
 import { h, row, numberField, selectField, section, esc } from '../ui.js';
 import { withDot } from '../keyframeDot.js';
 import { camerasOf } from '../camera.js';
@@ -13,7 +14,7 @@ import { glyphSelect } from '../glyphSelect.js';
 import { brushIcon } from '../icons.js';
 import { BRUSHES, brushesForRole, resolveParams } from '../../process/brushes.js';
 import { ROLES, BLENDS, ensureFill } from '../../process/document.js';
-import { boardById, boardsOf, marksOf, trainBoard, rateOf, opacityOf, blendOf, BOARD_BLENDS } from '../../process/boards.js';
+import { boardById, boardsOf, marksOf, trainBoard, rateOf, opacityOf, blendOf, BOARD_BLENDS, CODE_THEMES, codeThemeOf, isCodeBoard } from '../../process/boards.js';
 import { fxEditor } from './fxEditor.js';
 import { SCULPTS, sculptParams } from '../../process/sculpt.js';
 import { NOTE_STYLES, NOTE_FONTS, noteProps } from '../../process/notes.js';
@@ -200,7 +201,7 @@ export function mountProperties(el, app, { compact = false } = {}) {
       controls,
       flag('locked', b.locked, 'lock', 'unlock', b.locked ? 'Locked: its marks and the board stay as they are (click to unlock)' : 'Lock: the board stays as it is (its marks, its place and size)'),
       h('button', { class: `wb-icon-btn${b.hidden ? ' on' : ''}`, title: b.hidden ? 'Hidden: not drawn, not run (click to show)' : 'Hide: the board is not drawn and not run', html: icon(b.hidden ? 'eyeOff' : 'eye'), onclick: () => app.setBoardFlag(b.id, 'hidden', !b.hidden) }),
-      h('button', { class: `wb-icon-btn${b.hideLabel ? ' on' : ''}`, title: b.hideLabel ? 'Title hidden (click to show it)' : 'Title: hide the name above the board', html: icon(b.hideLabel ? 'labelOff' : 'label'), onclick: () => app.setBoardFlag(b.id, 'hideLabel', !b.hideLabel) }),
+      h('button', { class: `wb-icon-btn${b.hideLabel ? ' on' : ''}`, title: b.hideLabel ? 'Title hidden (click to show it)' : 'Hide the board title and its play / pause control', html: icon(b.hideLabel ? 'labelOff' : 'label'), onclick: () => app.setBoardFlag(b.id, 'hideLabel', !b.hideLabel) }),
       h('button', { class: `wb-icon-btn${b.hideBorder ? ' on' : ''}`, title: b.hideBorder ? 'Border hidden (click to show it)' : 'Border: hide the shadow and frame line (the board is only structure)', html: icon(b.hideBorder ? 'borderOff' : 'border'), onclick: () => app.setBoardFlag(b.id, 'hideBorder', !b.hideBorder) }),
       b.code || b.pseudo ? flag('codeMin', b.codeMin, 'codeMin', 'script', b.codeMin ? 'Its code is a bar of tabs on an exported page (click to open it there)' : 'Code on an exported page: start it as a bar of tabs (Pseudocode, Studio, p5.js) opened by a click') : null,
       flag('mask', b.mask, 'mask', 'maskOff', b.mask ? 'Crop to board is on: marks past the board’s edge are hidden (click to let them spill)' : 'Crop to board: hide marks that go past the board’s edge (a mask the size of the board)'),
@@ -219,6 +220,19 @@ export function mountProperties(el, app, { compact = false } = {}) {
       row('Opacity', withDot(numberField({ value: opacityOf(b), min: 0, max: 1, step: 0.05, def: 1, title: 'How much of the board shows over what is under it (boards are layers: later ones are above)', onChange: (v, { final }) => { if (final) app.store.updateBoard(b.id, { opacity: v }); } }), `board:${b.id}.opacity`)),
       row('Blend', blendField(blendOf(b), v => app.store.updateBoard(b.id, { blend: v }), '', BOARD_BLENDS, `board:${b.id}.blend`)),
       h('div', { class: 'wb-muted wb-small' }, `${marksOf(app.store.doc, b.id).length} marks${!app.embed && trainBoard(app.store.doc) === b.id ? ' · models learn from this board' : ''}`)));
+    if (isCodeBoard(b)) {
+      const check = (label, key, checked, title, invert = false) => row(label, h('input', {
+        type: 'checkbox', checked, 'aria-label': label, title,
+        onchange: e => app.store.updateBoard(b.id, { [key]: invert ? !e.target.checked : e.target.checked })
+      }));
+      el.append(section('Code Style', true,
+        check('Show toolbar', 'hideCodeToolbar', !b.hideCodeToolbar, 'Show the title, language, format and play controls', true),
+        check('Line numbers', 'codeLineNumbers', b.codeLineNumbers ?? codeView().lineNumbers, 'Show line numbers in the editor gutter'),
+        check('Code folding', 'hideCodeFolds', !b.hideCodeFolds, 'Show fold controls and enable fold shortcuts', true),
+        check('Diagnostics', 'hideCodeDiagnostics', !b.hideCodeDiagnostics, 'Show error underlines and gutter markers', true),
+        check('Transparent background', 'transparentCode', Boolean(b.transparentCode), 'Show the canvas and layers beneath the editor'),
+        row('Text theme', selectField(CODE_THEMES, codeThemeOf(b), codeTheme => app.store.updateBoard(b.id, { codeTheme }), 'Syntax colours for this codeboard'))));
+    }
     // Media: the same controls as the player board (play / pause, frame steps, the timeline, speed),
     // for the source this board shows or plays. The values follow the source while this is showing.
     const mediaName = app.playableSource(b);

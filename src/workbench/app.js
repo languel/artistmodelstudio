@@ -510,7 +510,7 @@ export class Workbench {
     if (PLANES.some(c => c[0] === t)) this.planeTool = t;
     if (t !== 'direct' && this.canvas) this.canvas.selPoints = [];
     this.canvas?.finishClickPath?.();
-    this.tool = t; this.canvas?.updateCursor(); this.canvas?.paintAffected?.(); this.emit('tool'); this.renderChrome();
+    this.tool = t; this.canvas?.updateCursor(); this.canvas?.invalidate(); this.canvas?.paintAffected?.(); this.emit('tool'); this.renderChrome();
   }
   setViewMode(m) { this.view.mode = m; this.canvas.invalidate(); this.emit('view'); this.renderChrome(); }
   setUpTo(i) { this.view.upTo = i; this.canvas.upTo = i; this.canvas.invalidate(); this.emit('view'); }
@@ -2039,7 +2039,7 @@ export class Workbench {
     if (this.presenting && this.presentPaused) return false;   // the presentation's pause: every board holds
     if (!b || b.paused || b.hidden) return false;   // paused by hand (or hidden): stays paused, even while you are on it
     if (this.physics?.has(b.id) || b.physics?.on) return true;   // a board with physics runs (its marks move)
-    if (this.scoreBoards().has(b.id)) return true;   // a board with a score runs (and sounds) unless paused: the play button is its mute, Opt+click its solo
+    if (b.kind === 'walzer' || this.scoreBoards().has(b.id)) return true;   // a board with a score runs (and sounds) unless paused: the play button is its mute, Opt+click its solo
     if (b.id === (this.activeBoard || MAIN) || b.live) return true;
     // On a frame (a slide), or on a board inside one (its notes, its code): the boards the frame holds are live together.
     const active = boardById(doc, this.activeBoard || MAIN);
