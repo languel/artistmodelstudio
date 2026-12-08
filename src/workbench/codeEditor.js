@@ -9,7 +9,7 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirro
 import { javascript } from '@codemirror/lang-javascript';
 import { markdown } from '@codemirror/lang-markdown';
 import { html } from '@codemirror/lang-html';
-import { indentUnit, bracketMatching, foldGutter, foldKeymap, indentOnInput, syntaxHighlighting, HighlightStyle } from '@codemirror/language';
+import { indentUnit, bracketMatching, foldGutter, foldKeymap, unfoldAll, indentOnInput, syntaxHighlighting, HighlightStyle } from '@codemirror/language';
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { linter, lintGutter, setDiagnostics } from '@codemirror/lint';
@@ -119,7 +119,7 @@ const hoverDocs = hoverTooltip((view, pos) => {
 const languageFor = (lang, getDocLines, help = true) => (lang === 'markdown' ? [markdown()]
   : lang === 'html' ? [html()]
   // p5.js and three.js sketches: completion and hover docs from the libraries' own types (when code help is on)
-  : lang === 'p5' || lang === 'three' ? [javascript(), ...(help ? [autocompletion({ override: [semanticCompletion(lang)], icons: false }), semanticHover(lang)] : [])]
+  : lang === 'p5' || lang === 'three' || lang === 'walzer' ? [javascript(), ...(help ? [autocompletion({ override: [semanticCompletion(lang)], icons: false }), semanticHover(lang)] : [])]
   : [javascript(), hoverDocs, autocompletion({ override: [scoreCompletions(getDocLines)], icons: false })]);
 
 let lastEditor = null;
@@ -148,10 +148,15 @@ const headlines = ViewPlugin.fromClass(class {
   }
 }, { decorations: v => v.decorations });
 
-export function createCodeEditor(parent, { value = '', onRun, onChange, onNotice, getDocLines = () => [], placeholder = '', language = 'ams' } = {}) {
+export function createCodeEditor(parent, { value = '', onRun, onStop, onChange, onNotice, getDocLines = () => [], placeholder = '', language = 'ams' } = {}) {
   const wrap = new Compartment(), lang = new Compartment(), indent = new Compartment(), dots = new Compartment();
   let live = null;
-  const nums = new Compartment(), params = new Compartment();
+  const sounding = new Compartment();
+  let soundingKey = '';
+  const nums = new Compartment(), params = new Compartment(), folding = new Compartment(), diagnostics = new Compartment();
+  const foldExtensions = [foldGutter(), keymap.of(foldKeymap)];
+  const diagnosticExtensions = [lintGutter(), linter(() => [], { delay: 1e9 })];
+  let numberOverride, foldsShown = true, diagnosticsShown = true, lastError;
   const docFns = [], liveFns = [];
   const paramsExt = () => codeParams(() => live, { overlay: codeView().sliders === 'code' });
   const view = new EditorView({
@@ -159,13 +164,19 @@ export function createCodeEditor(parent, { value = '', onRun, onChange, onNotice
     state: EditorState.create({
       doc: value,
       extensions: [
-        dots.of(codeView().colorDots === false ? [] : colorDots()),
-        nums.of(codeView().lineNumbers ? lineNumbers() : []), foldGutter(), params.of(paramsExt()), highlightActiveLine(), highlightActiveLineGutter(), drawSelection(), history(),
-        indentOnInput(), bracketMatching(), closeBrackets(), highlightSelectionMatches(), lintGutter(), linter(() => [], { delay: 1e9 }),
+        sounding.of([]), dots.of(codeView().colorDots === false ? [] : colorDots()),
+        nums.of(codeView().lineNumbers ? lineNumbers() : []), folding.of(foldExtensions), params.of(paramsExt()), highlightActiveLine(), highlightActiveLineGutter(), drawSelection(), history(),
+        indentOnInput(), bracketMatching(), closeBrackets(), highlightSelectionMatches(), diagnostics.of(diagnosticExtensions),
         lang.of(languageFor(language, getDocLines, codeView().help)), syntaxHighlighting(highlight), theme, headlines,
         wrap.of(codeView().wrap === false ? [] : EditorView.lineWrapping), indent.of([indentUnit.of(' '.repeat(codeView().tabSize || 2)), EditorState.tabSize.of(codeView().tabSize || 2)]),
         placeholder ? placeholderExt(placeholder) : [],
         keymap.of([
+          { key: 'Ctrl-.', run: () => { if (language !== 'walzer' || !onStop) return false; onStop(); return true; } },
+          { mac: 'Ctrl-Enter', run: () => {
+            if (language !== 'walzer' || !onRun) return false;
+            onRun();
+            return true;
+          } },
           { key: 'Mod-Enter', run: () => { onRun?.(); return true; } },
           { key: 'Alt-Shift-f', run: () => { api.format(); return true; } },
           { key: 'Alt-Shift-m', run: () => { api.minimize(); return true; } },
@@ -173,9 +184,9 @@ export function createCodeEditor(parent, { value = '', onRun, onChange, onNotice
           { key: 'Mod-Shift-+', run: () => { bumpCodeFont(1); return true; } },
           { key: 'Mod-Shift--', run: () => { bumpCodeFont(-1); return true; } },
           { key: 'Mod-Shift-_', run: () => { bumpCodeFont(-1); return true; } },
-          ...closeBracketsKeymap, ...completionKeymap, ...searchKeymap, ...foldKeymap, ...historyKeymap, indentWithTab, ...defaultKeymap
+          ...closeBracketsKeymap, ...completionKeymap, ...searchKeymap, ...historyKeymap, indentWithTab, ...defaultKeymap
         ]),
-        EditorView.updateListener.of(u => { if (u.docChanged) { onChange?.(u.state.doc.toString()); for (const f of docFns) f(); view.dispatch(setDiagnostics(u.state, [])); } }),
+        EditorView.updateListener.of(u => { if (u.docChanged) { lastError = null; onChange?.(u.state.doc.toString()); for (const f of docFns) f(); view.dispatch(setDiagnostics(u.state, [])); } }),
         // Code is typed as it is: no autocorrect, and the "smart" punctuation a system may substitute (…, “ ”, —) goes back to plain characters.
         EditorView.contentAttributes.of({ spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off', 'data-gramm': 'false' }),
         EditorView.inputHandler.of((v, from, to, text) => {
@@ -212,7 +223,7 @@ export function createCodeEditor(parent, { value = '', onRun, onChange, onNotice
   });
   let wrapping = codeView().wrap !== false, helped = codeView().help, dotted = codeView().colorDots !== false;
   onCodeView(v => {
-    const effects = [nums.reconfigure(v.lineNumbers ? lineNumbers() : []), params.reconfigure(paramsExt()), indent.reconfigure([indentUnit.of(' '.repeat(v.tabSize || 2)), EditorState.tabSize.of(v.tabSize || 2)])];
+    const effects = [nums.reconfigure((numberOverride ?? v.lineNumbers) ? lineNumbers() : []), params.reconfigure(paramsExt()), indent.reconfigure([indentUnit.of(' '.repeat(v.tabSize || 2)), EditorState.tabSize.of(v.tabSize || 2)])];
     if ((v.colorDots !== false) !== dotted) { dotted = v.colorDots !== false; effects.push(dots.reconfigure(dotted ? colorDots() : [])); }
     if (v.help !== helped) { helped = v.help; effects.push(lang.reconfigure(languageFor(language, getDocLines, helped))); }
     if ((v.wrap !== false) !== wrapping) { wrapping = v.wrap !== false; effects.push(wrap.reconfigure(wrapping ? EditorView.lineWrapping : [])); }
@@ -231,6 +242,36 @@ export function createCodeEditor(parent, { value = '', onRun, onChange, onNotice
     view,
     get value() { return view.state.doc.toString(); },
     set value(v) { if (v !== view.state.doc.toString()) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: v } }); },
+    setBoardStyle(board) {
+      const effects = [];
+      if (numberOverride !== board?.codeLineNumbers) {
+        numberOverride = board?.codeLineNumbers;
+        effects.push(nums.reconfigure((numberOverride ?? codeView().lineNumbers) ? lineNumbers() : []));
+      }
+      const showFolds = !board?.hideCodeFolds;
+      if (foldsShown !== showFolds) {
+        foldsShown = showFolds;
+        if (!showFolds) unfoldAll(view);
+        effects.push(folding.reconfigure(showFolds ? foldExtensions : []));
+      }
+      const showDiagnostics = !board?.hideCodeDiagnostics;
+      const diagnosticsChanged = diagnosticsShown !== showDiagnostics;
+      if (diagnosticsChanged) {
+        diagnosticsShown = showDiagnostics;
+        if (!showDiagnostics) view.dispatch(setDiagnostics(view.state, []));
+        effects.push(diagnostics.reconfigure(showDiagnostics ? diagnosticExtensions : []));
+      }
+      if (effects.length) view.dispatch({ effects });
+      if (diagnosticsChanged && showDiagnostics && lastError) api.markError(lastError.line, lastError.message, { scroll: false });
+    },
+    setSounding(source, spans) {
+      if (language !== 'walzer' || view.composing || (spans.length && view.state.doc.toString() !== source)) spans = [];
+      const key = spans.map(s => [s.start, s.end, s.track].join(':')).join(',');
+      if (key === soundingKey) return;
+      soundingKey = key;
+      const marks = spans.map(s => Decoration.mark({ class: 'cm-walzer-hit', attributes: { style: '--walzer-hue:' + (38 + s.track * 101) % 360 } }).range(s.start, s.end));
+      view.dispatch({ effects: sounding.reconfigure(EditorView.decorations.of(Decoration.set(marks, true))) });
+    },
     focus: () => view.focus(),
     /** Switch the language ('ams', 'p5', 'markdown', 'html'). */
     setLanguage(l) { if (l !== language) { language = l; view.dispatch({ effects: lang.reconfigure(languageFor(l, getDocLines)) }); } },
@@ -255,9 +296,17 @@ export function createCodeEditor(parent, { value = '', onRun, onChange, onNotice
     async minimize() {
       const sel = view.state.selection.main, ranged = !sel.empty;
       const from = ranged ? sel.from : 0, to = ranged ? sel.to : view.state.doc.length;
-      const r = await minifySource(view.state.sliceDoc(from, to), language);
-      if (r.error) { api.markError(r.error.line || 1, r.error.message); return r; }
-      api.markError(null); replace(from, to, ranged ? r.text.trimEnd() : r.text);
+      const doc = view.state.doc;
+      const source = doc.sliceString(from, to);
+      const r = await minifySource(source, language);
+      if (view.state.doc !== doc) return r;
+      if (r.error) { api.markError(doc.lineAt(from).number + (r.error.line || 1) - 1, r.error.message); return r; }
+      let text = r.text;
+      if (ranged) {
+        const leading = source.match(/^\s*/)[0], trailing = source.match(/\s*$/)[0];
+        text = text.trim() ? leading + text.trim() + trailing : trailing;
+      }
+      api.markError(null); replace(from, to, text);
       return r;
     },
     /** Param sliders drive live values ({ get(key), set(key, v) }) instead of rewriting defaults; null: rewrite. */
@@ -267,11 +316,13 @@ export function createCodeEditor(parent, { value = '', onRun, onChange, onNotice
     onLiveChange: f => liveFns.push(f),
     toggleWrap() { wrapping = !wrapping; view.dispatch({ effects: wrap.reconfigure(wrapping ? EditorView.lineWrapping : []) }); return wrapping; },
     /** Mark a line (1-based) with an error message; null clears. */
-    markError(line, message) {
+    markError(line, message, { scroll = true } = {}) {
+      lastError = line ? { line, message } : null;
+      if (!diagnosticsShown) return;
       if (!line) { view.dispatch(setDiagnostics(view.state, [])); return; }
       const l = view.state.doc.line(Math.max(1, Math.min(view.state.doc.lines, line)));
       view.dispatch(setDiagnostics(view.state, [{ from: l.from, to: l.to, severity: 'error', message }]));
-      view.dispatch({ effects: EditorView.scrollIntoView(l.from, { y: 'center' }) });
+      if (scroll) view.dispatch({ effects: EditorView.scrollIntoView(l.from, { y: 'center' }) });
     }
   };
   return api;

@@ -4,9 +4,13 @@
  */
 import { PLAYLIST_TEMPLATE } from '../process/playlist.js';
 import { STOPMOTION_TEMPLATE } from '../process/stopmotion.js';
+import { WALZER_SNIPPETS } from './walzerSnippets.js';
 
 // ---- blank starts ----------------------------------------------------------------------
 export const TEMPLATES = {
+  walzer: `bass: note("c2 g2 eb2 bb1").s("triangle").gain(.22)
+keys: note("g4 [bb4 c5] ~ eb5").s("sine").gain(.12)
+`,
   drawing: `// This board's code: it makes marks on the board. Coordinates are fractions of the board.
 // Drag a slider, or Cmd-drag any number. Insert a snippet from the { } button.
 `,
@@ -272,6 +276,7 @@ Write in **Markdown**: math like $E = mc^2$, tables, callouts, diagrams.
 
 /** Built-in snippets: { id, title, note, code } for each kind of board. */
 export const SNIPPETS = {
+  walzer: WALZER_SNIPPETS,
   three: [
     { id: 'cube', title: 'A spinning cube', note: 'A scene, a camera, a light and a loop', code: THREE_CUBE },
     { id: 'controls', title: 'Controls: slider, toggle, select, colours', note: 'Each comment makes a control that changes the sketch while it runs', code: THREE_CONTROLS },
@@ -288,6 +293,18 @@ export const SNIPPETS = {
     { id: 'spiral', title: 'A spiral line', note: 'One line through computed points', code: DRAWING_SPIRAL }
   ],
   html: [
+    { id: 'walzer', title: 'Walzer + CSS pulse', note: 'Press Play on the scene transport', code: `<style>
+  body { display: grid; place-items: center; background: #202027; }
+  .pulse { width: 22vmin; aspect-ratio: 1; border-radius: 50%; background: #ffab77;
+    animation: beat var(--ams-beat-duration, .5s) ease-out infinite paused; }
+  @keyframes beat { from { transform: scale(1.35); } to { transform: scale(.85); } }
+</style>
+<div class="pulse" data-ams-clock></div>
+<script type="text/walzer" data-intensity="energy">
+// One cycle follows one scene bar. An optional score output named energy mixes in the lead.
+bass: note("c2 g2 eb2 bb1").s("triangle").gain(.22)
+lead: note("g4 ~ bb4 ~").s("sine").gain(.12).intensity(.5)
+</script>` },
     { id: 'button', title: 'A button that asks the studio', note: 'window.ams.call', code: HTML_BUTTON },
     { id: 'canvas', title: 'A 2D canvas animation', note: 'requestAnimationFrame', code: HTML_CANVAS }
   ],

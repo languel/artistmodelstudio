@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "predev": "node scripts/build-language.mjs",
+    "predev": "node scripts/build-language.mjs && node scripts/build-walzer.mjs",
     "dev": "vite",
-    "prebuild": "node scripts/build-language.mjs",
+    "prebuild": "node scripts/build-language.mjs && node scripts/build-walzer.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
@@ -44,7 +44,8 @@
     "p5.brush": "^2.2.2",
     "prettier": "^3.9.10",
     "terser": "^5.51.2",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "walzerjs": "0.1.0"
   },
   "devDependencies": {
     "@types/p5": "^1.7.7",

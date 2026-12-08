@@ -219,7 +219,7 @@ export class ScorePlayer {
   endScrub() { this.scrubCache = null; }
 
   /** Everything off, now. */
-  panic() { for (const o of this.outputs()) o.clear?.(); }
+  panic() { this.app.frames?.silenceWalzer?.(); for (const o of this.outputs()) o.clear?.(); }
 
   /** The drawing the transport is showing: a take's at the playhead, or the scene's own. */
   rawDoc() { return this.app.canvas?.previewDoc || this.app.store.doc; }
@@ -268,6 +268,7 @@ export class ScorePlayer {
   }
 
   onPlayer() {
+    this.app.frames?.syncWalzer?.();
     const p = this.app.player;
     if (p.playing && !this.timer && hasScore(this.doc())) {
       this.gm.resume().then(() => this.applyMixer()).catch(e => this.app.log?.(`Sound: ${e.message}`, 'error'));

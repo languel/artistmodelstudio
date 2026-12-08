@@ -13,7 +13,7 @@
 import { normalizeTime } from './envelope.js';
 import { normalizeTransport } from '../time/sceneTransport.js';
 import { installLines, embedBrushes } from './brushes.js';
-import { migrateBoards, boardsOf, newBoardId, nextBoardPlace, boardForPoints, MAIN, BLACKBOARD, BOARD_FLAGS, rateOf, BOARD_BLENDS } from './boards.js';
+import { migrateBoards, boardsOf, newBoardId, nextBoardPlace, boardForPoints, MAIN, BLACKBOARD, BOARD_FLAGS, rateOf, BOARD_BLENDS, codeThemeOf } from './boards.js';
 
 export const PROCESS_VERSION = 1;
 
@@ -489,6 +489,23 @@ export class ProcessStore {
   /** Change a board: title, ground, size, place. The main board changes the artboard (it cannot move). */
   updateBoard(id, patch, opts) {
     return this.change('board', d => {
+      if ('codeLineNumbers' in patch) {
+        const board = id === MAIN ? d.artboard : d.boards.find(b => b.id === id);
+        if (board) board.codeLineNumbers = Boolean(patch.codeLineNumbers);
+      }
+      if ('codeTheme' in patch) {
+        const board = id === MAIN ? d.artboard : d.boards.find(b => b.id === id);
+        if (board) {
+          const theme = codeThemeOf(patch);
+          if (theme === 'studio') delete board.codeTheme;
+          else board.codeTheme = theme;
+        }
+      }
+      if ('walzerDraft' in patch) {
+        const board = id === MAIN ? d.artboard : d.boards.find(b => b.id === id);
+        if (board && typeof patch.walzerDraft === 'string') board.walzerDraft = patch.walzerDraft;
+        else if (board) delete board.walzerDraft;
+      }
       if (id === MAIN) {
         if ('title' in patch) d.artboard.title = patch.title;
         if ('depth' in patch) { if (Number(patch.depth)) d.artboard.depth = Number(patch.depth); else delete d.artboard.depth; }
