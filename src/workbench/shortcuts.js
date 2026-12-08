@@ -98,8 +98,8 @@ export function defaultCommands(app) {
     cmd('view.names', 'View', 'Names of marks that play on / off (the id when a mark has none), and the links between them', ['alt+n'], () => app.setScoreView({ names: !app.scoreView.names })),
     cmd('view.grid', 'View', 'Grid on / off', ["mod+'"], () => app.canvas.setGrid({ show: app.canvas.grid.show === 'off' ? 'paper' : 'off' })),
     cmd('view.snap', 'View', 'Snap to grid', ['shift+tab'], () => app.canvas.setGrid({ snap: !app.canvas.grid.snap })),
-    cmd('view.zoomIn', 'View', 'Zoom in', ['mod+='], () => app.canvas.zoomAt(app.canvas.w / 2, app.canvas.h / 2, 1.2)),
-    cmd('view.zoomOut', 'View', 'Zoom out', ['mod+-'], () => app.canvas.zoomAt(app.canvas.w / 2, app.canvas.h / 2, 1 / 1.2)),
+    cmd('view.zoomIn', 'View', 'Zoom canvas in', ['mod+=', 'mod++'], () => app.canvas.zoomAt(app.canvas.w / 2, app.canvas.h / 2, 1.2), { global: true }),
+    cmd('view.zoomOut', 'View', 'Zoom canvas out', ['mod+-'], () => app.canvas.zoomAt(app.canvas.w / 2, app.canvas.h / 2, 1 / 1.2), { global: true }),
     cmd('dock.left', 'Panels', 'Toggle left dock', ['mod+b'], () => app.docks.toggleDock('left')),
     cmd('dock.right', 'Panels', 'Toggle right dock', ['mod+alt+b'], () => app.docks.toggleDock('right')),
     cmd('dock.bottom', 'Panels', 'Toggle bottom dock', ['mod+shift+b'], () => app.docks.toggleDock('bottom')),
@@ -141,7 +141,7 @@ const KEYNAME = { tab: '⇥', escape: 'Esc', delete: 'Del', backspace: '⌫', en
 export function formatCombo(c) {
   if (!c) return '';
   const parts = c.split('+').filter(Boolean);
-  const key = parts.pop() ?? '+';
+  const key = c.endsWith('++') ? '+' : parts.pop() ?? '+';
   const order = IS_MAC ? ['ctrl', 'alt', 'shift', 'mod'] : ['mod', 'ctrl', 'alt', 'shift'];
   const mods = order.filter(m => parts.includes(m)).map(m => GLYPH[m]).join('');
   return `${mods}${KEYNAME[key] || (key.length === 1 ? key.toUpperCase() : key)}`;
@@ -154,6 +154,13 @@ export class Shortcuts {
     try { this.overrides = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { this.overrides = {}; }
     this.listeners = new Set();
     this.capturing = null;
+    window.addEventListener('keydown', e => {
+      const command = this.find(comboOf(e));
+      if (command?.id !== 'view.zoomIn' && command?.id !== 'view.zoomOut') return;
+      // Shifted +/- in CodeMirror changes the font. A numpad + without Shift zooms the canvas.
+      if (e.shiftKey && e.target.closest?.('.cm-editor') && ['=', '+', '-', '_'].includes(e.key)) return;
+      if (this.onKey(e)) e.stopPropagation();
+    }, true);
     window.addEventListener('keydown', e => this.onKey(e));
   }
 
@@ -189,8 +196,10 @@ export class Shortcuts {
     const typing = e.target.closest?.('input, textarea, select, [contenteditable], .cm-editor');
     const c = this.find(combo);
     if (!c) return;
+    if (e.defaultPrevented && (c.id === 'view.zoomIn' || c.id === 'view.zoomOut')) return;
     if (typing && !c.global && !(c.code && e.target.closest?.('.cm-editor'))) return;   // (code: works in a code editor too, for live coding)
     e.preventDefault();
     try { const r = c.run(); r?.catch?.(err => this.app.log(err.message, 'error')); } catch (err) { this.app.log(err.message, 'error'); }
+    return true;
   }
 }

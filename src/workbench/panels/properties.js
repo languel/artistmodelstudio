@@ -14,7 +14,7 @@ import { glyphSelect } from '../glyphSelect.js';
 import { brushIcon } from '../icons.js';
 import { BRUSHES, brushesForRole, resolveParams } from '../../process/brushes.js';
 import { ROLES, BLENDS, ensureFill } from '../../process/document.js';
-import { boardById, boardsOf, marksOf, trainBoard, rateOf, opacityOf, blendOf, BOARD_BLENDS, CODE_THEMES, codeThemeOf, isCodeBoard } from '../../process/boards.js';
+import { boardById, boardsOf, marksOf, trainBoard, rateOf, opacityOf, blendOf, BOARD_BLENDS, CODE_THEMES, codeThemeOf, isCodeBoard, CODE_FONT_SIZE, codeFontSizeOf } from '../../process/boards.js';
 import { fxEditor } from './fxEditor.js';
 import { SCULPTS, sculptParams } from '../../process/sculpt.js';
 import { NOTE_STYLES, NOTE_FONTS, noteProps } from '../../process/notes.js';
@@ -231,6 +231,11 @@ export function mountProperties(el, app, { compact = false } = {}) {
         check('Code folding', 'hideCodeFolds', !b.hideCodeFolds, 'Show fold controls and enable fold shortcuts', true),
         check('Diagnostics', 'hideCodeDiagnostics', !b.hideCodeDiagnostics, 'Show error underlines and gutter markers', true),
         check('Transparent background', 'transparentCode', Boolean(b.transparentCode), 'Show the canvas and layers beneath the editor'),
+        row('Font size', numberField({
+          value: codeFontSizeOf(b) ?? codeView().fontSize, ...CODE_FONT_SIZE, step: .25,
+          def: codeView().fontSize, title: 'Code text size in pixels',
+          onChange: (codeFontSize, { final }) => { if (final) app.store.updateBoard(b.id, { codeFontSize }); }
+        })),
         row('Text theme', selectField(CODE_THEMES, codeThemeOf(b), codeTheme => app.store.updateBoard(b.id, { codeTheme }), 'Syntax colours for this codeboard'))));
     }
     // Media: the same controls as the player board (play / pause, frame steps, the timeline, speed),

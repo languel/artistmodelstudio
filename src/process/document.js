@@ -13,7 +13,7 @@
 import { normalizeTime } from './envelope.js';
 import { normalizeTransport } from '../time/sceneTransport.js';
 import { installLines, embedBrushes } from './brushes.js';
-import { migrateBoards, boardsOf, newBoardId, nextBoardPlace, boardForPoints, MAIN, BLACKBOARD, BOARD_FLAGS, rateOf, BOARD_BLENDS, codeThemeOf } from './boards.js';
+import { migrateBoards, boardsOf, newBoardId, nextBoardPlace, boardForPoints, MAIN, BLACKBOARD, BOARD_FLAGS, rateOf, BOARD_BLENDS, codeThemeOf, codeFontSizeOf } from './boards.js';
 
 export const PROCESS_VERSION = 1;
 
@@ -492,6 +492,14 @@ export class ProcessStore {
       if ('codeLineNumbers' in patch) {
         const board = id === MAIN ? d.artboard : d.boards.find(b => b.id === id);
         if (board) board.codeLineNumbers = Boolean(patch.codeLineNumbers);
+      }
+      if ('codeFontSize' in patch) {
+        const board = id === MAIN ? d.artboard : d.boards.find(b => b.id === id);
+        if (board) {
+          const fontSize = codeFontSizeOf(patch);
+          if (fontSize === undefined) delete board.codeFontSize;
+          else board.codeFontSize = fontSize;
+        }
       }
       if ('codeTheme' in patch) {
         const board = id === MAIN ? d.artboard : d.boards.find(b => b.id === id);

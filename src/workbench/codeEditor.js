@@ -18,6 +18,7 @@ import { SCRIPT_VOCAB } from '../process/script.js';
 import { BRUSHES } from '../process/brushes.js';
 import { codeParams } from './codeParams.js';
 import { codeView, setCodeView, onCodeView, bumpCodeFont } from './codeView.js';
+import { codeFontSizeOf } from '../process/boards.js';
 import { formatSource, minifySource } from './codeTools.js';
 import { semanticCompletion, semanticHover } from './languageService.js';
 import { colorDots } from './colorDots.js';
@@ -148,7 +149,7 @@ const headlines = ViewPlugin.fromClass(class {
   }
 }, { decorations: v => v.decorations });
 
-export function createCodeEditor(parent, { value = '', onRun, onStop, onChange, onNotice, getDocLines = () => [], placeholder = '', language = 'ams' } = {}) {
+export function createCodeEditor(parent, { value = '', onRun, onStop, onChange, onNotice, onFontSize, getDocLines = () => [], placeholder = '', language = 'ams' } = {}) {
   const wrap = new Compartment(), lang = new Compartment(), indent = new Compartment(), dots = new Compartment();
   let live = null;
   const sounding = new Compartment();
@@ -156,9 +157,15 @@ export function createCodeEditor(parent, { value = '', onRun, onStop, onChange, 
   const nums = new Compartment(), params = new Compartment(), folding = new Compartment(), diagnostics = new Compartment();
   const foldExtensions = [foldGutter(), keymap.of(foldKeymap)];
   const diagnosticExtensions = [lintGutter(), linter(() => [], { delay: 1e9 })];
-  let numberOverride, foldsShown = true, diagnosticsShown = true, lastError;
+  let fontOverride, numberOverride, foldsShown = true, diagnosticsShown = true, lastError;
   const docFns = [], liveFns = [];
   const paramsExt = () => codeParams(() => live, { overlay: codeView().sliders === 'code' });
+  const resizeFont = direction => {
+    const current = fontOverride ?? codeView().fontSize;
+    const codeFontSize = codeFontSizeOf({ codeFontSize: current + direction * (current <= 4 ? .25 : 1) });
+    if (!onFontSize || onFontSize(codeFontSize) === false) bumpCodeFont(direction);
+    return true;
+  };
   const view = new EditorView({
     parent,
     state: EditorState.create({
@@ -180,10 +187,10 @@ export function createCodeEditor(parent, { value = '', onRun, onStop, onChange, 
           { key: 'Mod-Enter', run: () => { onRun?.(); return true; } },
           { key: 'Alt-Shift-f', run: () => { api.format(); return true; } },
           { key: 'Alt-Shift-m', run: () => { api.minimize(); return true; } },
-          { key: 'Mod-Shift-=', run: () => { bumpCodeFont(1); return true; } },
-          { key: 'Mod-Shift-+', run: () => { bumpCodeFont(1); return true; } },
-          { key: 'Mod-Shift--', run: () => { bumpCodeFont(-1); return true; } },
-          { key: 'Mod-Shift-_', run: () => { bumpCodeFont(-1); return true; } },
+          { key: 'Mod-Shift-=', run: () => resizeFont(1) },
+          { key: 'Mod-Shift-+', run: () => resizeFont(1) },
+          { key: 'Mod-Shift--', run: () => resizeFont(-1) },
+          { key: 'Mod-Shift-_', run: () => resizeFont(-1) },
           ...closeBracketsKeymap, ...completionKeymap, ...searchKeymap, ...historyKeymap, indentWithTab, ...defaultKeymap
         ]),
         EditorView.updateListener.of(u => { if (u.docChanged) { lastError = null; onChange?.(u.state.doc.toString()); for (const f of docFns) f(); view.dispatch(setDiagnostics(u.state, [])); } }),
@@ -243,6 +250,13 @@ export function createCodeEditor(parent, { value = '', onRun, onStop, onChange, 
     get value() { return view.state.doc.toString(); },
     set value(v) { if (v !== view.state.doc.toString()) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: v } }); },
     setBoardStyle(board) {
+      const fontSize = codeFontSizeOf(board);
+      if (fontOverride !== fontSize) {
+        fontOverride = fontSize;
+        if (fontSize === undefined) view.dom.style.removeProperty('--code-fs');
+        else view.dom.style.setProperty('--code-fs', `${fontSize}px`);
+        view.requestMeasure();
+      }
       const effects = [];
       if (numberOverride !== board?.codeLineNumbers) {
         numberOverride = board?.codeLineNumbers;

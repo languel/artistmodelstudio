@@ -150,7 +150,9 @@ function frameDoc(kind, code, token, board, p5Source = '', files = {}, perf = fa
     const bare = !e.altKey && !e.ctrlKey && !e.metaKey;
     // PageUp and PageDown (and Alt with the arrows) step through the boards from inside a sketch too; so do the arrows while presenting.
     const step = (bare && (e.key === 'PageUp' || e.key === 'PageDown' || (present && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')))) || (e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'));
-    if (!((e.altKey && (e.ctrlKey || e.metaKey)) || ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'Enter' || e.key === '.')) || e.key === 'Escape' || step || (holdKeys && (e.key === 'h' || e.key === 'H') && bare))) return;
+    const canvasZoom = (e.ctrlKey || e.metaKey) && !e.altKey && ['=', '+', '-'].includes(e.key);
+    if (canvasZoom) e.preventDefault();
+    if (!(canvasZoom || (e.altKey && (e.ctrlKey || e.metaKey)) || ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'Enter' || e.key === '.')) || e.key === 'Escape' || step || (holdKeys && (e.key === 'h' || e.key === 'H') && bare))) return;
     parent.postMessage({ amsFrame: token, type: 'hotkey', ev: { key: e.key, code: e.code, keyCode: e.keyCode, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, shiftKey: e.shiftKey } }, '*');
   }, true);
   // How large the board is shown, as the pixel ratio: a canvas drawn at it stays sharp when the board is enlarged (Perform, zoom).
@@ -582,6 +584,7 @@ export class BoardFrames {
       f.el.append(head, host);
       f.editor = createCodeEditor(host, {
         value: code, language: lang,
+        onFontSize: codeFontSize => this.app.store.updateBoard(f.id, { codeFontSize }),
         onRun: run, onStop: () => this.stopWalzer(f.of), onNotice: note => this.app.log?.(note),
         onChange: () => {
           if (f.loading) return;

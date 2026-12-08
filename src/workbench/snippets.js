@@ -5,6 +5,9 @@
 import { PLAYLIST_TEMPLATE } from '../process/playlist.js';
 import { STOPMOTION_TEMPLATE } from '../process/stopmotion.js';
 import { WALZER_SNIPPETS } from './walzerSnippets.js';
+import shiftedCells from '../../examples/walzer/shifted-cells.music.js?raw';
+import nightBus from '../../examples/walzer/night-bus.music.js?raw';
+import crookedCourtyard from '../../examples/walzer/crooked-courtyard.music.js?raw';
 
 // ---- blank starts ----------------------------------------------------------------------
 export const TEMPLATES = {
@@ -276,7 +279,12 @@ Write in **Markdown**: math like $E = mc^2$, tables, callouts, diagrams.
 
 /** Built-in snippets: { id, title, note, code } for each kind of board. */
 export const SNIPPETS = {
-  walzer: WALZER_SNIPPETS,
+  walzer: [
+    ...WALZER_SNIPPETS,
+    { id: 'shifted-cells-long', title: 'Shifted Cells · Long Form', note: '128 BPM, 4/4', longForm: true, code: shiftedCells },
+    { id: 'night-bus-long', title: 'Night Bus · Long Form', note: '174 BPM, 4/4', longForm: true, code: nightBus },
+    { id: 'crooked-courtyard-long', title: 'Crooked Courtyard · Long Form', note: '144 BPM, 7/8', longForm: true, code: crookedCourtyard }
+  ],
   three: [
     { id: 'cube', title: 'A spinning cube', note: 'A scene, a camera, a light and a loop', code: THREE_CUBE },
     { id: 'controls', title: 'Controls: slider, toggle, select, colours', note: 'Each comment makes a control that changes the sketch while it runs', code: THREE_CONTROLS },

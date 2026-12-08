@@ -751,17 +751,21 @@ export class CanvasView {
   bind() {
     const c = this.canvas;
     c.addEventListener('wheel', e => { e.preventDefault(); this.wheelCamera(e); }, { passive: false });
-    // Option reserves trackpad gestures for the canvas even over an editor or a board edge.
+    const onBoardSurface = e => e.target.closest?.('.wb-canvas, .wb-frames, .wb-board-frame');
+    const onCodeboard = e => e.target.closest?.('.wb-code-board');
+    // Chromium exposes a trackpad pinch as Ctrl+wheel. Keep it in the canvas over codeboards.
+    // Option also routes ordinary two-finger scrolling to the canvas.
     this.host.addEventListener('wheel', e => {
-      if (!e.altKey || !e.target.closest('.wb-canvas, .wb-frames, .wb-board-frame')) return;
+      if (!(e.ctrlKey && onCodeboard(e)) && !(e.altKey && onBoardSurface(e))) return;
       e.preventDefault();
       e.stopPropagation();
       this.wheelCamera(e);
     }, { capture: true, passive: false });
     for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
       this.host.addEventListener(type, e => {
-        if (!e.altKey && !this.pinchScale) return;
-        if (!e.target.closest('.wb-canvas, .wb-frames, .wb-board-frame')) return;
+        if (type === 'gesturestart') {
+          if (!onCodeboard(e) && !(e.altKey && onBoardSurface(e))) return;
+        } else if (!this.pinchScale) return;
         e.preventDefault();
         e.stopPropagation();
         this.pinchCamera(e);
