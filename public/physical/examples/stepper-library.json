@@ -1,0 +1,143 @@
+{
+  "version": 2,
+  "canvas": {
+    "camera": {
+      "x": 70,
+      "y": 60,
+      "zoom": 0.85
+    },
+    "snap": true,
+    "orthogonal": true,
+    "color": "#788fa5",
+    "labels": true,
+    "gridMultiplier": 1,
+    "gridReference": "breadboard",
+    "gridBetween": false
+  },
+  "workbench": {
+    "name": "Stepper · Stepper.h and H-bridge",
+    "arduinoName": "stepper-library.ino",
+    "layout": "tabs",
+    "activeView": "circuit",
+    "files": {
+      "index.html": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>p5 sketch</title>\n    <script src=\"p5.js\"></script>\n    <style>\n      html,\n      body {\n        margin: 0;\n        padding: 0;\n      }\n      canvas {\n        display: block;\n      }\n    </style>\n  </head>\n  <body>\n    <main id=\"canvas\"></main>\n    <script src=\"sketch.js\"></script>\n  </body>\n</html>\n"
+    }
+  },
+  "diagram": {
+    "version": 1,
+    "parts": [
+      {
+        "id": "board",
+        "type": "wokwi-arduino-uno",
+        "left": 0,
+        "top": 80,
+        "attrs": {}
+      },
+      {
+        "id": "driver",
+        "type": "p5comp-hbridge",
+        "left": 360,
+        "top": 80,
+        "attrs": {}
+      },
+      {
+        "id": "motor",
+        "type": "wokwi-stepper-motor",
+        "left": 610,
+        "top": 110,
+        "attrs": {}
+      }
+    ],
+    "connections": [
+      [
+        "board:5V",
+        "driver:VCC",
+        "#c46a62",
+        []
+      ],
+      [
+        "board:5V",
+        "driver:VMOT",
+        "#c46a62",
+        []
+      ],
+      [
+        "board:GND.1",
+        "driver:GND",
+        "#151515",
+        []
+      ],
+      [
+        "board:5V",
+        "driver:ENA",
+        "#c46a62",
+        []
+      ],
+      [
+        "board:5V",
+        "driver:ENB",
+        "#c46a62",
+        []
+      ],
+      [
+        "board:8",
+        "driver:IN1",
+        "#668ca3",
+        []
+      ],
+      [
+        "board:9",
+        "driver:IN2",
+        "#668ca3",
+        []
+      ],
+      [
+        "board:10",
+        "driver:IN3",
+        "#668ca3",
+        []
+      ],
+      [
+        "board:11",
+        "driver:IN4",
+        "#668ca3",
+        []
+      ],
+      [
+        "driver:OUT1",
+        "motor:A+",
+        "#668ca3",
+        []
+      ],
+      [
+        "driver:OUT2",
+        "motor:A-",
+        "#668ca3",
+        []
+      ],
+      [
+        "driver:OUT3",
+        "motor:B+",
+        "#668ca3",
+        []
+      ],
+      [
+        "driver:OUT4",
+        "motor:B-",
+        "#668ca3",
+        []
+      ]
+    ]
+  },
+  "controls": {},
+  "api": "webserial",
+  "p5": {
+    "webserial": "// @receive dir\n// @receive position\nlet dir = 1;\nlet position = 0;\n\nfunction setup() {\n  createCanvas(480, 300);\n  textFont(\"sans-serif\");\n}\n\nfunction draw() {\n  arduinoComms.poll();\n  background(\"#1a1c1b\");\n  noStroke();\n  textAlign(LEFT, TOP);\n  fill(\"#e6e8e6\");\n  textSize(18);\n  text(\"Stepper.h & Dual H-Bridge\", 20, 18);\n  fill(\"#9aa3a0\");\n  textSize(12);\n  text(\"D8–D11 coil drive · 200 steps/rev @ 60 RPM\", 20, 44);\n\n  fill(\"#252827\");\n  rect(20, 74, 220, 206, 10);\n  push();\n  translate(130, 178);\n  noFill();\n  stroke(\"#3b4240\");\n  strokeWeight(6);\n  circle(0, 0, 130);\n  const rad = (position / 200) * TWO_PI - HALF_PI;\n  stroke(\"#4e8da6\");\n  strokeWeight(5);\n  line(0, 0, cos(rad) * 56, sin(rad) * 56);\n  noStroke();\n  fill(\"#e8bd53\");\n  circle(0, 0, 14);\n  pop();\n\n  fill(\"#252827\");\n  rect(256, 74, 204, 206, 10);\n  fill(\"#9aa3a0\");\n  textSize(11);\n  text(\"DIRECTION\", 272, 92);\n  fill(dir >= 0 ? \"#5ca688\" : \"#c45b4a\");\n  textSize(22);\n  text(dir >= 0 ? \"FORWARD (+)\" : \"REVERSE (−)\", 272, 114);\n  fill(\"#9aa3a0\");\n  textSize(11);\n  text(\"POSITION\", 272, 166);\n  fill(\"#e6e8e6\");\n  textSize(26);\n  text(position + \" steps\", 272, 188);\n  fill(\"#9aa3a0\");\n  textSize(12);\n  text(Math.round((position / 200) * 360) + \"°\", 272, 232);\n}\n\nfunction acceptLine(serialLine) {\n  const p = serialLine.trim().split(\",\").map(Number);\n  if (p.length >= 2 && Number.isFinite(p[1])) {\n    dir = p[0] >= 0 ? 1 : -1;\n    position = Math.round(p[1]);\n  }\n}\n\n// p5comp communications: begin\n// p5comp communications: version 2\n////////////////////////////////////////////////////////////////////////\n// Arduino ↔ p5: webserial. This code is part of your sketch.\n// Match Serial.begin() in your Arduino sketch.\nconst SERIAL_BAUD_RATE = 9600;\nconst SERIAL_AUTO_CONNECT = false; // Only a previously permitted, unambiguous device.\nconst SERIAL_CONTROLS = 'always'; // 'always', 'hover', or 'hidden' once connected.\nconst SERIAL_SHORTCUT = 's'; // Alt+Shift+S reveals/hides controls.\n\n// Load a local p5.webserial.js first, then jsDelivr. No index.html edit needed.\nconst P5_WEBSERIAL_LOCAL = './p5.webserial.js';\nconst P5_WEBSERIAL_CDN = 'https://cdn.jsdelivr.net/npm/@gohai/p5.webserial@1.1.2/libraries/p5.webserial.js';\nfunction loadArduinoSerialLibrary(url){\n  return new Promise((resolve,reject)=>{\n    const script=document.createElement('script');\n    const timeout=setTimeout(()=>{script.remove();reject(new Error('Timed out loading '+url));},8000);\n    script.src=url;\n    script.onload=()=>{clearTimeout(timeout);if(typeof p5.prototype.WebSerial==='function')resolve();else{script.remove();reject(new Error('Invalid p5.webserial library: '+url));}};\n    script.onerror=()=>{clearTimeout(timeout);script.remove();reject(new Error('Could not load '+url));};\n    document.head.append(script);\n  });\n}\nconst ArduinoSerialPort = p5.prototype.WebSerial;\nconst arduinoComms = window.arduinoComms = {\n  lastLine:'', connected:false,\n  requireSerial(){if(!navigator.serial)throw new Error('USB serial is unavailable in this browser. Use Chrome or Edge; Safari is not supported.');},\n  onLine(serialLine){this.lastLine=serialLine;if(typeof acceptLine==='function')acceptLine(serialLine);},\n  async connect(onLine, options={}){if(this.connected)return; if(onLine)this.onLine=onLine;this.requireSerial();const host=window.p5compHostSerial || typeof window.serialConnected==='boolean';\n    // Ask while the click still has browser permission to open the chooser.\n    const selectedPort=options.port || (host?null:await navigator.serial.requestPort());\n    if(!ArduinoSerialPort && typeof p5.prototype.WebSerial!=='function'){\n      await loadArduinoSerialLibrary(P5_WEBSERIAL_LOCAL).catch(()=>loadArduinoSerialLibrary(P5_WEBSERIAL_CDN));\n    }\n    this.port=new (ArduinoSerialPort || p5.prototype.WebSerial)(this.sketch || window);\n    await this.port.selectPort(...(selectedPort?[selectedPort,SERIAL_BAUD_RATE]:[SERIAL_BAUD_RATE]));\n    await new Promise((resolve,reject)=>{let finished=false;this.readTask=this.port.start().finally(()=>{finished=true;});const check=()=>{if(this.port.opened())return resolve();if(finished)return reject(new Error('Could not open Arduino serial port. Close other serial monitors and retry.'));setTimeout(check,20);};check();});this.connected=true;},\n  poll(){if(!this.port?.opened())return;for(let i=0;i<50;i++){const serialLine=this.port.readUntil('\\n');if(!serialLine)break;this.onLine(serialLine);}},\n  sendLine(serialLine){if(this.port?.opened())return this.port.println(serialLine);},\n  async disconnect(){await this.port?.close();this.connected=false;}\n};\n\n(function () {\n  let removeControls = () => {};\n  function afterSetup() {\n    arduinoComms.sketch = this;\n    if (window.p5compHostSerial || typeof window.serialConnected === 'boolean') {\n      if (window.serialConnected) arduinoComms.connect().catch(console.error);\n      return;\n    }\n    const controls = document.createElement('div');\n    controls.style.cssText = 'position:fixed;right:0;bottom:0;z-index:1000;display:flex;align-items:center;gap:8px;padding:12px;min-width:180px;min-height:40px;max-width:90vw;font:13px sans-serif';\n    const button = document.createElement('button');\n    button.style.cssText = 'padding:8px 12px;cursor:pointer';\n    const status = document.createElement('span');\n    status.setAttribute('role','status');\n    arduinoComms.connectButton = button;\n    arduinoComms.connectControls = controls;\n    const supported = Boolean(navigator.serial);\n    let hovered = false, focused = false, revealed = null;\n    function update() {\n      const visible = !arduinoComms.connected || focused || status.textContent || (revealed ?? (SERIAL_CONTROLS === 'always' || (SERIAL_CONTROLS === 'hover' && hovered)));\n      controls.hidden = !visible && SERIAL_CONTROLS === 'hidden';\n      controls.style.opacity = visible ? '1' : '0';\n      // In hover mode the transparent bottom-right area stays reachable.\n      controls.style.pointerEvents = controls.hidden ? 'none' : 'auto';\n      if (!button.disabled) button.textContent = arduinoComms.connected ? 'Disconnect Arduino' : 'Connect Arduino';\n    }\n    arduinoComms.updateControls = update;\n    controls.onmouseenter = () => { hovered = true; update(); };\n    controls.onmouseleave = () => { hovered = false; update(); };\n    controls.onfocusin = () => { focused = true; update(); };\n    controls.onfocusout = event => { focused = controls.contains(event.relatedTarget); update(); };\n    const shortcut = event => {\n      if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.code !== 'Key' + SERIAL_SHORTCUT.toUpperCase() || event.repeat) return;\n      if (event.target.closest?.('input,textarea,[contenteditable=true]')) return;\n      event.preventDefault(); revealed = controls.hidden || controls.style.opacity === '0'; update();\n    };\n    document.addEventListener('keydown', shortcut);\n    removeControls = () => { document.removeEventListener('keydown', shortcut); controls.remove(); };\n    if (!supported) {\n      button.disabled = true;\n      button.textContent = 'USB serial unavailable';\n      status.textContent = 'Use a browser with Web Serial, such as Chrome or Edge. Safari is not supported.';\n    }\n    async function connectOrDisconnect(options) {\n      button.disabled = true;\n      status.textContent = '';\n      try {\n        if (arduinoComms.connected) await arduinoComms.disconnect();\n        else await arduinoComms.connect(undefined, options);\n      } catch (error) {\n        if (error.name === 'NotFoundError') status.textContent = 'No port selected. Click Connect to try again.';\n        else {\n          console.error(error);\n          status.textContent = error.name === 'NetworkError'\n            ? 'Port unavailable. Disconnect p5comp and other serial monitors, then retry.'\n            : error.message;\n        }\n      } finally {\n        button.disabled = !supported;\n        // Clicking does not force the control to stay visible once connected.\n        focused = button.matches?.(':focus-visible') || false; revealed = null; update();\n      }\n    }\n    button.onclick = () => connectOrDisconnect();\n    controls.append(button,status);\n    document.body.append(controls);\n    update();\n    if (supported && SERIAL_AUTO_CONNECT) {\n      button.disabled = true;\n      navigator.serial.getPorts().then(ports => {\n        if (ports.length === 1) return connectOrDisconnect({port:ports[0]});\n        status.textContent = ports.length ? 'Choose which Arduino to connect.' : 'Click Connect to permit an Arduino first.';\n      }).catch(error => { status.textContent = error.message; }).finally(() => { button.disabled = false; update(); });\n    }\n  }\n  function beforeDraw() { arduinoComms.poll(); arduinoComms.updateControls?.(); }\n  function removed() { removeControls(); arduinoComms.disconnect().catch(console.error); }\n  if (typeof p5.registerAddon === 'function') {\n    p5.registerAddon(function (_p5, _prototype, lifecycles) {\n      lifecycles.postsetup = afterSetup;\n      lifecycles.predraw = beforeDraw;\n      lifecycles.remove = removed;\n    });\n  } else {\n    p5.prototype.registerMethod('afterSetup', afterSetup);\n    p5.prototype.registerMethod('pre', beforeDraw);\n    p5.prototype.registerMethod('remove', removed);\n  }\n})();\n\n////////////////////////////////////////////////////////////////////////\n// p5comp communications: end\n"
+  },
+  "arduino": "// Standard Stepper library through a dual H-bridge, NEVER bare GPIO coils.\n// IN1/IN2 drive coil A; IN3/IN4 drive coil B; ENA/ENB held HIGH.\n// Ideal simulation uses 5V VMOT. Choose a real driver/supply for your motor.\n#include <Stepper.h>\nconst int stepsPerTurn = 200;\nStepper motor(stepsPerTurn, 8, 9, 10, 11);\nint pos = 0;\nvoid setup() {\n  Serial.begin(9600);\n  motor.setSpeed(60);\n}\nvoid loop() {\n  for (int i = 0; i < 20; i++) {\n    motor.step(10); pos += 10;\n    Serial.print(1); Serial.print(','); Serial.println(pos);\n  }\n  delay(400);\n  for (int i = 0; i < 20; i++) {\n    motor.step(-10); pos -= 10;\n    Serial.print(-1); Serial.print(','); Serial.println(pos);\n  }\n  delay(400);\n}\n",
+  "artifact": {
+    "source": "// Standard Stepper library through a dual H-bridge, NEVER bare GPIO coils.\n// IN1/IN2 drive coil A; IN3/IN4 drive coil B; ENA/ENB held HIGH.\n// Ideal simulation uses 5V VMOT. Choose a real driver/supply for your motor.\n#include <Stepper.h>\nconst int stepsPerTurn = 200;\nStepper motor(stepsPerTurn, 8, 9, 10, 11);\nint pos = 0;\nvoid setup() {\n  Serial.begin(9600);\n  motor.setSpeed(60);\n}\nvoid loop() {\n  for (int i = 0; i < 20; i++) {\n    motor.step(10); pos += 10;\n    Serial.print(1); Serial.print(','); Serial.println(pos);\n  }\n  delay(400);\n  for (int i = 0; i < 20; i++) {\n    motor.step(-10); pos -= 10;\n    Serial.print(-1); Serial.print(','); Serial.println(pos);\n  }\n  delay(400);\n}\n",
+    "buildKey": "// Standard Stepper library through a dual H-bridge, NEVER bare GPIO coils.\n// IN1/IN2 drive coil A; IN3/IN4 drive coil B; ENA/ENB held HIGH.\n// Ideal simulation uses 5V VMOT. Choose a real driver/supply for your motor.\n#include <Stepper.h>\nconst int stepsPerTurn = 200;\nStepper motor(stepsPerTurn, 8, 9, 10, 11);\nint pos = 0;\nvoid setup() {\n  Serial.begin(9600);\n  motor.setSpeed(60);\n}\nvoid loop() {\n  for (int i = 0; i < 20; i++) {\n    motor.step(10); pos += 10;\n    Serial.print(1); Serial.print(','); Serial.println(pos);\n  }\n  delay(400);\n  for (int i = 0; i < 20; i++) {\n    motor.step(-10); pos -= 10;\n    Serial.print(-1); Serial.print(','); Serial.println(pos);\n  }\n  delay(400);\n}\n{}",
+    "hex": ":100000000C945D000C9485000C9485000C94850084\r\n:100010000C9485000C9485000C9485000C9485004C\r\n:100020000C9485000C9485000C9485000C9485003C\r\n:100030000C9485000C9485000C9485000C9485002C\r\n:100040000C9491040C9485000C9401050C94DB0431\r\n:100050000C9485000C9485000C9485000C9485000C\r\n:100060000C9485000C94850000000008000201003B\r\n:100070000003040700000000000000000000000072\r\n:10008000250028002B0000000000240027002A0083\r\n:10009000040404040404040402020202020203032E\r\n:1000A0000303030301020408102040800102040836\r\n:1000B0001020010204081020330511241FBECFEFC9\r\n:1000C000D8E0DEBFCDBF11E0A0E0B1E0E8EFFDE099\r\n:1000D00002C005900D92A631B107D9F721E0A6E143\r\n:1000E000B1E001C01D92A83DB207E1F710E0CDE5F7\r\n:1000F000D0E004C02197FE010E94E006CC35D10774\r\n:10010000C9F70E9494050C94FA060C94000090E044\r\n:10011000FC01EC55FF4F249180579F4FFC018491C7\r\n:10012000882399F090E0880F991FFC01EA57FF4F50\r\n:10013000A591B491FC01E458FF4F859194918FB73C\r\n:10014000F894EC91E22BEC938FBF089590E0FC01C2\r\n:10015000E859FF4F2491FC01EC55FF4F3491FC010D\r\n:10016000E057FF4FE491EE23C9F0222339F023300A\r\n:1001700001F1A8F4213019F1223029F1F0E0EE0F5D\r\n:10018000FF1FE458FF4FA591B4918FB7F894EC91FD\r\n:10019000611126C030953E233C938FBF08952730D0\r\n:1001A000A9F02830C9F0243049F7809180008F7D74\r\n:1001B00003C0809180008F7780938000DFCF84B56B\r\n:1001C0008F7784BDDBCF84B58F7DFBCF8091B0006E\r\n:1001D0008F778093B000D2CF8091B0008F7DF9CF20\r\n:1001E0003E2BDACFCF93DF93EC018091C601909143\r\n:1001F000C701029749F4C130D10509F43BC06CF541\r\n:1002000060E0209709F437C08091C6019091C70142\r\n:10021000049749F4C130D10509F45CC00CF037C033\r\n:10022000209709F442C08091C6019091C7010597BB\r\n:1002300009F0E5C0CA30D10508F0E1C0FE01ED5D6E\r\n:10024000FE4F0C94E00682018E019F01B501D001A2\r\n:10025000D201D901E501F601FD01C230D105A9F0B5\r\n:1002600060E0C330D10581F68091CA010E94A600EA\r\n:1002700060E006C061E08091CA010E94A60061E0D2\r\n:100280008091CC010E94A600BFCF61E0EDCFC230CB\r\n:10029000D10539F1C330D10509F0C5CF61E08091B6\r\n:1002A000CA010E94A60060E022C061E08091CA01FC\r\n:1002B0000E94A60060E08091CC010E94A60061E04F\r\n:1002C0008091CE010E94A60060E08091D0010E9442\r\n:1002D000A600A9CF60E08091CA010E94A60061E05B\r\n:1002E000EACF60E08091CA010E94A60061E080919F\r\n:1002F000CC010E94A60060E08091CE010E94A60081\r\n:1003000061E0E3CF60E08091CA010E94A60061E055\r\n:100310008091CC010E94A60061E00BC060E080915A\r\n:10032000CA010E94A60061E08091CC010E94A60053\r\n:1003300060E08091CE010E94A60060E010C060E005\r\n:100340008091CA010E94A60061E08091CC010E94C8\r\n:10035000A60060E08091CE010E94A60061E080913D\r\n:10036000D0010E94A60061E015C060E08091CA0142\r\n:100370000E94A60061E08091CC010E94A60060E08E\r\n:100380008091CE010E94A60061E08091D0010E9480\r\n:10039000A60060E08091D201DF91CF910C94A6007D\r\n:1003A00061E0E4CF61E08091CA010E94A60060E0B4\r\n:1003B000E2CF61E08091CA010E94A60060E08091D6\r\n:1003C000CC010E94A60061E0DBCF61E08091CA0110\r\n:1003D0000E94A60060E08091CC010E94A60061E02E\r\n:1003E0008091CE010E94A60060E0CFCF61E08091B5\r\n:1003F000CA010E94A60060E08BCF60E0F8CFDF91D9\r\n:10040000CF9108953FB7F89480911D0190911E01FE\r\n:10041000A0911F01B091200126B5A89B05C02F3FD8\r\n:1004200019F00196A11DB11D3FBFBA2FA92F982F1A\r\n:100430008827BC01CD01620F711D811D911D42E015\r\n:10044000660F771F881F991F4A95D1F708958F92DD\r\n:100450009F92AF92BF92CF92DF92EF92FF920E9453\r\n:1004600002024B015C0180E9C82EDD24D394E12C0B\r\n:10047000F12C0E940202681979098A099B09683ED9\r\n:10048000734081059105A8F321E0C21AD108E10863\r\n:10049000F10888EE880E83E0981EA11CB11CC114DF\r\n:1004A000D104E104F10429F7FF90EF90DF90CF90A1\r\n:1004B000BF90AF909F908F9008954F925F926F92F0\r\n:1004C0007F928F929F92AF92BF92EF92FF920F9383\r\n:1004D0001F93CF93DF93EC0197FF04C0CC27DD2758\r\n:1004E000C81BD90B181619060CF061C081E090E00A\r\n:1004F0009093BF018093BE0104E010E08AE0E82EF3\r\n:10050000F12C209709F46FC00E9402028090D40160\r\n:100510009090D501A090D601B090D7012B013C015D\r\n:10052000481859086A087B088090C0019090C10162\r\n:10053000A090C201B090C301481459046A047B041E\r\n:1005400000F36093D4017093D5018093D60190930A\r\n:10055000D7018091C8019091C9012091BE013091CD\r\n:10056000BF012130310559F501969093C90180935F\r\n:10057000C8012091C4013091C5018217930721F46D\r\n:100580001092C9011092C80121978091C8019091E1\r\n:10059000C9012091C6013091C701B701253031054D\r\n:1005A00009F0B8010E948B060E94F200AACF892BA5\r\n:1005B00009F4A2CF1092BF011092BE019DCF892BEA\r\n:1005C00041F48091C4019091C5019093C901809339\r\n:1005D000C8018091C8019091C90101979093C90108\r\n:1005E0008093C801D1CFDF91CF911F910F91FF90E0\r\n:1005F000EF90BF90AF909F908F907F906F905F90A3\r\n:100600004F900895AF92BF92CF92DF92EF92FF92F8\r\n:100610000F931F93CF93DF936C017B018B01040F2A\r\n:10062000151FEB015E01AE18BF08C017D10759F0C6\r\n:100630006991D601ED91FC910190F081E02DC60108\r\n:100640000995892B79F7C501DF91CF911F910F9102\r\n:10065000FF90EF90DF90CF90BF90AF900895FC0196\r\n:10066000538D448D252F30E0842F90E0821B930B17\r\n:10067000541710F0CF96089501970895FC01918DBD\r\n:10068000828D981761F0A28DAE0FBF2FB11D5D96C0\r\n:100690008C91928D9F5F9F73928F90E008958FEF62\r\n:1006A0009FEF0895FC01918D828D981731F0828D16\r\n:1006B000E80FF11D858D90E008958FEF9FEF08956D\r\n:1006C000FC01918D228D892F90E0805C9F4F821BD1\r\n:1006D00091098F739927089581E291E00E94600348\r\n:1006E00021E0892B09F420E0822F089580E090E03A\r\n:1006F000892B29F00E946C0381110C94000008954D\r\n:10070000FC01A48DA80FB92FB11DA35ABF4F2C9186\r\n:10071000848D90E001968F739927848FA689B7897D\r\n:100720002C93A089B1898C91837080648C93938D74\r\n:10073000848D981306C00288F389E02D80818F7D17\r\n:1007400080830895EF92FF920F931F93CF93DF93CF\r\n:10075000EC0181E0888F9B8D8C8D98131AC0E889FD\r\n:10076000F989808185FF15C09FB7F894EE89FF89CC\r\n:100770006083E889F98980818370806480839FBF6A\r\n:1007800081E090E0DF91CF911F910F91FF90EF906A\r\n:100790000895F62E0B8D10E00F5F1F4F0F7311277A\r\n:1007A000E02E8C8D8E110CC00FB607FCFACFE889B5\r\n:1007B000F989808185FFF5CFCE010E948003F1CFBA\r\n:1007C000EB8DEC0FFD2FF11DE35AFF4FF0829FB729\r\n:1007D000F8940B8FEA89FB8980818062CFCFCF9319\r\n:1007E000DF93EC01888D8823B9F0AA89BB89E88959\r\n:1007F000F9898C9185FD03C0808186FD0DC00FB6FF\r\n:1008000007FCF7CF8C9185FFF2CF808185FFEDCF7C\r\n:10081000CE010E948003E9CFDF91CF9108958F929E\r\n:100820009F92AF92BF920F931F93CF93DF93CDB759\r\n:10083000DEB7A1970FB6F894DEBF0FBECDBF19A2E9\r\n:10084000423008F44AE08E010F5D1F4F842E912C38\r\n:10085000B12CA12CA50194010E949F06E62FB9019D\r\n:10086000CA01EA3044F5E05DD801EE938D01232BF7\r\n:10087000242B252B79F790E080E0109769F0FD019B\r\n:1008800001900020E9F73197AF014A1B5B0BBD01D6\r\n:1008900081E291E00E940203A1960FB6F894DEBFB8\r\n:1008A0000FBECDBFDF91CF911F910F91BF90AF9041\r\n:1008B0009F908F900895E95CD7CF42E050E062E1CD\r\n:1008C00071E081E291E00C940203CF92DF92EF920B\r\n:1008D000FF92CF93DF9397FF1BC06B017C016DE20A\r\n:1008E00081E291E00E94A203EC0166277727CB0109\r\n:1008F0006C197D098E099F094AE00E940F048C0F34\r\n:100900009D1FDF91CF91FF90EF90DF90CF900895E2\r\n:100910004AE0DF91CF91FF90EF90DF90CF900C9461\r\n:100920000F041F920F920FB60F9211242F933F9333\r\n:100930008F939F93AF93BF938091190190911A0168\r\n:10094000A0911B01B0911C013091180123E0230FED\r\n:100950002D3758F50196A11DB11D209318018093E4\r\n:10096000190190931A01A0931B01B0931C0180916F\r\n:100970001D0190911E01A0911F01B09120010196CF\r\n:10098000A11DB11D80931D0190931E01A0931F0115\r\n:10099000B0932001BF91AF919F918F913F912F9183\r\n:1009A0000F900FBE0F901F90189526E8230F029608\r\n:1009B000A11DB11DD2CF1F920F920FB60F9211241D\r\n:1009C0002F933F934F935F936F937F938F939F9357\r\n:1009D000AF93BF93EF93FF9381E291E00E94800376\r\n:1009E000FF91EF91BF91AF919F918F917F916F9107\r\n:1009F0005F914F913F912F910F900FBE0F901F90DD\r\n:100A000018951F920F920FB60F9211242F938F9368\r\n:100A10009F93EF93FF93E0913101F0913201808138\r\n:100A2000E0913701F091380182FD1BC090818091E7\r\n:100A30003A018F5F8F7320913B01821741F0E09163\r\n:100A40003A01F0E0EF5DFE4F958F80933A01FF9100\r\n:100A5000EF919F918F912F910F900FBE0F901F904C\r\n:100A600018958081F4CFCF93DF93E1E2F1E0138218\r\n:100A7000128288EE93E0A0E0B0E084839583A683A1\r\n:100A8000B78384E091E09183808385EC90E0958743\r\n:100A9000848784EC90E09787868780EC90E0918B48\r\n:100AA000808B81EC90E0938B828B82EC90E0958B35\r\n:100AB000848B86EC90E0978B868B118E128E138E32\r\n:100AC000148ECEEBD1E01B861A86198218821E8AFC\r\n:100AD0001F8A188E198E88EC90E09F838E8388E0A1\r\n:100AE00090E09D878C8789E090E09F878E878AE0E1\r\n:100AF00090E0998B888B8BE090E09B8B8A8B88E0D1\r\n:100B00000E9487008E850E94870088890E94870046\r\n:100B10008A890E9487001D8A1C8A84E090E0998758\r\n:100B20008887DF91CF910895789484B5826084BDE1\r\n:100B300084B5816084BD85B5826085BD85B58160E1\r\n:100B400085BD80916E00816080936E00109281005F\r\n:100B5000809181008260809381008091810081601A\r\n:100B600080938100809180008160809380008091DB\r\n:100B7000B10084608093B1008091B0008160809367\r\n:100B8000B00080917A00846080937A0080917A002E\r\n:100B9000826080937A0080917A00816080937A00ED\r\n:100BA00080917A00806880937A001092C100E09171\r\n:100BB0003101F091320182E08083E0912D01F091CA\r\n:100BC0002E011082E0912F01F09130018FEC808393\r\n:100BD00010923901E0913501F091360186E0808371\r\n:100BE000E0913301F0913401808180618083E09154\r\n:100BF0003301F0913401808188608083E09133017A\r\n:100C0000F0913401808180688083E0913301F0911C\r\n:100C1000340180818F7D80832091C4013091C50192\r\n:100C2000032E000C440B550B60E077E883E993E05A\r\n:100C30000E94C106CA01B9012CE330E040E050E057\r\n:100C40000E94C1062093C0013093C1014093C201AC\r\n:100C50005093C30100E010E0C4E1D0E08AE090E0EE\r\n:100C60000E945D0280911601909117010A9690935F\r\n:100C700017018093160161E070E080E090E00E942F\r\n:100C800065046CE281E291E00E94A203609116018A\r\n:100C900070911701072E000C880B990B0E946504B8\r\n:100CA0000E945D042197D1F60E942702C4E1D0E0A2\r\n:100CB00086EF9FEF0E945D028091160190911701CF\r\n:100CC0000A9790931701809316016FEF7FEFCB0186\r\n:100CD0000E9465046CE281E291E00E94A2036091AF\r\n:100CE000160170911701072E000C880B990B0E94BA\r\n:100CF00065040E945D042197D9F60E942702011520\r\n:100D0000110509F4A9CF0E946C03882309F4A4CF2C\r\n:100D10000E940000A1CF97FB072E16F4009407D085\r\n:100D200077FD09D00E94E60607FC05D03EF49095B9\r\n:100D300081959F4F0895709561957F4F0895A1E229\r\n:100D40001A2EAA1BBB1BFD010DC0AA1FBB1FEE1F45\r\n:100D5000FF1FA217B307E407F50720F0A21BB30B90\r\n:100D6000E40BF50B661F771F881F991F1A9469F70C\r\n:100D700060957095809590959B01AC01BD01CF0168\r\n:100D80000895052E97FB1EF400940E94D80657FD87\r\n:100D900007D00E949F0607FC03D04EF40C94D8069F\r\n:100DA00050954095309521953F4F4F4F5F4F089597\r\n:100DB00090958095709561957F4F8F4F9F4F0895C7\r\n:100DC000EE0FFF1F0590F491E02D0994AA1BBB1BA9\r\n:100DD00051E107C0AA1FBB1FA617B70710F0A61B3B\r\n:100DE000B70B881F991F5A95A9F780959095BC015C\r\n:080DF000CD010895F894FFCF36\r\n:100DF80000000000A20302032F03EF0360033E0379\r\n:060E080052030D0A000078\r\n:00000001FF\r\n"
+  }
+}

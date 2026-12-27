@@ -6,6 +6,7 @@
 import { EditorState, Compartment } from '@codemirror/state';
 import { EditorView, Decoration, ViewPlugin, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection, hoverTooltip, placeholder as placeholderExt } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import { arduinoLanguage } from '../physical/language.js';
 import { javascript } from '@codemirror/lang-javascript';
 import { markdown } from '@codemirror/lang-markdown';
 import { html } from '@codemirror/lang-html';
@@ -13,6 +14,7 @@ import { indentUnit, bracketMatching, foldGutter, foldKeymap, unfoldAll, indentO
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap } from '@codemirror/autocomplete';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { linter, lintGutter, setDiagnostics } from '@codemirror/lint';
+import { css } from '@codemirror/lang-css';
 import { tags as t } from '@lezer/highlight';
 import { SCRIPT_VOCAB } from '../process/script.js';
 import { BRUSHES } from '../process/brushes.js';
@@ -118,7 +120,9 @@ const hoverDocs = hoverTooltip((view, pos) => {
  * Markdown and HTML.
  */
 const languageFor = (lang, getDocLines, help = true) => (lang === 'markdown' ? [markdown()]
+  : lang === 'css' ? [css()]
   : lang === 'html' ? [html()]
+  : lang === 'arduino' ? arduinoLanguage(help)
   // p5.js and three.js sketches: completion and hover docs from the libraries' own types (when code help is on)
   : lang === 'p5' || lang === 'three' || lang === 'walzer' ? [javascript(), ...(help ? [autocompletion({ override: [semanticCompletion(lang)], icons: false }), semanticHover(lang)] : [])]
   : [javascript(), hoverDocs, autocompletion({ override: [scoreCompletions(getDocLines)], icons: false })]);
@@ -178,9 +182,9 @@ export function createCodeEditor(parent, { value = '', onRun, onStop, onChange, 
         wrap.of(codeView().wrap === false ? [] : EditorView.lineWrapping), indent.of([indentUnit.of(' '.repeat(codeView().tabSize || 2)), EditorState.tabSize.of(codeView().tabSize || 2)]),
         placeholder ? placeholderExt(placeholder) : [],
         keymap.of([
-          { key: 'Ctrl-.', run: () => { if (language !== 'walzer' || !onStop) return false; onStop(); return true; } },
+          { key: 'Ctrl-.', run: () => { if (!['walzer', 'arduino'].includes(language) || !onStop) return false; onStop(); return true; } },
           { mac: 'Ctrl-Enter', run: () => {
-            if (language !== 'walzer' || !onRun) return false;
+            if (!['walzer', 'arduino'].includes(language) || !onRun) return false;
             onRun();
             return true;
           } },

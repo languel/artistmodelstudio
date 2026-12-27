@@ -19,14 +19,15 @@ const CHECKPOINT = 30;        // steps between checkpoints (half a second)
 const MAX_CHECKPOINTS = 400;  // (kept; beyond that the oldest but the first go)
 const FAR = 90;               // a jump ahead of more than this many steps is a seek (silent)
 
-export function createCore(R, scene) {
+export function createCore(R, scene, { beforeStep } = {}) {
   const W = scene.world, ppm = W.ppm || 50, m = v => v / ppm;
   let world = new R.World({ x: W.gravity?.[0] ?? 0, y: W.gravity?.[1] ?? 9.8 });
   world.timestep = DT;
   world.numSolverIterations = Math.max(1, Math.round(W.iterations || 4));
   const queue = new R.EventQueue(true);
   const handleOf = new Map(), idOfCollider = new Map(), jointHandle = new Map();
-  const moving = [], restOf = new Map();
+  const moving = [], restOf = new Map(), angleOf = new Map();
+  let grab = null;
 
   // A fixed body at the origin: the world, for joints with one end.
   const ground = world.createRigidBody(R.RigidBodyDesc.fixed());
@@ -34,6 +35,8 @@ export function createCore(R, scene) {
   for (const b of scene.bodies) {
     const desc = b.type === 'dynamic' ? R.RigidBodyDesc.dynamic() : b.type === 'kinematic' ? R.RigidBodyDesc.kinematicPositionBased() : R.RigidBodyDesc.fixed();
     desc.setTranslation(m(b.c[0]), m(b.c[1]));
+    if (b.rotation) desc.setRotation(b.rotation);
+    angleOf.set(b.id, b.rotation || 0);
     if (b.type === 'dynamic') {
       desc.setLinearDamping(b.damping ?? 0).setAngularDamping(b.angularDamping ?? 0).setCcdEnabled(true);
       if (b.v) desc.setLinvel(m(b.v[0]), m(b.v[1]));
@@ -47,6 +50,7 @@ export function createCore(R, scene) {
       const cd = colliderOf(R, s, m);
       if (!cd) continue;
       cd.setDensity(b.density ?? 1).setFriction(b.friction ?? 0.5).setRestitution(b.bounce ?? 0.2).setSensor(Boolean(b.sensor));
+      if (b.groups != null) cd.setCollisionGroups(b.groups);
       cd.setActiveEvents(R.ActiveEvents.COLLISION_EVENTS);
       const col = world.createCollider(cd, body);
       idOfCollider.set(col.handle, b.id);
@@ -64,7 +68,11 @@ export function createCore(R, scene) {
   }
 
   // Joints: anchors in each body's own frame (the world's: the board itself).
-  const local = (id, p) => (id ? [m(p[0] - restOf.get(id)[0]), m(p[1] - restOf.get(id)[1])] : [m(p[0]), m(p[1])]);
+  const rotateLocal = (id, [x, y]) => {
+    const a = angleOf.get(id) || 0, c = Math.cos(a), s = Math.sin(a);
+    return [x * c + y * s, y * c - x * s];
+  };
+  const local = (id, p) => id ? rotateLocal(id, [m(p[0] - restOf.get(id)[0]), m(p[1] - restOf.get(id)[1])]) : [m(p[0]), m(p[1])];
   const bodyOf = id => (id ? world.getRigidBody(handleOf.get(id)) : ground);
   for (const j of scene.joints) {
     if ((j.a && !handleOf.has(j.a)) || (j.b && !handleOf.has(j.b))) continue;
@@ -74,10 +82,17 @@ export function createCore(R, scene) {
       data = R.JointData.spring(m(j.rest), j.stiffness, j.damping, { x: ax, y: ay }, { x: bx, y: by });
     } else {
       const [ax, ay] = local(j.a, j.anchor), [bx, by] = local(j.b, j.anchor);
-      data = j.kind === 'weld' ? R.JointData.fixed({ x: ax, y: ay }, 0, { x: bx, y: by }, 0) : R.JointData.revolute({ x: ax, y: ay }, { x: bx, y: by });
+      const a = { x: ax, y: ay }, b = { x: bx, y: by };
+      if (j.kind === 'slider') {
+        const [x, y] = rotateLocal(j.a, j.axis || [1, 0]), length = Math.hypot(x, y) || 1;
+        data = R.JointData.prismatic(a, b, { x: x / length, y: y / length });
+      } else if (j.kind === 'weld') {
+        data = R.JointData.fixed(a, 0, b, (angleOf.get(j.a) || 0) - (angleOf.get(j.b) || 0));
+      } else data = R.JointData.revolute(a, b);
     }
     const joint = world.createImpulseJoint(data, bodyOf(j.a), bodyOf(j.b), true);
     jointHandle.set(j.id, joint.handle);
+    if (j.kind === 'slider' && j.limits) joint.setLimits(m(j.limits[0]), m(j.limits[1]));
     if (j.kind === 'hinge') {
       if (j.limits) joint.setLimits((j.limits[0] * Math.PI) / 180, (j.limits[1] * Math.PI) / 180);
       if (j.motor) joint.configureMotorVelocity((j.motor.speed * Math.PI) / 180, Math.max(0.05, (j.motor.torque ?? 1000) / 10));
@@ -112,6 +127,7 @@ export function createCore(R, scene) {
   function stepOnce(events) {
     for (const b of followers) { const [x, y] = followAt(b.follow, (n + 1) * DT); world.getRigidBody(handleOf.get(b.id))?.setNextKinematicTranslation({ x: m(x), y: m(y) }); }
     before = events ? new Map(moving.map(id => [id, world.getRigidBody(handleOf.get(id))?.linvel()])) : null;
+    beforeStep?.(bodyOf, ppm, DT);
     world.step(queue);
     n++;
     queue.drainCollisionEvents((h1, h2, started) => {
@@ -122,7 +138,7 @@ export function createCore(R, scene) {
       const pos = p || world.getRigidBody(handleOf.get(a))?.translation() || { x: 0, y: 0 };
       events.push({ t: n * DT, type: started ? 'collide' : 'release', a, b, x: pos.x * ppm, y: pos.y * ppm, speed: started ? speedBetween(a, b) : 0 });
     });
-    if (n % CHECKPOINT === 0 && !checkpoints.has(n)) {
+    if (!grab && n % CHECKPOINT === 0 && !checkpoints.has(n)) {
       checkpoints.set(n, world.takeSnapshot());
       if (checkpoints.size > MAX_CHECKPOINTS) { const keys = [...checkpoints.keys()].sort((x, y) => x - y); checkpoints.delete(keys[1]); }
     }
@@ -130,6 +146,7 @@ export function createCore(R, scene) {
 
   function restore(k) {
     const snap = checkpoints.get(k);
+    grab = null;
     world.free();
     world = R.World.restoreSnapshot(snap);
     n = k;
@@ -169,6 +186,37 @@ export function createCore(R, scene) {
       j.configureMotorVelocity((speed * Math.PI) / 180, Math.max(0.05, torque / 10));
       return true;
     },
+    /** External actuator commands use radians and seconds, with positions in scene pixels. */
+    drive(id, command) {
+      const handle = jointHandle.get(id);
+      const joint = handle != null && world.getImpulseJoint(handle);
+      if (!joint || !command) return;
+      joint.body1()?.wakeUp();
+      joint.body2()?.wakeUp();
+      if (command.mode === 'position') joint.configureMotorPosition(command.targetRad, command.stiffness, command.damping);
+      else joint.configureMotorVelocity(command.radPerSec || 0, command.damping ?? 1.5);
+      joint.setMotorMaxForce?.(command.maxTorque ?? 4);
+    },
+    movePin(id, [x, y]) {
+      if (handleOf.has(id)) bodyOf(id).setNextKinematicTranslation({ x: m(x), y: m(y) });
+    },
+    /** Temporary spring for direct manipulation during a run. */
+    grab(id, point) {
+      if (grab && (!point || id !== grab.id)) { world.removeRigidBody(grab.pin); grab = null; }
+      if (!point || !handleOf.has(id)) return;
+      const body = bodyOf(id);
+      if (!body?.isDynamic()) return;
+      const x = m(point[0]), y = m(point[1]);
+      if (!grab) {
+        const pin = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y));
+        const p = body.translation(), a = body.rotation(), c = Math.cos(a), s = Math.sin(a);
+        const anchor = { x: (x - p.x) * c + (y - p.y) * s, y: (y - p.y) * c - (x - p.x) * s };
+        world.createImpulseJoint(R.JointData.spring(0, 120, 12, { x: 0, y: 0 }, anchor), pin, body, true);
+        grab = { id, pin };
+      }
+      grab.pin.setNextKinematicTranslation({ x, y });
+      body.wakeUp();
+    },
     /** A kick: a change of speed (pixels a second), whatever the body weighs. */
     impulse(id, [x, y]) { const b = world.getRigidBody(handleOf.get(id)); if (!b) return false; const v = b.linvel(); b.setLinvel({ x: v.x + m(x), y: v.y + m(y) }, true); return true; },
     free() { world.free(); queue.free?.(); checkpoints.clear(); }
@@ -177,6 +225,7 @@ export function createCore(R, scene) {
 
 /** A shape as a Rapier collider (metres). */
 function colliderOf(R, s, m) {
+  if (s.kind === 'cuboid') return R.ColliderDesc.cuboid(m(s.hx), m(s.hy)).setTranslation(m(s.at[0]), m(s.at[1]));
   if (s.kind === 'ball') return R.ColliderDesc.ball(Math.max(m(1), m(s.r))).setTranslation(m(s.at[0]), m(s.at[1]));
   if (s.kind === 'capsule') {
     const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1], len = Math.hypot(dx, dy);

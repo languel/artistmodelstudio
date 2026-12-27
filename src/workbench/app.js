@@ -52,8 +52,9 @@ import { mountSettings } from './panels/settings.js';
 import { mountShortcuts } from './panels/shortcuts.js';
 import { mountCode } from './panels/code.js';
 import { PhysicsStudio } from '../physics/studio.js';
-import { mountPhysicsToolbar } from '../physics/toolbar.js';
-import { mountModularToolbar } from '../modular/toolbar.js';
+import { mountPcompToolbar } from '../physical/toolbar.js';
+import { mountPhysicsToolbar, PHYS_ICONS } from '../physics/toolbar.js';
+import { mountModularToolbar, MOD_ICONS } from '../modular/toolbar.js';
 import { ModularOverlay } from '../modular/overlay.js';
 import { syncCables } from '../modular/model.js';
 import { onDoubleClick as modularDoubleClick } from '../modular/interact.js';
@@ -84,6 +85,7 @@ import { Narrator } from './narration.js';
 import { SCRIPTS } from './scripts.js';
 import { openPalette } from './palette.js';
 import { showMenu } from './menu.js';
+import { examplesMenu } from './examplesMenu.js';
 import { askText, askConfirm } from './dialog.js';
 import { brushesForRole, KIT, BRUSHES } from '../process/brushes.js';
 import { txStats } from '../process/texture.js';
@@ -146,8 +148,9 @@ const TOOLBAR_SECTIONS = [
   ['selection', 'Selection', 'Select, pan and the laser pointer, boards and text'],
   ['drawing', 'Drawing', 'Point, line, plane, brush, sculpt and the colours'],
   ['score', 'Score', 'Play: author a score by pointing'],
+  ['floating', 'Toolbar toggles', 'Buttons for the floating toolbars'],
   ['physics', 'Physics', 'Physics brushes, constraints, presets and settings'],
-  ['circuit', 'Circuit', 'Add electronic components, connect pins, and circuit settings'],
+  ['circuit', 'PComp', 'Add electronic components, connect pins, and circuit settings'],
   ['canvas', 'Canvas', 'Snap to the grid, and the canvas settings'],
   ['frame', 'Frame', 'Zoom out, in, the zoom and fit']
 ];
@@ -503,6 +506,7 @@ export class Workbench {
   lineStackButton() { return this.stackToolButton(LINES, this.lineTool, 'Line', 'Shift+1 cycles line, gesture and guide'); }
 
   setTool(t) {
+    this.pcompToolbar?.leaveEdit();
     // (a take that is open stays open when a tool is chosen: you pick a tool to overdub onto it; the × in the Timeline is how you go back to your drawing)
     if (LINES.some(c => c[0] === t)) this.lineTool = t;
     if (SELECTS.some(c => c[0] === t)) this.selectTool = t;
@@ -819,24 +823,39 @@ export class Workbench {
   makeMovable(island, key) {
     const grip = h('span', { class: 'wb-grip', title: 'Drag to move · double-click to put back' });
     island.prepend(grip);
-    let places; try { places = JSON.parse(localStorage.getItem('ams_island_places') || '{}'); } catch { places = {}; }
+    // Read all positions again on save so dragging one toolbar keeps the others.
+    const read = () => { try { return JSON.parse(localStorage.getItem('ams_island_places')) || {}; } catch { return {}; } };
+    let position = read()[key];
     const apply = () => {
-      const p = places[key];
+      const p = position;
       island.classList.toggle('wb-floating-island', Boolean(p));
       if (p) Object.assign(island.style, { left: `${p.x}px`, top: `${p.y}px` }); else Object.assign(island.style, { left: '', top: '' });
     };
-    const save = () => { try { localStorage.setItem('ams_island_places', JSON.stringify(places)); } catch { /* ignore */ } };
+    const save = () => {
+      const places = read();
+      if (position) places[key] = position;
+      else delete places[key];
+      try { localStorage.setItem('ams_island_places', JSON.stringify(places)); } catch { /* ignore */ }
+    };
     apply();
-    grip.addEventListener('dblclick', () => { delete places[key]; save(); apply(); });
+    grip.addEventListener('dblclick', () => { position = null; save(); apply(); });
     grip.addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       const host = this.stageArea.getBoundingClientRect(), r = island.getBoundingClientRect();
       const ox = e.clientX - r.left, oy = e.clientY - r.top;
+      // Long toolbars wrap as they move right, keeping the grip and buttons reachable.
+      const minWidth = island.parentElement === this.toolbarStack ? Math.min(r.width, 320) : r.width;
       const mv = ev => {
-        const x = Math.max(0, Math.min(host.width - r.width, ev.clientX - host.left - ox)), y = Math.max(0, Math.min(host.height - r.height, ev.clientY - host.top - oy));
-        places[key] = { x: Math.round(x), y: Math.round(y) }; apply();
+        const x = Math.max(0, Math.min(host.width - minWidth, ev.clientX - host.left - ox)), y = Math.max(0, Math.min(host.height - r.height, ev.clientY - host.top - oy));
+        position = { x: Math.round(x), y: Math.round(y) }; apply();
       };
-      const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); save(); };
+      const up = () => {
+        window.removeEventListener('pointermove', mv);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        save();
+      };
+      window.addEventListener('pointercancel', up);
       window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
     });
   }
@@ -1155,6 +1174,7 @@ export class Workbench {
       { label: `${b.title}` },
       { label: 'Go to', run: () => this.goToBoard(id) },
       { label: 'Rename…', run: () => this.renameBoard(id) },
+      { label: 'Physical computing', items: this.physical.items() },
       { label: 'Stop-motion board', hint: 'A new board that photographs this one a frame at a time (Alt+Enter takes a frame), with an onion skin and playback, saved as WebM, MP4 or GIF', run: () => this.newStopmotion(b) },
       { label: 'Save to Assets', hint: 'Keep this board\'s output as a reference: its picture, its drawing (SVG) or its code (a snippet)', items: this.assetItems(id) },
       { label: 'Board', items: [
@@ -1176,7 +1196,7 @@ export class Workbench {
         { label: b.perf ? 'Hide performance' : 'Show performance', hint: 'A line under it: runs a second, code time, source fps (measured only while shown)', run: () => this.setBoardFlag(id, 'perf', !b.perf) }
       ] },
       { label: 'Code', hint: 'The board’s own code: it redraws the board, live', run: () => this.openCode?.('board', id) },
-      ['p5', 'three', 'html'].includes(b.kind) ? { label: 'Code view', hint: 'A board beside this one that shows and edits its code, for teaching', run: () => this.addCodeBoard(id) } : null,
+      ['arduino', 'p5', 'three', 'html'].includes(b.kind) ? { label: 'Code view', hint: 'A board beside this one that shows and edits its code, for teaching', run: () => this.addCodeBoard(id) } : null,
       this.sources.list.length ? { label: 'Source underneath', hint: 'A source shown under the board: a reference, not part of its picture', items: [{ label: 'None', active: !b.source, run: () => this.setBoardSource(id, null) }, ...this.sources.list.map(s => ({ label: s.name, active: b.source === s.name, run: () => this.setBoardSource(id, s.name, b.source ? b.sourceOpacity : 1) }))] } : null,
       boardKind(b) === 'drawing' ? { label: 'Mask', hint: 'Show the board through a source or another board (opt-in): the mask\'s light or alpha decides what shows', items: [
         { label: 'None', active: !b.maskWith, run: () => this.setBoardMask(id, null) },
@@ -1228,6 +1248,7 @@ export class Workbench {
   /** A copy of a board and its marks, placed after the others. */
   duplicateBoard(id) {
     const doc = this.store.doc, b = boardById(doc, id);
+    if (b.kind === 'arduino') return this.physical.duplicate(b.id);
     const nb = this.store.addBoard({ title: `${b.title} copy`, width: b.width, height: b.height, ground: b.ground, adopt: false });
     const ids = doc.elements.filter(e => (e.board || MAIN) === id).map(e => e.id);
     const nbPlaced = boardById(this.store.doc, nb.id);
@@ -1514,8 +1535,23 @@ export class Workbench {
     this.topbar = h('div', { class: 'wb-topbar' });
     this.zoomIsland = h('div', { class: 'wb-island wb-zoom' });
     this.stageArea.append(this.topbar, this.zoomIsland);
-    if (!this.embed || this.embed.full) mountPhysicsToolbar(this);   // (its own island: src/physics/toolbar.js)
-    if (!this.embed || this.embed.full) mountModularToolbar(this);   // (its own island: src/modular/toolbar.js)
+    if (!this.embed || this.embed.full) {
+      this.toolbarStack = h('div', { class: 'wb-toolbar-stack' });
+      this.stageArea.append(this.toolbarStack);
+      mountPhysicsToolbar(this);
+      mountPcompToolbar(this);
+      mountModularToolbar(this);
+      this.toolbarResize = new ResizeObserver(() => {
+        this.toolbarStack.style.paddingTop = Math.max(60, this.topbar.offsetHeight + 18) + 'px';
+        const { clientWidth, clientHeight } = this.stageArea;
+        for (const bar of this.toolbarStack.children) {
+          if (!bar.offsetWidth || !bar.classList.contains('wb-floating-island')) continue;
+          bar.style.left = Math.max(0, Math.min(bar.offsetLeft, clientWidth - bar.offsetWidth)) + 'px';
+          bar.style.top = Math.max(0, Math.min(bar.offsetTop, clientHeight - bar.offsetHeight)) + 'px';
+        }
+      });
+      for (const el of [this.topbar, this.stageArea, ...this.toolbarStack.children]) this.toolbarResize.observe(el);
+    }
 
     this.guide = new Guide(this);
     try { if (localStorage.getItem('ams_guide_enabled') === '0') this.guide.enabled = false; } catch { /* ignore */ }
@@ -2039,6 +2075,7 @@ export class Workbench {
     if (this.presenting && this.presentPaused) return false;   // the presentation's pause: every board holds
     if (!b || b.paused || b.hidden) return false;   // paused by hand (or hidden): stays paused, even while you are on it
     if (this.physics?.has(b.id) || b.physics?.on) return true;   // a board with physics runs (its marks move)
+    if (b.kind === 'arduino') return Boolean(this.physical?.mounted.get(id)?.running);
     if (b.kind === 'walzer' || this.scoreBoards().has(b.id)) return true;   // a board with a score runs (and sounds) unless paused: the play button is its mute, Opt+click its solo
     if (b.id === (this.activeBoard || MAIN) || b.live) return true;
     // On a frame (a slide), or on a board inside one (its notes, its code): the boards the frame holds are live together.
@@ -2053,6 +2090,12 @@ export class Workbench {
    * you are on the board; playing a board you are not on keeps it running (while on screen).
    */
   toggleBoardRun(id) {
+    if (boardById(this.store.doc, id)?.kind === 'arduino') {
+      const view = this.physical.mounted.get(id);
+      if (view?.running) view.pause();
+      else this.physical.run(id);
+      return;
+    }
     const live = this.isBoardLive(id);
     this.store.change(live ? 'board paused' : 'board live', d => {
       const t = !id || id === MAIN ? d.artboard : d.boards.find(x => x.id === id);
@@ -2100,8 +2143,14 @@ export class Workbench {
     return board;
   }
 
-  /** Live and on screen: a board whose processes run now. */
-  isBoardActive(id, b = boardById(this.store.doc, id)) { return Boolean(b) && (Boolean(this.frames?.renderWants?.has(id)) || this.isBoardLive(id) && (this.canvas.boardOnScreen(b, 0) || Boolean(this.outputs?.wants(id)))); }
+  /** Outputs and connected serial sketches keep processing when panned out of view. */
+  isBoardActive(id, b = boardById(this.store.doc, id)) {
+    if (!b) return false;
+    if (this.frames?.renderWants?.has(id)) return true;
+    if (!this.isBoardLive(id)) return false;
+    return this.canvas.boardOnScreen(b, 0) || Boolean(this.outputs?.wants(id)) ||
+      Boolean(b.arduinoId && this.physical.mounted.get(b.arduinoId)?.connected);
+  }
 
   setBoardLive(id, on) {
     this.store.change(on ? 'board live' : 'board paused', d => {
@@ -2410,7 +2459,7 @@ export class Workbench {
     // The chrome is minimal: tools in the middle, view controls and the menu on the right; scenes,
     // boards, stages live in panels (right-click and Opt+right-click for properties).
     const tools = h('div', { class: 'wb-island wb-tools-island' });
-    const parts = { selection: [], drawing: [], score: [], physics: [], circuit: [], canvas: [], frame: [] };   // the toolbar's sections (see TOOLBAR_SECTIONS)
+    const parts = { selection: [], drawing: [], score: [], floating: [], physics: [], circuit: [], canvas: [], frame: [] };   // the toolbar's sections (see TOOLBAR_SECTIONS)
     // Select / direct: one slot showing the one in use (V, Shift+V pick directly; click again for both).
     const selT = SELECTS.find(c => c[0] === this.tool) || SELECTS.find(c => c[0] === this.selectTool) || SELECTS[0];
     const selMenu = (x, y) => showMenu([{ label: 'Select' }, ...SELECTS.map(([id, tip, key]) => ({ icon: icon(id), active: id === selT[0], label: tip.split(':')[0], hint: tip, keys: key, run: () => this.setTool(id) }))], x, y);
@@ -2451,6 +2500,13 @@ export class Workbench {
     const playBtn = h('button', { class: `wb-tool wb-tool-stack${this.tool === 'play' ? ' on' : ''}`, 'data-guide': 'tool:play', title: `Play: ${kind[1]} (Y). ${kind[2]} Click again or right-click for the kinds`, html: `${this.playKindIcon(kind[0])}<kbd>Y</kbd><span class="wb-tool-caret"></span>` });
     playBtn.addEventListener('click', () => { if (this.tool === 'play') { const r = playBtn.getBoundingClientRect(); this.playMenu(r.left, r.bottom + 4); } else this.setTool('play'); });
     playBtn.addEventListener('contextmenu', ev => { ev.preventDefault(); this.playMenu(ev.clientX, ev.clientY); });
+    for (const { id, title, glyph, toolbar } of this.floatingToolbars()) {
+      parts.floating.push(h('button', {
+        class: 'wb-tool' + (toolbar.shown ? ' on' : ''), type: 'button', title,
+        'aria-label': title, 'aria-pressed': String(toolbar.shown), 'data-guide': 'tool:' + id,
+        html: glyph, onclick: () => toolbar.toggle()
+      }));
+    }
     parts.drawing.push(brushBtn, sculptBtn); parts.score.push(playBtn);
     // Host-provided toolbar sections (e.g. Physics brushes, constraints, presets & settings inside Poliplan's toolbar).
     if (this.hostToolbar && typeof this.hostToolbar === 'object') {
@@ -2538,7 +2594,9 @@ export class Workbench {
       for (const [id] of TOOLBAR_SECTIONS) {
         if (!this.toolbarOn(id) || !parts[id].length) continue;
         if (!first) tools.append(h('div', { class: 'wb-sep' }));
-        tools.append(...parts[id]); first = false;
+        if (id === 'floating') tools.append(h('div', { class: 'wb-toolbar-toggles' }, parts[id]));
+        else tools.append(...parts[id]);
+        first = false;
       }
       tools.prepend(h('button', { class: 'wb-tool wb-menu-btn', 'data-guide': 'menu', title: 'Menu: view, scenes, files, panels, theme', html: icon('menu'), onclick: e => this.openMenu(e.currentTarget) }), h('div', { class: 'wb-sep wb-menu-sep' }));
       this.topbar.replaceChildren(tools, h('div', { class: 'wb-topbar-spacer' }));
@@ -2550,6 +2608,33 @@ export class Workbench {
     if (this.perfOn) this.zoomIsland.append(this.perfEl ||= h('span', { class: 'wb-perf', title: 'Frames per second while the canvas redraws · the last redraw · marks. Click: performance under each board', style: { cursor: 'pointer' }, onclick: () => this.toggleBoardPerf() }));
     this.zoomIsland.oncontextmenu = e => { e.preventDefault(); this.togglePerf(); };
     this.makeMovable(this.zoomIsland, 'zoom');
+  }
+
+  createFloatingToolbar(id, title, extraClass = '') {
+    const island = h('div', { class: ('wb-island wb-phys ' + extraClass).trim(), 'data-guide': id });
+    const row = h('div', { class: 'wb-phys-row' });
+    const close = 'Close ' + title + ' toolbar';
+    island.append(row, h('button', {
+      class: 'wb-tool wb-toolbar-close', type: 'button', title: close, 'aria-label': close, html: icon('close'),
+      onclick: () => this[id + 'Toolbar'].toggle()
+    }));
+    this.toolbarStack.append(island);
+    this.makeMovable(island, id);
+    return { island, row };
+  }
+
+  floatingToolbars() {
+    return [
+      { id: 'physics', title: 'Physics toolbar', glyph: PHYS_ICONS.physics, toolbar: this.physicsToolbar },
+      { id: 'pcomp', title: 'PComp toolbar', glyph: icon('pcomp'), toolbar: this.pcompToolbar },
+      { id: 'modular', title: 'Modular toolbar', glyph: MOD_ICONS.Osc, toolbar: this.modularToolbar }
+    ].filter(t => t.toolbar);
+  }
+
+  syncToolbarToggle(id, shown) {
+    const button = this.topbar?.querySelector(`[data-guide="tool:${id}"]`);
+    button?.classList.toggle('on', shown);
+    button?.setAttribute('aria-pressed', String(shown));
   }
 
   /** Which toolbar sections are shown: the defaults, then what was chosen in the menu (kept per browser). The embed's old zoom switch still counts. */
@@ -2681,6 +2766,9 @@ export class Workbench {
 
   async placeFiles(files, at) {
     // Studio JSON (a selection, a board, a scene) comes into this scene; pictures become image layers.
+    const hardware = f => /\.(ino|zip)$/i.test(f.name);
+    for (const file of files.filter(hardware)) await this.physical.importFile(file);
+    files = files.filter(f => !hardware(f));
     const json = f => /\.json$/i.test(f.name) || f.type === 'application/json';
     for (const f of files.filter(json)) await this.importText(await f.text(), at, f.name);
     files = files.filter(f => !json(f));
@@ -2802,13 +2890,14 @@ export class Workbench {
       { label: document.documentElement.dataset.theme === 'light' ? 'Dark theme' : 'Light theme', run: () => this.toggleTheme() },
       '-'
     ].filter(Boolean);
-    const items = [...viewItems,
+    const items = [
       { label: 'New scene', keys: this.shortcuts.label('scene.new'), hint: 'An empty drawing in this project; the others stay', run: () => this.scenes.create() },
       { label: 'New project', hint: 'Start over with one empty scene', items: [
         { label: 'Keep this project in Assets, then start', run: () => this.newProject({ keep: true }) },
         { label: 'Start without keeping it', run: () => this.newProject({ keep: false }) },
         { label: 'Cancel', run: () => {} }
       ] },
+      { label: 'Examples', items: close => examplesMenu(this, close) },
       { label: 'Open file', hint: 'Process JSON, SVG with a process record, Excalidraw, or an image as reference (opens as a new scene)', run: () => this.openFile() },
       { label: 'Import into this scene…', hint: 'A board, a selection or a scene (.ams.json) comes into this scene: boards as new boards, a selection where you are looking', run: () => this.importFile() },
       { label: 'Save to Assets', keys: this.shortcuts.label('file.save'), run: () => this.saveToAssets() },
@@ -2823,12 +2912,25 @@ export class Workbench {
         { label: 'Excalidraw', run: () => this.exportAs('excalidraw') }
       ] },
       '-',
+      ...viewItems,
       { label: 'Settings', keys: this.shortcuts.label('app.settings'), run: () => this.docks.open('settings') },
       { label: 'Shortcuts', keys: this.shortcuts.label('app.shortcuts'), run: () => this.docks.open('shortcuts') },
       { label: 'Command palette', keys: this.shortcuts.label('app.palette'), run: () => openPalette(this) },
       { label: 'Docs', keys: this.shortcuts.label('app.docs'), run: () => this.openDocs() },
       '-',
-      { label: 'Toolbar', hint: 'Which sections of the toolbar to show', items: [...TOOLBAR_SECTIONS.filter(([id]) => (id !== 'frame' || !this.overlay || this.hostToolbar?.frame?.length) && (id !== 'physics' || this.hostToolbar?.physics?.length) && (id !== 'circuit' || this.hostToolbar?.circuit?.length)).map(([id, name, hint]) => ({ icon: menuBox(this.toolbarOn(id)), label: name, hint, run: () => this.setToolbarSection(id, !this.toolbarOn(id)) })), ...(this.physicsToolbar ? ['-', { icon: menuBox(this.physicsToolbar.shown), label: 'Physics toolbar', hint: 'Its own island: physics for the board you are on (play, step, reset, hinges, motors, springs)', run: () => this.physicsToolbar.toggle() }] : []), ...(this.modularToolbar ? [{ icon: menuBox(this.modularToolbar.shown), label: 'Modular toolbar', hint: 'Its own island: a modular synth drawn on the canvas (sequencers, oscillators, instruments, effects; cables are paths)', run: () => this.modularToolbar.toggle() }] : [])] },
+      { label: 'Toolbar', items: [
+        { label: 'Main toolbar' },
+        ...TOOLBAR_SECTIONS.filter(([id]) => {
+          if (id === 'floating') return !!this.toolbarStack;
+          if (id === 'physics' || id === 'circuit') return this.hostToolbar?.[id]?.length;
+          return id !== 'frame' || !this.overlay || this.hostToolbar?.frame?.length;
+        }).map(([id, label, hint]) => ({
+          icon: menuBox(this.toolbarOn(id)), label, hint, run: () => this.setToolbarSection(id, !this.toolbarOn(id))
+        })),
+        ...(this.toolbarStack ? ['-', { label: 'Floating toolbars' }, ...this.floatingToolbars().map(({ title, toolbar }) => ({
+          icon: menuBox(toolbar.shown), label: title, run: () => toolbar.toggle()
+        }))] : [])
+      ] },
       { label: 'Panels', hint: 'Show or hide a panel', items: [
         ...[...this.docks.panels.values()].filter(p => !['settings', 'shortcuts'].includes(p.id)).map(p => { const on = Boolean(this.docks.state.panels[p.id]?.open); return { icon: menuBox(on), label: p.title, run: () => (on ? this.docks.close(p.id, { hide: true }) : this.docks.open(p.id)) }; }),
         '-',
@@ -2842,7 +2944,7 @@ export class Workbench {
 
   /** The menu of the lean embedded editor: no scenes, assets, docs, settings or presentation; the exports it has. */
   leanMenu(items) {
-    const drop = /^(New scene|New project|Open file|Save to Assets|Settings|Shortcuts|Docs|Classic studio|Present|Play)$/;
+    const drop = /^(New scene|New project|Examples|Open file|Save to Assets|Settings|Shortcuts|Docs|Classic studio|Present|Play)$/;
     const keepExport = /^(PNG|SVG|Scene \(JSON\)|Excalidraw)$/;
     const out = [];
     for (const i of items) {
@@ -2981,7 +3083,7 @@ export class Workbench {
   addCodeBoard(id) {
     const b = boardById(this.store.doc, id);
     if (!b) return null;
-    const have = boardsOf(this.store.doc).find(x => x.kind === 'code' && x.of === id);
+    const have = boardsOf(this.store.doc).find(x => x.kind === 'code' && !x.codeFile && x.of === id);
     if (have) { this.goToBoard(have.id); return have.id; }
     const nb = this.store.addBoard({ title: `${b.title} · code`, width: 640, height: b.height, x: Math.round(b.x + b.width + 40), y: b.y, ground: '#141414' });
     this.store.updateBoard(nb.id, { kind: 'code', of: id });
@@ -3117,6 +3219,8 @@ export class Workbench {
   async importText(text, at = null, name = 'import') {
     let j;
     try { j = JSON.parse(text); } catch { this.log(`${name}: not JSON.`, 'error'); return null; }
+    const diagram = j?.diagram || j;
+    if (Array.isArray(diagram?.parts) && Array.isArray(diagram.connections)) return this.physical.add(j);
     if (!isPart(j)) { this.log(`${name}: not a studio drawing (open other files with Open file).`, 'error'); return null; }
     if (!at && j.meta?.part === 'selection') at = this.canvas.toWorld(this.canvas.w / 2 - (j.artboard?.width || 0) * this.canvas.cam.z / 2, this.canvas.h / 2 - (j.artboard?.height || 0) * this.canvas.cam.z / 2);
     // A whole scene from the clipboard or a file opens as a scene of its own (exact: stages, boards, code).
@@ -3182,8 +3286,13 @@ export class Workbench {
 
   /** Choose a .ams.json file and bring it into this scene. */
   importFile(at = null) {
-    const input = h('input', { type: 'file', accept: '.json,application/json' });
-    input.addEventListener('change', async () => { const f = input.files[0]; if (f) await this.importText(await f.text(), at, f.name); });
+    const input = h('input', { type: 'file', accept: '.json,application/json,.ino,.zip' });
+    input.addEventListener('change', async () => {
+      const file = input.files[0];
+      if (!file) return;
+      if (/\.(ino|zip)$/i.test(file.name)) return this.physical.importFile(file);
+      await this.importText(await file.text(), at, file.name);
+    });
     input.click();
   }
 

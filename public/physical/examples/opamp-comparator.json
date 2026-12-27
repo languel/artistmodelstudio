@@ -1,0 +1,425 @@
+{
+  "version": 2,
+  "canvas": {
+    "camera": {
+      "x": 30,
+      "y": 80,
+      "zoom": 1
+    },
+    "snap": true,
+    "orthogonal": true,
+    "labels": true,
+    "gridReference": "breadboard"
+  },
+  "workbench": {
+    "name": "Op-amp buffer and comparator",
+    "layout": "tabs",
+    "activeView": "circuit",
+    "splitRatio": 0.6,
+    "files": {}
+  },
+  "diagram": {
+    "version": 1,
+    "parts": [
+      {
+        "id": "g",
+        "type": "p5comp-ground",
+        "left": 120,
+        "top": 360,
+        "attrs": {}
+      },
+      {
+        "id": "bat",
+        "type": "p5comp-battery",
+        "left": 40,
+        "top": 90,
+        "attrs": {
+          "voltage": 5
+        }
+      },
+      {
+        "id": "gen",
+        "type": "p5comp-signal-generator",
+        "left": 40,
+        "top": 230,
+        "attrs": {
+          "waveform": "sine",
+          "frequency": 5,
+          "amplitude": 2,
+          "offset": 2.5
+        }
+      },
+      {
+        "id": "buffer",
+        "type": "p5comp-opamp",
+        "left": 250,
+        "top": 120,
+        "attrs": {
+          "gain": 10000
+        }
+      },
+      {
+        "id": "compare",
+        "type": "p5comp-comparator",
+        "left": 250,
+        "top": 260,
+        "attrs": {
+          "gain": 10000
+        }
+      },
+      {
+        "id": "threshold",
+        "type": "p5comp-battery",
+        "left": 120,
+        "top": 400,
+        "attrs": {
+          "voltage": 2.5
+        }
+      },
+      {
+        "id": "scope",
+        "type": "p5comp-oscilloscope",
+        "left": 450,
+        "top": 160,
+        "attrs": {
+          "timeWindow": 0.4,
+          "voltsPerDiv": 1,
+          "verticalOffset": 2.5,
+          "triggerLevel": 2.5,
+          "triggerMode": "auto"
+        }
+      }
+    ],
+    "connections": [
+      [
+        "bat:-",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 177,
+            "y": 114
+          },
+          {
+            "x": 177,
+            "y": 348
+          },
+          {
+            "x": 140,
+            "y": 348
+          }
+        ]
+      ],
+      [
+        "threshold:-",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 208,
+            "y": 424
+          },
+          {
+            "x": 208,
+            "y": 340
+          },
+          {
+            "x": 140,
+            "y": 340
+          }
+        ]
+      ],
+      [
+        "gen:GND",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 140,
+            "y": 324
+          },
+          {
+            "x": 132,
+            "y": 324
+          },
+          {
+            "x": 132,
+            "y": 348
+          },
+          {
+            "x": 140,
+            "y": 348
+          }
+        ]
+      ],
+      [
+        "bat:+",
+        "buffer:V+",
+        "#8796a6",
+        [
+          {
+            "x": 28,
+            "y": 114
+          },
+          {
+            "x": 28,
+            "y": 78
+          },
+          {
+            "x": 298,
+            "y": 78
+          }
+        ]
+      ],
+      [
+        "bat:+",
+        "compare:V+",
+        "#8796a6",
+        [
+          {
+            "x": 28,
+            "y": 114
+          },
+          {
+            "x": 28,
+            "y": 218
+          },
+          {
+            "x": 298,
+            "y": 218
+          }
+        ]
+      ],
+      [
+        "buffer:V-",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 298,
+            "y": 208
+          },
+          {
+            "x": 185,
+            "y": 208
+          },
+          {
+            "x": 185,
+            "y": 332
+          },
+          {
+            "x": 140,
+            "y": 332
+          }
+        ]
+      ],
+      [
+        "compare:V-",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 298,
+            "y": 348
+          },
+          {
+            "x": 188,
+            "y": 348
+          },
+          {
+            "x": 188,
+            "y": 328
+          },
+          {
+            "x": 148,
+            "y": 328
+          },
+          {
+            "x": 148,
+            "y": 348
+          },
+          {
+            "x": 140,
+            "y": 348
+          }
+        ]
+      ],
+      [
+        "gen:OUT",
+        "buffer:IN+",
+        "#8796a6",
+        [
+          {
+            "x": 65,
+            "y": 336
+          },
+          {
+            "x": 238,
+            "y": 336
+          },
+          {
+            "x": 238,
+            "y": 144
+          }
+        ]
+      ],
+      [
+        "buffer:OUT",
+        "buffer:IN-",
+        "#8796a6",
+        [
+          {
+            "x": 362,
+            "y": 158
+          },
+          {
+            "x": 362,
+            "y": 108
+          },
+          {
+            "x": 230,
+            "y": 108
+          },
+          {
+            "x": 230,
+            "y": 172
+          }
+        ]
+      ],
+      [
+        "gen:OUT",
+        "compare:IN+",
+        "#8796a6",
+        [
+          {
+            "x": 65,
+            "y": 324
+          },
+          {
+            "x": 128,
+            "y": 324
+          },
+          {
+            "x": 128,
+            "y": 328
+          },
+          {
+            "x": 148,
+            "y": 328
+          },
+          {
+            "x": 148,
+            "y": 324
+          },
+          {
+            "x": 230,
+            "y": 324
+          },
+          {
+            "x": 230,
+            "y": 284
+          }
+        ]
+      ],
+      [
+        "threshold:+",
+        "compare:IN-",
+        "#8796a6",
+        [
+          {
+            "x": 108,
+            "y": 424
+          },
+          {
+            "x": 108,
+            "y": 344
+          },
+          {
+            "x": 222,
+            "y": 344
+          },
+          {
+            "x": 222,
+            "y": 312
+          }
+        ]
+      ],
+      [
+        "scope:GND",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 470,
+            "y": 472
+          },
+          {
+            "x": 100,
+            "y": 472
+          },
+          {
+            "x": 100,
+            "y": 340
+          },
+          {
+            "x": 136,
+            "y": 340
+          },
+          {
+            "x": 136,
+            "y": 348
+          },
+          {
+            "x": 140,
+            "y": 348
+          }
+        ]
+      ],
+      [
+        "scope:CH1",
+        "buffer:OUT",
+        "#8796a6",
+        [
+          {
+            "x": 570,
+            "y": 364
+          },
+          {
+            "x": 362,
+            "y": 364
+          },
+          {
+            "x": 362,
+            "y": 158
+          }
+        ]
+      ],
+      [
+        "scope:CH2",
+        "compare:OUT",
+        "#8796a6",
+        [
+          {
+            "x": 670,
+            "y": 368
+          },
+          {
+            "x": 370,
+            "y": 368
+          },
+          {
+            "x": 370,
+            "y": 298
+          }
+        ]
+      ]
+    ]
+  },
+  "controls": {},
+  "api": "none",
+  "arduino": "// Analog-only lesson: no Arduino firmware required.\n",
+  "p5": {
+    "none": "function setup() {\n  createCanvas(480, 300);\n  textFont(\"sans-serif\");\n}\n\nfunction draw() {\n  background(\"#1a1c1b\");\n  noStroke();\n  textAlign(LEFT, TOP);\n  fill(\"#e6e8e6\");\n  textSize(18);\n  text(\"Op-Amp Buffer & Comparator\", 20, 18);\n  const thresh = map(constrain(mouseY || 175, 96, 254), 254, 96, 0, 5);\n  fill(\"#9aa3a0\");\n  textSize(12);\n  text(\"Move pointer vertically to adjust Vref = \" + thresh.toFixed(2) + \" V\", 20, 44);\n\n  fill(\"#252827\");\n  rect(20, 74, 440, 206, 10);\n\n  // Threshold line\n  const ty = map(thresh, 0, 5, 254, 96);\n  stroke(\"#c45b4a\");\n  strokeWeight(1.5);\n  line(40, ty, 440, ty);\n\n  // Analog input wave\n  noFill();\n  stroke(\"#4e8da6\");\n  strokeWeight(2);\n  beginShape();\n  for (let i = 0; i < 400; i++) {\n    const vin = 2.5 + 2.1 * sin((i / 400) * TWO_PI * 2 + frameCount * 0.04);\n    vertex(40 + i, map(vin, 0, 5, 254, 96));\n  }\n  endShape();\n\n  // Comparator rail-to-rail output\n  stroke(\"#5ca688\");\n  strokeWeight(2.5);\n  beginShape();\n  for (let i = 0; i < 400; i++) {\n    const vin = 2.5 + 2.1 * sin((i / 400) * TWO_PI * 2 + frameCount * 0.04);\n    vertex(40 + i, vin > thresh ? 104 : 248);\n  }\n  endShape();\n\n  noStroke();\n  fill(\"#4e8da6\"); textSize(11); text(\"Vin\", 34, 84);\n  fill(\"#c45b4a\"); text(\"Vref\", 72, 84);\n  fill(\"#5ca688\"); text(\"Comparator Out\", 116, 84);\n}\n"
+  },
+  "artifact": null
+}

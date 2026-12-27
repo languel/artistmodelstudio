@@ -3,6 +3,7 @@
  * the score vocabulary, exercises, walkthroughs and agent tools are generated from the code so
  * they never drift from it.
  */
+import arduinoGuide from '../../docs/arduino-circuits.md?raw';
 import { h, esc } from './ui.js';
 import { THREEJS_LESSONS as THREEJS } from './lessons.js';
 import { BRUSHES } from '../process/brushes.js';
@@ -11,7 +12,7 @@ import { SCRIPT_REFERENCE } from '../process/script.js';
 import { EXERCISES } from '../process/exercises.js';
 import { HARDWARE_PRESETS, MODEL_SPECS, estimateTrainingResources } from '../training/trainingEstimates.js';
 
-export const DOC_SECTIONS = ['Getting started', 'Lessons', 'Drawing', 'Scores', 'Seeing and deciding', 'Models', 'Agents', 'Files and data'];
+export const DOC_SECTIONS = ['Getting started', 'Lessons', 'Physical computing', 'Drawing', 'Scores', 'Seeing and deciding', 'Models', 'Agents', 'Files and data'];
 
 export { md } from '../process/markdown.js';
 import { md } from '../process/markdown.js';
@@ -64,6 +65,13 @@ A picture here is a **process document**: stages in order (analysis, concept, co
 ## Why process
 Training on finished images teaches surface texture. The studio keeps every step (what was decided, where, how and why) so models and students can be compared step by step, and so taste can be taught one decision at a time.`)),
 
+    T('arduino-circuits', 'Physical computing', 'Arduino circuits and connections',
+      'Start with PComp, wire a servo and link drawings, p5, HTML or Three.js over serial.', () => h('div', {},
+        h('div', { class: 'wb-row wb-row-actions' },
+          app.pcompToolbar && h('button', { class: 'wb-btn', onclick: () => app.pcompToolbar.show() }, 'PComp toolbar'),
+          ...[['Servo circuit', 'servo-knob'], ['Ball to servo', 'ball-to-servo'], ['I2C', 'i2c-clock']].map(([name, file]) =>
+            h('button', { class: 'wb-btn', title: 'Add ' + name + ' to this scene', onclick: () => app.physical.example('examples/' + file + '.json') }, name))),
+        prose(arduinoGuide.slice(arduinoGuide.indexOf('\n') + 1)))),
     T('start-workflow', 'Getting started', 'Studio workflow', 'From a doodle to a trained decision policy, in seven steps.', () => prose(`
 1. **Draw or write a score.** Draw with the tools, or run a score (Cmd+Enter). Exercises load from the Score panel or the palette (Cmd+K).
 2. **Name the process.** Stages hold marks in order; the active stage receives new marks. Give marks a *why* in Properties.
@@ -142,6 +150,12 @@ Shift+double-click renames in place anything with a name: marks, groups and stag
 **Boards** (;, or the Boards panel): a drawing can hold several artboards, like slides. The main board is the artboard at the origin; drag out more with the Board tool. Drag boards in the Boards panel to reorder them (the main one stays first). A board's title sits above it: click it to select the board, drag it to move the board with its marks, double-click to frame it, Shift+double-click to rename it, right-click for export (PNG, SVG, process sheet, p5), training, order, duplicate and delete. The selected board's corner resizes it. Marks belong to the board they are drawn on; outside the boards is the blackboard, kept but in no board's picture. F fits the active board (Home frames it with an eased move, Shift+Home frames the selection); Alt+→ and Alt+← go to the next and previous board. Running a score (the Score panel, a generated candidate, an agent's score) draws into the active board: it replaces that board's marks, and the other boards and the blackboard stay; artboard(w, h) sizes that board. In a score, board('Title') makes a board (if new) and later marks land on it, in fractions of that board; board() goes back to the main one. Models learn from the board marked with the dot in the Boards panel (the main one unless you choose).
 
 **Board code** (Code → Board, or a board's menu → Code): a board can have its own score. It runs with the board as its artboard (fractions of the board) and each run replaces the marks its last run made, so the board is live: edit the code, or move its sliders (a number with a range comment, like 0.4 /* 0..1 */, or Cmd-drag any number), and it redraws. The lightning button switches between running as you edit and Cmd+Enter only. On an exported page, a board's code comes with its sliders and reruns in the page. Agents use ams_board code.
+
+**Physical computing**. Choose Menu → Physical computing → PComp toolbar to add an Uno to a drawing. Use Code for the Arduino sketch and Connect to link Studio drawings, p5, HTML or Three.js. For a paired example, choose Menu → Physical computing → HelloLED. Click ▶ on the circuit to run the Arduino and its linked p5 sketch. Click a code board to edit in Studio, then press Cmd/Ctrl+Enter. Open Parts for components, Inputs for live controls and Serial for messages. USB opens a real device. Upload replaces its firmware.
+
+**Mechanisms**. Try Physical computing → Mechanisms → Ball to servo · sensor feedback. Drag the green ball while running. Distance changes A0, the Arduino moves the linkage and p5 draws the readings. On your own circuit, the Mechanisms menu attaches a linkage to a servo or motor. You can also convert marks from a drawing board into bodies.
+
+**Moving projects**. Drop p5comp JSON, a project ZIP or an .ino onto Studio. The circuit menu has Sketch files, Project assets, Circuit takes, Compiler and Export. Save the Studio scene to keep every board and its layout.
 
 **Performing**: Alt+1–9 go to a board (animated), in present mode and out of it. Alt+Shift+1–9 pick a brush slot (the brush, its settings and the stroke color), Ctrl+Alt+Shift+1–9 keep the active brush in that slot; the Brush menu lists the slots. An agent can play alongside through the same tools (ams_active_brush, ams_board, ams_add).
 

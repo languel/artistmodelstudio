@@ -11,7 +11,7 @@
 import { boardsOf, boardById, boardDoc, boardAt, markBoard, newBoardId, nextBoardPlace, MAIN, BLACKBOARD } from './boards.js';
 import { normalizeDocument, newId } from './document.js';
 
-const BOARD_KEYS = ['rate', 'locked', 'hidden', 'hideLabel', 'hideBorder', 'perf', 'mask', 'codeMin', 'maskWith', 'fx', 'sourceFx', 'code', 'pseudo', 'text', 'follow', 'source', 'sourceOpacity', 'sourceFit', 'sourceBlend', 'kind', 'of'];
+const BOARD_KEYS = ['rate', 'locked', 'hidden', 'hideLabel', 'hideBorder', 'perf', 'mask', 'codeMin', 'maskWith', 'fx', 'sourceFx', 'code', 'pseudo', 'text', 'follow', 'source', 'sourceOpacity', 'sourceFit', 'sourceBlend', 'kind', 'of', 'codeFile', 'circuit', 'arduinoId', 'live', 'paused', 'codeFontSize'];
 
 export function scenePart(doc) {
   return { ...structuredClone(doc), meta: { ...(doc.meta || {}), part: 'scene' } };
@@ -86,14 +86,40 @@ export function importPart(doc, raw, { at = null } = {}) {
 
   // A board, or every board of a scene: each becomes a new board, right of the others.
   const boards = kind === 'scene' ? boardsOf(part).map(b => ({ ...b, doc: boardDoc(part, b.id) })) : [{ ...part.artboard, title: part.artboard.title || part.title, doc: part }];
+  const importedIds = new Map();
+  // Keep circuit slides together and resolve links only against this import.
+  const offset = kind === 'scene' && boards.some(b => b.circuit)
+    ? nextBoardPlace(doc).x - Math.min(...boards.map(b => b.x)) : null;
   for (const b of boards) {
-    const place = nextBoardPlace(doc, b.width, b.height);
+    const place = offset == null ? nextBoardPlace(doc, b.width, b.height) : { x: b.x + offset, y: b.y };
     const id = newBoardId(doc);
     doc.boards = doc.boards || [];
     doc.boards.push({ id, title: b.title || 'Imported', x: place.x, y: place.y, width: b.width, height: b.height, ground: b.ground || doc.artboard.ground,
       ...Object.fromEntries(BOARD_KEYS.filter(k => b[k] !== undefined).map(k => [k, b[k]])) });
     for (const e of b.doc.elements) bring(e, place.x, place.y, id);
     out.boards.push(id);
+    if (b.id) importedIds.set(b.id, id);
+  }
+  for (const board of doc.boards.slice(-out.boards.length)) {
+    if (board.circuit?.materials) {
+      board.circuit.materials = board.circuit.materials.flatMap(link => {
+        const id = importedIds.get(link.id);
+        return id ? [{ ...link, id }] : [];
+      });
+    }
+    if (board.arduinoId) {
+      const target = importedIds.get(board.arduinoId);
+      if (target) {
+        if ((!board.kind || board.kind === 'drawing') && board.code) {
+          board.code = board.code.replace(/\bsource\(\s*(['"`])pcomp_([^'"`]+)\1/g,
+            (expr, quote, id) => id === board.arduinoId ? 'source(' + quote + 'pcomp_' + target + quote : expr);
+        }
+        board.arduinoId = target;
+      }
+      else delete board.arduinoId;
+    }
+    if (board.of && importedIds.has(board.of)) board.of = importedIds.get(board.of);
+    else if (board.codeFile) { delete board.of; delete board.codeFile; }
   }
   return out;
 }

@@ -1,3 +1,4 @@
+import { emptySampler } from '../process/streams.js';
 /**
  * Sources: the project's named streams (a camera, an image, video or sound file from Assets, an animated image),
  * shared by every scene and board, reached from code by name: source('cam').
@@ -262,6 +263,14 @@ export class Sources {
   /** A sampler for code (see src/process/streams.js), fitted (cover) to a rectangle in world units. */
   sampler(name, rect, fit = 'cover') {
     const e = this.entries.get(name);
+    if (!e && typeof name === 'string' && name.startsWith('pcomp_')) {
+      const board = this.app.physical?.mounted.get(name.slice(6));
+      if (board) return {
+        ...emptySampler(name, rect), frame: board.signalFrame, ready: board.connected,
+        signal: channel => board.signals[channel] ?? 0,
+        signals: { ...board.signals }
+      };
+    }
     if (!e?.data) return null;
     const sw = e.frame.width, sh = e.frame.height, data = e.data;
     const ra = rect.width / rect.height, sa = sw / sh;

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { arduinoCompiler } from './scripts/arduino-compiler.mjs';
 import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -295,7 +296,7 @@ function llmProxyPlugin() {
 export default defineConfig({
   // GitHub Pages serves the site under /<repo>/ (the deploy workflow sets BASE_PATH); locally it is /.
   base: process.env.BASE_PATH || '/',
-  plugins: [probeSavePlugin(), amsRelayPlugin(), llmProxyPlugin(), renderVideoPlugin(), filmEncodePlugin()],
+  plugins: [arduinoCompiler(), probeSavePlugin(), amsRelayPlugin(), llmProxyPlugin(), renderVideoPlugin(), filmEncodePlugin()],
   server: {
     port: 3000,
     // Files written to exports/ (pages, reports, sketches) are outputs: writing them must not reload the studio.

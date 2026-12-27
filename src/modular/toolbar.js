@@ -44,14 +44,15 @@ const LABELS = { Karplus: 'Pluck (Karplus–Strong string)', DrumSynth: 'Drum sy
 const title = kind => `${LABELS[kind] || kind}: ${KINDS[kind].doc}`;
 
 export function mountModularToolbar(app) {
-  const island = h('div', { class: 'wb-island wb-phys wb-modbar', 'data-guide': 'modular' });
-  const row = h('div', { class: 'wb-phys-row' });
-  island.append(row);
-  app.stageArea.append(island);
-  app.makeMovable(island, 'modular');
+  const { island, row } = app.createFloatingToolbar('modular', 'Modular', 'wb-modbar');
   let shown;
   try { shown = localStorage.getItem(KEY) === '1'; } catch { shown = false; }
-  const setShown = on => { shown = on; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* ignore */ } render(); };
+  const setShown = on => {
+    shown = on;
+    app.syncToolbarToggle('modular', on);
+    try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* ignore */ }
+    render();
+  };
   const cv = () => app.canvas;
   const stageId = () => cv().getStage()?.id || app.store.doc.stages[0].id;
 
@@ -129,22 +130,21 @@ export function mountModularToolbar(app) {
     const on = Boolean(app.patch?.running);
     const col = k => GROUP_COLORS[groupOf(k)];
     const kb = k => btn(MOD_ICONS[k] || MOD_ICONS.more, title(k), () => place(k), { color: col(k) });
+    const group = (...buttons) => h('div', { class: 'wb-mod-group' }, buttons);
     row.replaceChildren(
       btn(MOD_ICONS.power, on ? 'Sound is on (click: off; drones and sources stop)' : 'Sound: on (the Timeline\'s Play turns it on too)', () => { app.patch?.power(!on); setTimeout(render, 50); }, { on }),
-      h('div', { class: 'wb-sep' }),
-      kb('Euclid'), kb('Grid'), kb('Steps'), kb('Drums'), kb('Bits'),
-      h('div', { class: 'wb-sep' }),
-      kb('Osc'), kb('Noise'), kb('LFO'),
-      h('div', { class: 'wb-sep' }),
-      kb('Synth'), kb('Karplus'), kb('Sampler'), kb('DrumSynth'),
-      btn(MOD_ICONS.more, 'More instruments', ev => kindMenu(ev, ['DrumKit', 'Granular']), { color: col('Synth') }),
-      h('div', { class: 'wb-sep' }),
-      kb('Filter'), kb('Delay'), kb('Reverb'), kb('Scope'), kb('Mixer'), kb('Output'),
-      btn(MOD_ICONS.more, 'More effects', ev => kindMenu(ev, ['Distortion', 'Gain', 'Merge']), { color: col('Filter') }),
-      h('div', { class: 'wb-sep' }),
-      btn(MOD_ICONS.cable, 'Cable: click a module, then the one it goes to (near the input you want). Or point from one to the other with the Play tool, or draw a path and make it a cable', cable),
-      btn(MOD_ICONS.pathCable, 'Path → cable: the selected paths become cables, by what their two ends touch (draw any path from a module\'s output to another module)', pathsToCables),
-      btn(MOD_ICONS.examples, 'Ready-made patches', ev => showMenu([{ label: 'Add to the canvas' }, ...Object.entries(EXAMPLES).map(([k, x]) => ({ label: x.label, hint: x.hint, run: () => example(k) }))], ev.clientX, ev.clientY))
+      group(kb('Euclid'), kb('Grid'), kb('Steps'), kb('Drums'), kb('Bits')),
+      group(kb('Osc'), kb('Noise'), kb('LFO')),
+      group(
+        kb('Synth'), kb('Karplus'), kb('Sampler'), kb('DrumSynth'),
+        btn(MOD_ICONS.more, 'More instruments', ev => kindMenu(ev, ['DrumKit', 'Granular']), { color: col('Synth') })),
+      group(
+        kb('Filter'), kb('Delay'), kb('Reverb'), kb('Scope'), kb('Mixer'), kb('Output'),
+        btn(MOD_ICONS.more, 'More effects', ev => kindMenu(ev, ['Distortion', 'Gain', 'Merge']), { color: col('Filter') })),
+      group(
+        btn(MOD_ICONS.cable, 'Cable: click a module, then the one it goes to (near the input you want). Or point from one to the other with the Play tool, or draw a path and make it a cable', cable),
+        btn(MOD_ICONS.pathCable, 'Path → cable: the selected paths become cables, by what their two ends touch (draw any path from a module\'s output to another module)', pathsToCables),
+        btn(MOD_ICONS.examples, 'Ready-made patches', ev => showMenu([{ label: 'Add to the canvas' }, ...Object.entries(EXAMPLES).map(([k, x]) => ({ label: x.label, hint: x.hint, run: () => example(k) }))], ev.clientX, ev.clientY)))
     );
   }
 
@@ -153,7 +153,12 @@ export function mountModularToolbar(app) {
     if (!app.patch || !app.store) return setTimeout(later, 50);
     app.patch.on(() => render());
     // (a scene with modules shows the toolbar)
-    app.store.subscribe(() => { if (!shown && app.store.doc.elements.some(isModule)) setShown(true); });
+    let hadModules = false;
+    app.store.subscribe(() => {
+      const hasModules = app.store.doc.elements.some(isModule);
+      if (hasModules && !hadModules && !shown) setShown(true);
+      hadModules = hasModules;
+    });
     render();
   };
   later();

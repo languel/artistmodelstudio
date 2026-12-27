@@ -2,6 +2,7 @@
  * What a new board of each kind starts with (blank: the setup a sketch needs, none of the content), and a catalog of
  * snippets to insert, built in and the user's own (kept in this browser). After Underscores' templates and examples.
  */
+import { BLINK } from '../physical/blink.js';
 import { PLAYLIST_TEMPLATE } from '../process/playlist.js';
 import { STOPMOTION_TEMPLATE } from '../process/stopmotion.js';
 import { WALZER_SNIPPETS } from './walzerSnippets.js';
@@ -11,6 +12,7 @@ import crookedCourtyard from '../../examples/walzer/crooked-courtyard.music.js?r
 
 // ---- blank starts ----------------------------------------------------------------------
 export const TEMPLATES = {
+  arduino: BLINK,
   walzer: `bass: note("c2 g2 eb2 bb1").s("triangle").gain(.22)
 keys: note("g4 [bb4 c5] ~ eb5").s("sine").gain(.12)
 `,
@@ -279,6 +281,11 @@ Write in **Markdown**: math like $E = mc^2$, tables, callouts, diagrams.
 
 /** Built-in snippets: { id, title, note, code } for each kind of board. */
 export const SNIPPETS = {
+  arduino: [
+    { id: 'blink', title: 'Blink with serial feedback', code: BLINK },
+    { id: 'pot', title: 'Analog input on A0', code: 'void setup() { Serial.begin(9600); }\n\nvoid loop() {\n  Serial.println(analogRead(A0));\n  delay(20);\n}\n' },
+    { id: 'servo', title: 'Servo on pin 9', code: '#include <Servo.h>\nServo arm;\n\nvoid setup() { arm.attach(9); }\n\nvoid loop() {\n  arm.write(map(analogRead(A0), 0, 1023, 0, 180));\n  delay(15);\n}\n' }
+  ],
   walzer: [
     ...WALZER_SNIPPETS,
     { id: 'shifted-cells-long', title: 'Shifted Cells · Long Form', note: '128 BPM, 4/4', longForm: true, code: shiftedCells },

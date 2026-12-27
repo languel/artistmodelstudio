@@ -20,7 +20,7 @@ export const BLACKBOARD = '_';
  * document), 'html' (a page), 'p5' (a sketch), 'three' (a three.js sketch), 'code' (an editor on another board's code: `of` is that board's id), or 'frame': a slide, an area that holds the boards
  * whose centres lie inside it (they move with it, present together and export side by side).
  */
-export const BOARD_KINDS = ['drawing', 'markdown', 'html', 'p5', 'three', 'walzer', 'code', 'frame', 'player', 'playlist', 'stopmotion'];
+export const BOARD_KINDS = ['drawing', 'markdown', 'html', 'p5', 'three', 'arduino', 'walzer', 'code', 'frame', 'player', 'playlist', 'stopmotion'];
 export const boardKind = b => (BOARD_KINDS.includes(b?.kind) ? b.kind : 'drawing');
 export const isFrame = b => b?.kind === 'frame';
 /** A player: controls (play, scrub, step, speed) for the source it names (board.source). */
@@ -81,6 +81,11 @@ export const rateOf = b => { const r = Number(b?.rate); return Number.isFinite(r
  * fx (a stack of post effects on the board's picture), sourceFx (on the source under it). Cleaned up where they are used (fx.js).
  */
 const copy = v => JSON.parse(JSON.stringify(v));
+const physicalFields = b => ({
+  ...(b?.circuit && typeof b.circuit === 'object' ? { circuit: b.circuit } : {}),
+  ...(typeof b?.codeFile === 'string' ? { codeFile: b.codeFile } : {}),
+  ...(typeof b?.arduinoId === 'string' ? { arduinoId: b.arduinoId } : {})
+});
 const fxFields = b => ({
   ...(b?.maskWith && typeof b.maskWith === 'object' && (b.maskWith.source || b.maskWith.board) ? { maskWith: copy(b.maskWith) } : {}),
   ...(Array.isArray(b?.fx) && b.fx.length ? { fx: copy(b.fx) } : {}),
@@ -105,7 +110,7 @@ const flagsOf = b => ({ ...Object.fromEntries(BOARD_FLAGS.filter(k => b?.[k]).ma
 export function boardsOf(doc) {
   const a = doc.artboard || { width: 1000, height: 1000, ground: '#f3efe6' };
   return [
-    { id: MAIN, title: a.title || 'Main', x: 0, y: 0, width: a.width, height: a.height, ground: a.ground, ...(a.text ? { text: a.text } : {}), ...(a.code ? { code: a.code } : {}), ...(typeof a.walzerDraft === 'string' ? { walzerDraft: a.walzerDraft } : {}), ...(a.pseudo ? { pseudo: a.pseudo } : {}), ...(a.follow ? { follow: a.follow } : {}), ...(a.live ? { live: true } : {}), ...(a.paused ? { paused: true } : {}), ...(a.kind ? { kind: a.kind } : {}), ...(a.physics ? { physics: a.physics } : {}), ...(a.source ? { source: a.source, sourceOpacity: a.sourceOpacity, ...(a.sourceFit ? { sourceFit: a.sourceFit } : {}), ...(a.sourceBlend ? { sourceBlend: a.sourceBlend } : {}) } : {}), ...fxFields(a), ...(Number(a.depth) ? { depth: Number(a.depth) } : {}), ...flagsOf(a), ...codeStyleFields(a), main: true },
+    { id: MAIN, title: a.title || 'Main', x: 0, y: 0, width: a.width, height: a.height, ground: a.ground, ...(a.text ? { text: a.text } : {}), ...(a.code ? { code: a.code } : {}), ...(typeof a.walzerDraft === 'string' ? { walzerDraft: a.walzerDraft } : {}), ...(a.pseudo ? { pseudo: a.pseudo } : {}), ...(a.follow ? { follow: a.follow } : {}), ...(a.live ? { live: true } : {}), ...(a.paused ? { paused: true } : {}), ...(a.kind ? { kind: a.kind } : {}), ...physicalFields(a), ...(a.physics ? { physics: a.physics } : {}), ...(a.source ? { source: a.source, sourceOpacity: a.sourceOpacity, ...(a.sourceFit ? { sourceFit: a.sourceFit } : {}), ...(a.sourceBlend ? { sourceBlend: a.sourceBlend } : {}) } : {}), ...fxFields(a), ...(Number(a.depth) ? { depth: Number(a.depth) } : {}), ...flagsOf(a), ...codeStyleFields(a), main: true },
     ...(doc.boards || []).map(b => ({ ...b, main: false }))
   ];
 }
@@ -187,7 +192,7 @@ export function migrateBoards(d) {
     d.boards = d.boards.filter(b => b && b.id && b.id !== MAIN && b.id !== BLACKBOARD).map(b => ({
       id: String(b.id), title: String(b.title || b.id), x: Number(b.x) || 0, y: Number(b.y) || 0,
       width: Math.max(10, Number(b.width) || 1000), height: Math.max(10, Number(b.height) || 1000), ground: b.ground || d.artboard.ground,
-      ...(typeof b.walzerDraft === 'string' ? { walzerDraft: b.walzerDraft } : {}), ...(b.text ? { text: String(b.text) } : {}), ...(b.code ? { code: String(b.code) } : {}), ...(b.pseudo ? { pseudo: String(b.pseudo) } : {}),
+      ...physicalFields(b), ...(typeof b.walzerDraft === 'string' ? { walzerDraft: b.walzerDraft } : {}), ...(b.text ? { text: String(b.text) } : {}), ...(b.code ? { code: String(b.code) } : {}), ...(b.pseudo ? { pseudo: String(b.pseudo) } : {}),
       ...(b.follow ? { follow: true } : {}), ...(b.live ? { live: true } : {}), ...(b.paused ? { paused: true } : {}), ...(b.kind ? { kind: String(b.kind) } : {}), ...(b.of ? { of: String(b.of) } : {}), ...(b.source ? { source: String(b.source), sourceOpacity: Number(b.sourceOpacity ?? 0.5), ...(b.sourceFit ? { sourceFit: String(b.sourceFit) } : {}), ...(b.sourceBlend ? { sourceBlend: String(b.sourceBlend) } : {}) } : {}), ...fxFields(b), ...(Number(b.depth) ? { depth: Math.max(-0.9, Math.min(20, Number(b.depth))) } : {}), ...(Number(b.light) > 0 ? { light: Math.min(1, Number(b.light)) } : {}), ...flagsOf(b), ...codeStyleFields(b)
     }));
     const ids = new Set([MAIN, BLACKBOARD, ...d.boards.map(b => b.id)]);

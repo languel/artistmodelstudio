@@ -10,6 +10,10 @@ Artist Model Studio, or artmost for short, is an infinite canvas where drawing, 
 
 What makes it unusual is who it is for. A student, a teacher, a language model and an AI agent all work here the same way: by writing small, readable programs and making visible decisions. So the studio is as much a place to *teach machines* (and to watch how they learn) as it is a place to teach people.
 
+## Physical computing
+
+Use **Menu → Physical computing → PComp toolbar → + Uno** to build directly on a drawing. **Connect** routes serial data to Studio drawings, p5, HTML and Three.js. Open **Menu → Physical computing → HelloLED** to run an Arduino sketch beside a linked p5 board. For a mechanical feedback loop, try **Mechanisms → Ball to servo · sensor feedback** and drag the green ball. The [physical computing guide](docs/physical-computing.md) covers components, Studio drawings and physics, USB upload, serial communication and importing p5comp projects.
+
 ## Lessons
 
 Build any lesson with one click (Docs → Lessons → *Build the scene*, or type `/lesson` in the command palette). Each is a scene of slides, and every picture, diagram and instrument on them is live code.

@@ -2,6 +2,7 @@
 const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
 
 export const ICONS = {
+  pcomp: svg('<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/>'),
   score: svg('<path d="M3.5 17c3-8 7-10.5 12-8.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="15.5" cy="8.6" r="2.2" fill="currentColor"/><circle cx="19" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="19" cy="17" r="0.8" fill="currentColor"/>'),
   gate: svg('<path d="M4 18 20 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="2.4 2.2" stroke-linecap="round"/><path d="M10 8l4 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'),
   select: svg('<path d="M5 3l14 8-6 1.5L10 19z" fill="currentColor"/>'),

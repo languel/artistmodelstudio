@@ -1,0 +1,178 @@
+{
+  "version": 2,
+  "canvas": {
+    "camera": {
+      "x": 40,
+      "y": 60,
+      "zoom": 0.85
+    },
+    "snap": true,
+    "orthogonal": true,
+    "color": "#788fa5",
+    "labels": true,
+    "gridMultiplier": 1,
+    "gridReference": "breadboard",
+    "gridBetween": false
+  },
+  "workbench": {
+    "name": "Traffic light · state machine & crosswalk",
+    "arduinoName": "traffic-light.ino",
+    "layout": "tabs",
+    "activeView": "circuit",
+    "files": {
+      "index.html": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>p5 sketch</title>\n    <script src=\"p5.js\"></script>\n    <style>html, body { margin: 0; padding: 0; } canvas { display: block; }</style>\n  </head>\n  <body>\n    <main id=\"canvas\"></main>\n    <script src=\"sketch.js\"></script>\n  </body>\n</html>\n"
+    }
+  },
+  "diagram": {
+    "version": 1,
+    "parts": [
+      {
+        "id": "board",
+        "type": "wokwi-arduino-uno",
+        "left": 20,
+        "top": 120,
+        "attrs": {}
+      },
+      {
+        "id": "rR",
+        "type": "wokwi-resistor",
+        "left": 320,
+        "top": 70,
+        "attrs": {
+          "value": "220"
+        }
+      },
+      {
+        "id": "rY",
+        "type": "wokwi-resistor",
+        "left": 320,
+        "top": 130,
+        "attrs": {
+          "value": "220"
+        }
+      },
+      {
+        "id": "rG",
+        "type": "wokwi-resistor",
+        "left": 320,
+        "top": 190,
+        "attrs": {
+          "value": "220"
+        }
+      },
+      {
+        "id": "ledR",
+        "type": "wokwi-led",
+        "left": 420,
+        "top": 60,
+        "attrs": {
+          "color": "red"
+        }
+      },
+      {
+        "id": "ledY",
+        "type": "wokwi-led",
+        "left": 420,
+        "top": 120,
+        "attrs": {
+          "color": "yellow"
+        }
+      },
+      {
+        "id": "ledG",
+        "type": "wokwi-led",
+        "left": 420,
+        "top": 180,
+        "attrs": {
+          "color": "green"
+        }
+      },
+      {
+        "id": "btn",
+        "type": "wokwi-pushbutton",
+        "left": 360,
+        "top": 260,
+        "attrs": {}
+      }
+    ],
+    "connections": [
+      [
+        "board:13",
+        "rR:1",
+        "#c45b4a",
+        []
+      ],
+      [
+        "rR:2",
+        "ledR:A",
+        "#c45b4a",
+        []
+      ],
+      [
+        "ledR:C",
+        "board:GND.1",
+        "#242625",
+        []
+      ],
+      [
+        "board:12",
+        "rY:1",
+        "#e8bd53",
+        []
+      ],
+      [
+        "rY:2",
+        "ledY:A",
+        "#e8bd53",
+        []
+      ],
+      [
+        "ledY:C",
+        "board:GND.1",
+        "#242625",
+        []
+      ],
+      [
+        "board:11",
+        "rG:1",
+        "#5ca688",
+        []
+      ],
+      [
+        "rG:2",
+        "ledG:A",
+        "#5ca688",
+        []
+      ],
+      [
+        "ledG:C",
+        "board:GND.1",
+        "#242625",
+        []
+      ],
+      [
+        "board:2",
+        "btn:1.l",
+        "#4e8da6",
+        []
+      ],
+      [
+        "btn:2.l",
+        "board:GND.2",
+        "#242625",
+        []
+      ]
+    ]
+  },
+  "controls": {},
+  "arduino": "// Traffic light controller with pedestrian crosswalk button on D2.\n// Red = D13, Yellow = D12, Green = D11. Prints state,remainingMs over Serial.\nconst int RED = 13, YELLOW = 12, GREEN = 11, BTN = 2;\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(RED, OUTPUT); pinMode(YELLOW, OUTPUT); pinMode(GREEN, OUTPUT);\n  pinMode(BTN, INPUT_PULLUP);\n}\nvoid setLights(bool r, bool y, bool g, const char* name, int ms) {\n  digitalWrite(RED, r); digitalWrite(YELLOW, y); digitalWrite(GREEN, g);\n  Serial.print(name); Serial.print(','); Serial.println(digitalRead(BTN) == LOW ? 1 : 0);\n  delay(ms);\n}\nvoid loop() {\n  setLights(false, false, true, \"GREEN\", 1600);\n  setLights(false, true, false, \"YELLOW\", 650);\n  setLights(true, false, false, \"RED\", 1600);\n}\n",
+  "artifact": {
+    "source": "// Traffic light controller with pedestrian crosswalk button on D2.\n// Red = D13, Yellow = D12, Green = D11. Prints state,remainingMs over Serial.\nconst int RED = 13, YELLOW = 12, GREEN = 11, BTN = 2;\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(RED, OUTPUT); pinMode(YELLOW, OUTPUT); pinMode(GREEN, OUTPUT);\n  pinMode(BTN, INPUT_PULLUP);\n}\nvoid setLights(bool r, bool y, bool g, const char* name, int ms) {\n  digitalWrite(RED, r); digitalWrite(YELLOW, y); digitalWrite(GREEN, g);\n  Serial.print(name); Serial.print(','); Serial.println(digitalRead(BTN) == LOW ? 1 : 0);\n  delay(ms);\n}\nvoid loop() {\n  setLights(false, false, true, \"GREEN\", 1600);\n  setLights(false, true, false, \"YELLOW\", 650);\n  setLights(true, false, false, \"RED\", 1600);\n}\n",
+    "buildKey": "// Traffic light controller with pedestrian crosswalk button on D2.\n// Red = D13, Yellow = D12, Green = D11. Prints state,remainingMs over Serial.\nconst int RED = 13, YELLOW = 12, GREEN = 11, BTN = 2;\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(RED, OUTPUT); pinMode(YELLOW, OUTPUT); pinMode(GREEN, OUTPUT);\n  pinMode(BTN, INPUT_PULLUP);\n}\nvoid setLights(bool r, bool y, bool g, const char* name, int ms) {\n  digitalWrite(RED, r); digitalWrite(YELLOW, y); digitalWrite(GREEN, g);\n  Serial.print(name); Serial.print(','); Serial.println(digitalRead(BTN) == LOW ? 1 : 0);\n  delay(ms);\n}\nvoid loop() {\n  setLights(false, false, true, \"GREEN\", 1600);\n  setLights(false, true, false, \"YELLOW\", 650);\n  setLights(true, false, false, \"RED\", 1600);\n}\n{}",
+    "hex": ":100000000C9462000C948A000C948A000C948A0070\r\n:100010000C948A000C948A000C948A000C948A0038\r\n:100020000C948A000C948A000C948A000C948A0028\r\n:100030000C948A000C948A000C948A000C948A0018\r\n:100040000C94DD020C948A000C944D030C9427034D\r\n:100050000C948A000C948A000C948A000C948A00F8\r\n:100060000C948A000C948A000000000023002600F3\r\n:10007000290000000000240027002A0000000000E2\r\n:10008000250028002B0004040404040404040202D4\r\n:100090000202020203030303030301020408102007\r\n:1000A0004080010204081020010204081020000012\r\n:1000B0000008000201000003040700000000000027\r\n:1000C00000002D0411241FBECFEFD8E0DEBFCDBF4E\r\n:1000D00011E0A0E0B1E0E4ECF8E002C005900D9280\r\n:1000E000A632B107D9F721E0A6E2B1E001C01D9226\r\n:1000F000AC3CB207E1F710E0C2E6D0E004C02197C3\r\n:10010000FE010E945A04C136D107C9F70E947F033D\r\n:100110000C9460040C940000833081F028F481304A\r\n:1001200099F08230A9F008958730A9F08830C9F09D\r\n:100130008430B1F4809180008F7D03C08091800075\r\n:100140008F7780938000089584B58F7784BD08955C\r\n:1001500084B58F7DFBCF8091B0008F778093B00006\r\n:1001600008958091B0008F7DF9CF1F93CF93DF93D7\r\n:10017000282F30E0F901E255FF4F8491F901E6564E\r\n:10018000FF4FD491F901EA57FF4FC491CC23A9F056\r\n:10019000162F81110E948C00EC2FF0E0EE0FFF1F54\r\n:1001A000E458FF4FA591B4918FB7F894EC911111D9\r\n:1001B00008C0D095DE23DC938FBFDF91CF911F91D4\r\n:1001C0000895DE2BF8CFCF93DF9390E0FC01E65645\r\n:1001D000FF4F24918A579F4FFC0184918823D1F0CF\r\n:1001E00090E0880F991FFC01EE58FF4FA591B49144\r\n:1001F000FC01E458FF4FC591D491623071F49FB770\r\n:10020000F8943C91822F809583238C93E8812E2B48\r\n:1002100028839FBFDF91CF9108958FB7F894EC9119\r\n:100220002E2B2C938FBFF6CF3FB7F89480912B01E4\r\n:1002300090912C01A0912D01B0912E0126B5A89B83\r\n:1002400005C02F3F19F00196A11DB11D3FBFBA2F68\r\n:10025000A92F982F8827BC01CD01620F711D811D28\r\n:10026000911D42E0660F771F881F991F4A95D1F7AD\r\n:100270000895AF92BF92CF92DF92EF92FF920F93C9\r\n:100280001F93CF93DF936C017B018B01040F151F2C\r\n:10029000EB015E01AE18BF08C017D10759F0699194\r\n:1002A000D601ED91FC910190F081E02DC6010995F8\r\n:1002B000892B79F7C501DF91CF911F910F91FF90A5\r\n:1002C000EF90DF90CF90BF90AF900895FC01538DD9\r\n:1002D000448D252F30E0842F90E0821B930B541720\r\n:1002E00010F0CF96089501970895FC01918D828DAD\r\n:1002F000981761F0A28DAE0FBF2FB11D5D968C9146\r\n:10030000928D9F5F9F73928F90E008958FEF9FEF84\r\n:100310000895FC01918D828D981731F0828DE80F40\r\n:10032000F11D858D90E008958FEF9FEF0895FC01FA\r\n:10033000918D228D892F90E0805C9F4F821B9109C7\r\n:100340008F73992708958FE291E00E94970121E031\r\n:10035000892B09F420E0822F089580E090E0892B1A\r\n:1003600029F00E94A30181110C9400000895FC0162\r\n:10037000A48DA80FB92FB11DA35ABF4F2C91848D06\r\n:1003800090E001968F739927848FA689B7892C9363\r\n:10039000A089B1898C91837080648C93938D848DB6\r\n:1003A000981306C00288F389E02D80818F7D8083B9\r\n:1003B0000895EF92FF920F931F93CF93DF93EC0179\r\n:1003C00081E0888F9B8D8C8D98131AC0E889F989FC\r\n:1003D000808185FF15C09FB7F894EE89FF896083FF\r\n:1003E000E889F98980818370806480839FBF81E080\r\n:1003F00090E0DF91CF911F910F91FF90EF900895C2\r\n:10040000F62E0B8D10E00F5F1F4F0F731127E02E9C\r\n:100410008C8D8E110CC00FB607FCFACFE889F989D4\r\n:10042000808185FFF5CFCE010E94B701F1CFEB8D22\r\n:10043000EC0FFD2FF11DE35AFF4FF0829FB7F894A8\r\n:100440000B8FEA89FB8980818062CFCFCF93DF93C6\r\n:10045000EC01888D8823B9F0AA89BB89E889F989DC\r\n:100460008C9185FD03C0808186FD0DC00FB607FC11\r\n:10047000F7CF8C9185FFF2CF808185FFEDCFCE0144\r\n:100480000E94B701E9CFDF91CF910895FC0101905F\r\n:100490000020E9F73197AF01481B590BBC018FE2EF\r\n:1004A00091E00C9439018F929F92AF92BF92CF92BC\r\n:1004B000DF92EF92FF920F931F93CF93DF93CDB70D\r\n:1004C000DEB7A1970FB6F894DEBF0FBECDBFC62E24\r\n:1004D000D42E7901682F8DE00E94B5006C2D8CE040\r\n:1004E0000E94B5006D2D8BE00E94B500C7010E94EF\r\n:1004F00046026CE28FE291E00E94D901E0EBF0E06D\r\n:100500008491ECE9F0E0E490E8E8F0E0F490FF207A\r\n:1005100009F451C081110E948C00EF2DF0E0EE0F24\r\n:10052000FF1FE859FF4FA591B491EC91EE2281E0B5\r\n:1005300009F080E019A2805D88A3CE0180960E9418\r\n:10054000460282E191E00E9446026801110FEE0826\r\n:10055000FF080E9414014B015C010E9414016819FC\r\n:1005600079098A099B09683E734081059105A8F3C2\r\n:1005700021E0C21AD108E108F10888EE880E83E074\r\n:10058000981EA11CB11CC114D104E104F10429F787\r\n:10059000A1960FB6F894DEBF0FBECDBFDF91CF910D\r\n:1005A0001F910F91FF90EF90DF90CF90BF90AF9091\r\n:1005B0009F908F90089581E0BDCF1F920F920FB64C\r\n:1005C0000F9211242F933F938F939F93AF93BF93D9\r\n:1005D0008091270190912801A0912901B0912A01D1\r\n:1005E0003091260123E0230F2D3758F50196A11DE8\r\n:1005F000B11D209326018093270190932801A09399\r\n:100600002901B0932A0180912B0190912C01A09196\r\n:100610002D01B0912E010196A11DB11D80932B01DA\r\n:1006200090932C01A0932D01B0932E01BF91AF9117\r\n:100630009F918F913F912F910F900FBE0F901F9020\r\n:10064000189526E8230F0296A11DB11DD2CF1F9247\r\n:100650000F920FB60F9211242F933F934F935F93F6\r\n:100660006F937F938F939F93AF93BF93EF93FF937A\r\n:100670008FE291E00E94B701FF91EF91BF91AF919E\r\n:100680009F918F917F916F915F914F913F912F91AA\r\n:100690000F900FBE0F901F9018951F920F920FB6DC\r\n:1006A0000F9211242F938F939F93EF93FF93E091D9\r\n:1006B0003F01F09140018081E0914501F0914601B8\r\n:1006C00082FD1BC09081809148018F5F8F732091C4\r\n:1006D0004901821741F0E0914801F0E0E15DFE4FF1\r\n:1006E000958F80934801FF91EF919F918F912F916A\r\n:1006F0000F900FBE0F901F9018958081F4CF7894C3\r\n:1007000084B5826084BD84B5816084BD85B5826016\r\n:1007100085BD85B5816085BD80916E0081608093C7\r\n:100720006E00109281008091810082608093810030\r\n:100730008091810081608093810080918000816040\r\n:10074000809380008091B10084608093B10080919B\r\n:10075000B00081608093B00080917A0084608093C3\r\n:100760007A0080917A00826080937A0080917A008A\r\n:10077000816080937A0080917A00806880937A000B\r\n:100780001092C100E0913F01F091400182E080832E\r\n:10079000E0913B01F0913C011082E0913D01F0912C\r\n:1007A0003E018FEC808310924701E0914301F0916C\r\n:1007B000440186E08083E0914101F0914201808113\r\n:1007C00080618083E0914101F091420180818860E5\r\n:1007D0008083E0914101F0914201808180688083B3\r\n:1007E000E0914101F091420180818F7D808361E041\r\n:1007F0008DE00E94E30061E08CE00E94E30061E094\r\n:100800008BE00E94E30062E082E00E94E300C0E02F\r\n:10081000D0E000E416E025E131E041E060E080E076\r\n:100820000E9453020AE812E02BE131E040E061E06F\r\n:1008300080E00E94530200E416E022E231E040E052\r\n:1008400060E081E00E945302209719F30E94A30107\r\n:100850008823F9F20E940000DCCFEFE2F1E013827E\r\n:10086000128288EE93E0A0E0B0E084839583A683B3\r\n:10087000B78384E091E09183808385EC90E0958755\r\n:10088000848784EC90E09787868780EC90E0918B5A\r\n:10089000808B81EC90E0938B828B82EC90E0958B47\r\n:1008A000848B86EC90E0978B868B118E128E138E44\r\n:1008B000148E0895EE0FFF1F0590F491E02D09941A\r\n:0408C000F894FFCFDA\r\n:1008C40000000000D9013901660126029701750173\r\n:1008D40089010D0A00475245454E0059454C4C4F7D\r\n:0608E400570052454400DC\r\n:00000001FF\r\n"
+  },
+  "api": "webserial",
+  "p5": {
+    "webserial": "// @receive phase\n// @receive walkReq\nlet phase = \"GREEN\";\nlet walkReq = 0;\n\nfunction setup() {\n  createCanvas(480, 300);\n  textFont(\"sans-serif\");\n}\n\nfunction draw() {\n  arduinoComms.poll();\n  background(\"#1a1c1b\");\n  noStroke();\n  textAlign(LEFT, TOP);\n  fill(\"#e6e8e6\");\n  textSize(18);\n  text(\"Traffic Light Controller\", 20, 18);\n  fill(\"#9aa3a0\");\n  textSize(12);\n  text(\"D13 Red · D12 Yellow · D11 Green · D2 Crosswalk Button\", 20, 44);\n\n  // Signal housing\n  fill(\"#252827\");\n  rect(40, 74, 110, 206, 16);\n  fill(phase === \"RED\" ? \"#e05a4f\" : \"#3a2928\");\n  circle(95, 114, 46);\n  fill(phase === \"YELLOW\" ? \"#e8bd53\" : \"#3a3525\");\n  circle(95, 176, 46);\n  fill(phase === \"GREEN\" ? \"#5ca688\" : \"#253830\");\n  circle(95, 238, 46);\n\n  // Status & crosswalk card\n  fill(\"#252827\");\n  rect(176, 74, 284, 206, 10);\n  fill(\"#9aa3a0\"); textSize(11); text(\"ACTIVE PHASE\", 196, 92);\n  fill(phase === \"RED\" ? \"#e05a4f\" : phase === \"YELLOW\" ? \"#e8bd53\" : \"#5ca688\");\n  textSize(34);\n  text(phase, 196, 114);\n\n  fill(\"#9aa3a0\"); textSize(11); text(\"PEDESTRIAN SIGNAL\", 196, 178);\n  fill(phase === \"RED\" ? \"#5ca688\" : \"#c45b4a\");\n  rect(196, 200, 140, 36, 8);\n  fill(\"#1a1c1b\");\n  textAlign(CENTER, CENTER);\n  textSize(14);\n  text(phase === \"RED\" ? \"WALK\" : \"DON'T WALK\", 266, 218);\n\n  if (walkReq) {\n    fill(\"#e8bd53\");\n    textAlign(LEFT, TOP);\n    textSize(12);\n    text(\"Crosswalk button pressed\", 196, 248);\n  }\n}\n\nfunction acceptLine(serialLine) {\n  const p = serialLine.trim().split(\",\");\n  if (p[0]) phase = p[0];\n  if (p.length >= 2) walkReq = Number(p[1]) ? 1 : 0;\n}\n\n// p5comp communications: begin\n// p5comp communications: version 2\n////////////////////////////////////////////////////////////////////////\n// Arduino ↔ p5: webserial. This code is part of your sketch.\n// Match Serial.begin() in your Arduino sketch.\nconst SERIAL_BAUD_RATE = 9600;\nconst SERIAL_AUTO_CONNECT = false; // Only a previously permitted, unambiguous device.\nconst SERIAL_CONTROLS = 'always'; // 'always', 'hover', or 'hidden' once connected.\nconst SERIAL_SHORTCUT = 's'; // Alt+Shift+S reveals/hides controls.\n\n// Load a local p5.webserial.js first, then jsDelivr. No index.html edit needed.\nconst P5_WEBSERIAL_LOCAL = './p5.webserial.js';\nconst P5_WEBSERIAL_CDN = 'https://cdn.jsdelivr.net/npm/@gohai/p5.webserial@1.1.2/libraries/p5.webserial.js';\nfunction loadArduinoSerialLibrary(url){\n  return new Promise((resolve,reject)=>{\n    const script=document.createElement('script');\n    const timeout=setTimeout(()=>{script.remove();reject(new Error('Timed out loading '+url));},8000);\n    script.src=url;\n    script.onload=()=>{clearTimeout(timeout);if(typeof p5.prototype.WebSerial==='function')resolve();else{script.remove();reject(new Error('Invalid p5.webserial library: '+url));}};\n    script.onerror=()=>{clearTimeout(timeout);script.remove();reject(new Error('Could not load '+url));};\n    document.head.append(script);\n  });\n}\nconst ArduinoSerialPort = p5.prototype.WebSerial;\nconst arduinoComms = window.arduinoComms = {\n  lastLine:'', connected:false,\n  requireSerial(){if(!navigator.serial)throw new Error('USB serial is unavailable in this browser. Use Chrome or Edge; Safari is not supported.');},\n  onLine(serialLine){this.lastLine=serialLine;if(typeof acceptLine==='function')acceptLine(serialLine);},\n  async connect(onLine, options={}){if(this.connected)return; if(onLine)this.onLine=onLine;this.requireSerial();const host=window.p5compHostSerial || typeof window.serialConnected==='boolean';\n    // Ask while the click still has browser permission to open the chooser.\n    const selectedPort=options.port || (host?null:await navigator.serial.requestPort());\n    if(!ArduinoSerialPort && typeof p5.prototype.WebSerial!=='function'){\n      await loadArduinoSerialLibrary(P5_WEBSERIAL_LOCAL).catch(()=>loadArduinoSerialLibrary(P5_WEBSERIAL_CDN));\n    }\n    this.port=new (ArduinoSerialPort || p5.prototype.WebSerial)(this.sketch || window);\n    await this.port.selectPort(...(selectedPort?[selectedPort,SERIAL_BAUD_RATE]:[SERIAL_BAUD_RATE]));\n    await new Promise((resolve,reject)=>{let finished=false;this.readTask=this.port.start().finally(()=>{finished=true;});const check=()=>{if(this.port.opened())return resolve();if(finished)return reject(new Error('Could not open Arduino serial port. Close other serial monitors and retry.'));setTimeout(check,20);};check();});this.connected=true;},\n  poll(){if(!this.port?.opened())return;for(let i=0;i<50;i++){const serialLine=this.port.readUntil('\\n');if(!serialLine)break;this.onLine(serialLine);}},\n  sendLine(serialLine){if(this.port?.opened())return this.port.println(serialLine);},\n  async disconnect(){await this.port?.close();this.connected=false;}\n};\n\n(function () {\n  let removeControls = () => {};\n  function afterSetup() {\n    arduinoComms.sketch = this;\n    if (window.p5compHostSerial || typeof window.serialConnected === 'boolean') {\n      if (window.serialConnected) arduinoComms.connect().catch(console.error);\n      return;\n    }\n    const controls = document.createElement('div');\n    controls.style.cssText = 'position:fixed;right:0;bottom:0;z-index:1000;display:flex;align-items:center;gap:8px;padding:12px;min-width:180px;min-height:40px;max-width:90vw;font:13px sans-serif';\n    const button = document.createElement('button');\n    button.style.cssText = 'padding:8px 12px;cursor:pointer';\n    const status = document.createElement('span');\n    status.setAttribute('role','status');\n    arduinoComms.connectButton = button;\n    arduinoComms.connectControls = controls;\n    const supported = Boolean(navigator.serial);\n    let hovered = false, focused = false, revealed = null;\n    function update() {\n      const visible = !arduinoComms.connected || focused || status.textContent || (revealed ?? (SERIAL_CONTROLS === 'always' || (SERIAL_CONTROLS === 'hover' && hovered)));\n      controls.hidden = !visible && SERIAL_CONTROLS === 'hidden';\n      controls.style.opacity = visible ? '1' : '0';\n      // In hover mode the transparent bottom-right area stays reachable.\n      controls.style.pointerEvents = controls.hidden ? 'none' : 'auto';\n      if (!button.disabled) button.textContent = arduinoComms.connected ? 'Disconnect Arduino' : 'Connect Arduino';\n    }\n    arduinoComms.updateControls = update;\n    controls.onmouseenter = () => { hovered = true; update(); };\n    controls.onmouseleave = () => { hovered = false; update(); };\n    controls.onfocusin = () => { focused = true; update(); };\n    controls.onfocusout = event => { focused = controls.contains(event.relatedTarget); update(); };\n    const shortcut = event => {\n      if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.code !== 'Key' + SERIAL_SHORTCUT.toUpperCase() || event.repeat) return;\n      if (event.target.closest?.('input,textarea,[contenteditable=true]')) return;\n      event.preventDefault(); revealed = controls.hidden || controls.style.opacity === '0'; update();\n    };\n    document.addEventListener('keydown', shortcut);\n    removeControls = () => { document.removeEventListener('keydown', shortcut); controls.remove(); };\n    if (!supported) {\n      button.disabled = true;\n      button.textContent = 'USB serial unavailable';\n      status.textContent = 'Use a browser with Web Serial, such as Chrome or Edge. Safari is not supported.';\n    }\n    async function connectOrDisconnect(options) {\n      button.disabled = true;\n      status.textContent = '';\n      try {\n        if (arduinoComms.connected) await arduinoComms.disconnect();\n        else await arduinoComms.connect(undefined, options);\n      } catch (error) {\n        if (error.name === 'NotFoundError') status.textContent = 'No port selected. Click Connect to try again.';\n        else {\n          console.error(error);\n          status.textContent = error.name === 'NetworkError'\n            ? 'Port unavailable. Disconnect p5comp and other serial monitors, then retry.'\n            : error.message;\n        }\n      } finally {\n        button.disabled = !supported;\n        // Clicking does not force the control to stay visible once connected.\n        focused = button.matches?.(':focus-visible') || false; revealed = null; update();\n      }\n    }\n    button.onclick = () => connectOrDisconnect();\n    controls.append(button,status);\n    document.body.append(controls);\n    update();\n    if (supported && SERIAL_AUTO_CONNECT) {\n      button.disabled = true;\n      navigator.serial.getPorts().then(ports => {\n        if (ports.length === 1) return connectOrDisconnect({port:ports[0]});\n        status.textContent = ports.length ? 'Choose which Arduino to connect.' : 'Click Connect to permit an Arduino first.';\n      }).catch(error => { status.textContent = error.message; }).finally(() => { button.disabled = false; update(); });\n    }\n  }\n  function beforeDraw() { arduinoComms.poll(); arduinoComms.updateControls?.(); }\n  function removed() { removeControls(); arduinoComms.disconnect().catch(console.error); }\n  if (typeof p5.registerAddon === 'function') {\n    p5.registerAddon(function (_p5, _prototype, lifecycles) {\n      lifecycles.postsetup = afterSetup;\n      lifecycles.predraw = beforeDraw;\n      lifecycles.remove = removed;\n    });\n  } else {\n    p5.prototype.registerMethod('afterSetup', afterSetup);\n    p5.prototype.registerMethod('pre', beforeDraw);\n    p5.prototype.registerMethod('remove', removed);\n  }\n})();\n\n////////////////////////////////////////////////////////////////////////\n// p5comp communications: end\n"
+  }
+}

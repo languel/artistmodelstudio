@@ -1,0 +1,1306 @@
+{
+  "version": 2,
+  "canvas": {
+    "camera": {
+      "x": 300,
+      "y": 30,
+      "zoom": 0.55
+    },
+    "snap": true,
+    "orthogonal": true,
+    "color": "#788fa5",
+    "labels": true,
+    "gridMultiplier": 1,
+    "gridReference": "breadboard",
+    "gridBetween": false
+  },
+  "workbench": {
+    "name": "Servo garden · twelve moving petals",
+    "arduinoName": "servo-garden.ino",
+    "layout": "tabs",
+    "activeView": "circuit",
+    "files": {
+      "index.html": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>p5 sketch</title>\n    <script src=\"p5.js\"></script>\n    <style>\n      html,\n      body {\n        margin: 0;\n        padding: 0;\n      }\n      canvas {\n        display: block;\n      }\n    </style>\n  </head>\n  <body>\n    <main id=\"canvas\"></main>\n    <script src=\"sketch.js\"></script>\n  </body>\n</html>\n"
+    },
+    "references": [
+      {
+        "id": "garden-guide",
+        "kind": "note",
+        "name": "Twelve servo garden",
+        "x": -380,
+        "y": 720,
+        "width": 360,
+        "opacity": 1,
+        "source": "## Twelve servo garden\n\nTurn **Speed** (A0). **Pattern** (A1) selects waves / alternating petals.\n\nSelect a servo → **Properties** for its model, specs and shaft attachment.\n\nIn **Draw**, select artwork → right-click **Mount selection on selected servo**.",
+        "fontSize": 14,
+        "background": "#f6f4ee",
+        "showLabel": false,
+        "height": 170
+      },
+      {
+        "id": "servo-hardware-specs",
+        "kind": "note",
+        "name": "SG90 / MG90S specifications",
+        "x": -380,
+        "y": 910,
+        "width": 360,
+        "height": 365,
+        "opacity": 1,
+        "source": "## SG90 / MG90S · hardware reference\n\n| At 4.8 V | [SG90 Analog](https://towerpro.com.tw/product/sg90-analog/) | [MG90S](https://towerpro.com.tw/product/mg90s-3/) |\n| --- | --- | --- |\n| Mass | 9 g | 13.4 g |\n| Body, mm | 23 × 12.2 × 29 | 22.8 × 12.2 × 28.5 |\n| Gears | POM / plastic | Metal |\n| Stall torque | 1.8 kgf·cm | 1.8 kgf·cm |\n| Speed / 60° | 0.12 s | 0.10 s |\n\nTowerPro's published specs, checked Nov 5, 2026. SG90 figures refer to the analog version's specification list. Other versions vary; calibrate actual travel and check your unit's voltage/current ratings.\n\nThe shared schematic symbol and ideal 0–180° pulse model do not simulate size, load, torque, speed or current. These are positional servo profiles.\n\n**Real hardware:** separate regulated servo supply with shared ground. Uno / classic Nano: 12 Servo.h channels; Mega: 48 (canvas limit: 40 parts).\n",
+        "fontSize": 12,
+        "background": "#f6f4ee",
+        "showLabel": false
+      }
+    ],
+    "drawing": {
+      "type": "ams-process",
+      "version": 1,
+      "title": "Untitled",
+      "artboard": {
+        "width": 2400,
+        "height": 1600,
+        "ground": "transparent",
+        "title": "drawing",
+        "hideLabel": true,
+        "hideBorder": true
+      },
+      "stages": [
+        {
+          "id": "construction",
+          "name": "Construction",
+          "kind": "construction",
+          "visible": true,
+          "locked": false
+        },
+        {
+          "id": "marks",
+          "name": "Marks",
+          "kind": "marks",
+          "visible": true,
+          "locked": false
+        },
+        {
+          "id": "notes",
+          "name": "Notes",
+          "kind": "notes",
+          "visible": true,
+          "locked": false
+        }
+      ],
+      "elements": [
+        {
+          "id": "el_mw2c3wva10oc",
+          "stage": "notes",
+          "role": "plane",
+          "points": [
+            [
+              1900,
+              1400,
+              0,
+              0.5
+            ],
+            [
+              1950,
+              1365,
+              16,
+              0.5
+            ],
+            [
+              2020,
+              1380,
+              32,
+              0.5
+            ],
+            [
+              2110,
+              1400,
+              48,
+              0.5
+            ],
+            [
+              2020,
+              1420,
+              64,
+              0.5
+            ],
+            [
+              1950,
+              1435,
+              80,
+              0.5
+            ]
+          ],
+          "closed": true,
+          "realize": {
+            "brush": "flat",
+            "params": {}
+          },
+          "color": "#438e91",
+          "why": "A leaf-shaped servo arm: mount the narrow left end at the shaft.",
+          "by": {
+            "kind": "model",
+            "name": "agent"
+          },
+          "seed": 354057148,
+          "created": 1793809915174
+        }
+      ],
+      "decisions": [],
+      "meta": {
+        "created": "2026-11-04T16:31:15.886Z"
+      },
+      "lines": {},
+      "groups": {},
+      "brushes": {},
+      "boards": []
+    },
+    "assets": {
+      "servo-leaf.svg": {
+        "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMzQiIGhlaWdodD0iOTQiIHZpZXdCb3g9IjAgMCAyMzQgOTQiIGRhdGEtYW1zLXR5cGU9ImFtcy1wcm9jZXNzIiBkYXRhLWFtcy12ZXJzaW9uPSIxIiBkYXRhLWFtcy10aXRsZT0iVW50aXRsZWQgwrcgc2VsZWN0aW9uIj4KICA8cmVjdCBkYXRhLWFtcy1ncm91bmQ9IjEiIHdpZHRoPSIyMzQiIGhlaWdodD0iOTQiIGZpbGw9InRyYW5zcGFyZW50Ii8+CiAgPGcgZGF0YS1hbXMtc3RhZ2U9ImNvbnN0cnVjdGlvbiIgZGF0YS1hbXMtbmFtZT0iQ29uc3RydWN0aW9uIiBkYXRhLWFtcy1raW5kPSJjb25zdHJ1Y3Rpb24iPgogIDwvZz4KICA8ZyBkYXRhLWFtcy1zdGFnZT0ibWFya3MiIGRhdGEtYW1zLW5hbWU9Ik1hcmtzIiBkYXRhLWFtcy1raW5kPSJtYXJrcyI+CiAgPC9nPgogIDxnIGRhdGEtYW1zLXN0YWdlPSJub3RlcyIgZGF0YS1hbXMtbmFtZT0iTm90ZXMiIGRhdGEtYW1zLWtpbmQ9Im5vdGVzIj4KICAgIDxnIGRhdGEtYW1zLWlkPSJlbF9tdzJjM3d2YTEwb2MiIGRhdGEtYW1zLXJvbGU9InBsYW5lIiBkYXRhLWFtcy1icnVzaD0iZmxhdCIgZGF0YS1hbXMtcmVjb3JkPSd7JnF1b3Q7aWQmcXVvdDs6JnF1b3Q7ZWxfbXcyYzN3dmExMG9jJnF1b3Q7LCZxdW90O3N0YWdlJnF1b3Q7OiZxdW90O25vdGVzJnF1b3Q7LCZxdW90O3JvbGUmcXVvdDs6JnF1b3Q7cGxhbmUmcXVvdDssJnF1b3Q7cG9pbnRzJnF1b3Q7OltbMTIsNDcsMCwwLjVdLFs2MiwxMiwxNiwwLjVdLFsxMzIsMjcsMzIsMC41XSxbMjIyLDQ3LDQ4LDAuNV0sWzEzMiw2Nyw2NCwwLjVdLFs2Miw4Miw4MCwwLjVdXSwmcXVvdDtjbG9zZWQmcXVvdDs6dHJ1ZSwmcXVvdDtyZWFsaXplJnF1b3Q7OnsmcXVvdDticnVzaCZxdW90OzomcXVvdDtmbGF0JnF1b3Q7LCZxdW90O3BhcmFtcyZxdW90Ozp7fX0sJnF1b3Q7Y29sb3ImcXVvdDs6JnF1b3Q7IzQzOGU5MSZxdW90OywmcXVvdDt3aHkmcXVvdDs6JnF1b3Q7QSBsZWFmLXNoYXBlZCBzZXJ2byBhcm06IG1vdW50IHRoZSBuYXJyb3cgbGVmdCBlbmQgYXQgdGhlIHNoYWZ0LiZxdW90OywmcXVvdDtieSZxdW90Ozp7JnF1b3Q7a2luZCZxdW90OzomcXVvdDttb2RlbCZxdW90OywmcXVvdDtuYW1lJnF1b3Q7OiZxdW90O2FnZW50JnF1b3Q7fSwmcXVvdDtzZWVkJnF1b3Q7OjM1NDA1NzE0OCwmcXVvdDtjcmVhdGVkJnF1b3Q7OjE3OTM4MDk5MTUxNzR9JyBkYXRhLWFtcy13aHk9IkEgbGVhZi1zaGFwZWQgc2Vydm8gYXJtOiBtb3VudCB0aGUgbmFycm93IGxlZnQgZW5kIGF0IHRoZSBzaGFmdC4iPgogICAgICA8dGl0bGU+QSBsZWFmLXNoYXBlZCBzZXJ2byBhcm06IG1vdW50IHRoZSBuYXJyb3cgbGVmdCBlbmQgYXQgdGhlIHNoYWZ0LjwvdGl0bGU+CiAgICAgIDxwYXRoIGQ9Ik0xMiA0N0wxMi4yIDQ1LjI4TDEyLjc4IDQzLjQ2TDEzLjcyIDQxLjU2TDE0Ljk5IDM5LjZMMTYuNTYgMzcuNTlMMTguNDEgMzUuNTRMMjAuNTIgMzMuNDhMMjIuODUgMzEuNDJMMjUuMzggMjkuMzhMMjguMDkgMjcuMzZMMzAuOTUgMjUuNEwzMy45MiAyMy41TDM3IDIxLjY4TDQwLjE1IDE5Ljk2TDQzLjM0IDE4LjM2TDQ2LjU1IDE2Ljg4TDQ5Ljc2IDE1LjU1TDUyLjkzIDE0LjM4TDU2LjA1IDEzLjM4TDU5LjA4IDEyLjU5TDYyIDEyTDY0LjUyIDExLjY2TDY3LjA3IDExLjQ4TDY5LjY2IDExLjQ1TDcyLjI4IDExLjU1TDc0LjkzIDExLjc3TDc3LjYzIDEyLjEyTDgwLjM1IDEyLjU3TDgzLjExIDEzLjExTDg1LjkxIDEzLjc0TDg4Ljc0IDE0LjQ1TDkxLjYgMTUuMjNMOTQuNSAxNi4wNkw5Ny40MyAxNi45NEwxMDAuNCAxNy44NkwxMDMuNDEgMTguODFMMTA2LjQ0IDE5Ljc4TDEwOS41MiAyMC43NUwxMTIuNjMgMjEuNzNMMTE1Ljc3IDIyLjY5TDExOC45NCAyMy42M0wxMjIuMTYgMjQuNTRMMTI1LjQgMjUuNDJMMTI4LjY4IDI2LjI0TDEzMiAyN0wxMzQuNjkgMjcuNTdMMTM3LjU5IDI4LjE1TDE0MC42OCAyOC43NEwxNDMuOTQgMjkuMzRMMTQ3LjM1IDI5Ljk0TDE1MC44OCAzMC41NkwxNTQuNTIgMzEuMThMMTU4LjI1IDMxLjgxTDE2Mi4wNSAzMi40NEwxNjUuOSAzMy4wOEwxNjkuNzcgMzMuNzNMMTczLjY1IDM0LjM4TDE3Ny41MiAzNS4wM0wxODEuMzUgMzUuNjlMMTg1LjE0IDM2LjM2TDE4OC44NCAzNy4wMkwxOTIuNDYgMzcuNjlMMTk1Ljk2IDM4LjM2TDE5OS4zMyAzOS4wM0wyMDIuNTQgMzkuN0wyMDUuNTkgNDAuMzdMMjA4LjQzIDQxLjA0TDIxMS4wNyA0MS43MkwyMTMuNDYgNDIuMzlMMjE1LjYxIDQzLjA1TDIxNy40OCA0My43MkwyMTkuMDUgNDQuMzhMMjIwLjMxIDQ1LjA0TDIyMS4yNCA0NS43TDIyMS44MSA0Ni4zNUwyMjIgNDdMMjIxLjgxIDQ3LjY1TDIyMS4yNCA0OC4zTDIyMC4zMSA0OC45NkwyMTkuMDUgNDkuNjJMMjE3LjQ4IDUwLjI4TDIxNS42MSA1MC45NUwyMTMuNDYgNTEuNjFMMjExLjA3IDUyLjI4TDIwOC40MyA1Mi45NkwyMDUuNTkgNTMuNjNMMjAyLjU0IDU0LjNMMTk5LjMzIDU0Ljk3TDE5NS45NiA1NS42NEwxOTIuNDYgNTYuMzFMMTg4Ljg0IDU2Ljk4TDE4NS4xNCA1Ny42NEwxODEuMzUgNTguMzFMMTc3LjUyIDU4Ljk3TDE3My42NSA1OS42MkwxNjkuNzcgNjAuMjdMMTY1LjkgNjAuOTJMMTYyLjA1IDYxLjU2TDE1OC4yNSA2Mi4xOUwxNTQuNTIgNjIuODJMMTUwLjg4IDYzLjQ0TDE0Ny4zNSA2NC4wNkwxNDMuOTQgNjQuNjZMMTQwLjY4IDY1LjI2TDEzNy41OSA2NS44NUwxMzQuNjkgNjYuNDNMMTMyIDY3TDEyOC42OCA2Ny43NkwxMjUuNCA2OC41OEwxMjIuMTYgNjkuNDZMMTE4Ljk0IDcwLjM3TDExNS43NyA3MS4zMUwxMTIuNjMgNzIuMjdMMTA5LjUyIDczLjI1TDEwNi40NCA3NC4yMkwxMDMuNDEgNzUuMTlMMTAwLjQgNzYuMTRMOTcuNDMgNzcuMDZMOTQuNSA3Ny45NEw5MS42IDc4Ljc3TDg4Ljc0IDc5LjU1TDg1LjkxIDgwLjI2TDgzLjExIDgwLjg5TDgwLjM1IDgxLjQzTDc3LjYzIDgxLjg4TDc0LjkzIDgyLjIzTDcyLjI4IDgyLjQ1TDY5LjY2IDgyLjU1TDY3LjA3IDgyLjUyTDY0LjUyIDgyLjM0TDYyIDgyTDU5LjA4IDgxLjQxTDU2LjA1IDgwLjYyTDUyLjkzIDc5LjYyTDQ5Ljc2IDc4LjQ1TDQ2LjU1IDc3LjEyTDQzLjM0IDc1LjY0TDQwLjE1IDc0LjA0TDM3IDcyLjMyTDMzLjkyIDcwLjVMMzAuOTUgNjguNkwyOC4wOSA2Ni42NEwyNS4zOCA2NC42MkwyMi44NSA2Mi41OEwyMC41MiA2MC41MkwxOC40MSA1OC40NkwxNi41NiA1Ni40MUwxNC45OSA1NC40TDEzLjcyIDUyLjQ0TDEyLjc4IDUwLjU0TDEyLjIgNDguNzJaIiBmaWxsPSIjNDM4ZTkxIi8+CiAgICA8L2c+CiAgPC9nPgo8L3N2Zz4=",
+        "type": "image/svg+xml",
+        "size": 3278
+      }
+    }
+  },
+  "diagram": {
+    "version": 1,
+    "parts": [
+      {
+        "id": "board",
+        "type": "wokwi-arduino-uno",
+        "left": -380,
+        "top": 480,
+        "attrs": {},
+        "label": "Uno · 12 servo signals"
+      },
+      {
+        "id": "servo1",
+        "type": "wokwi-servo",
+        "left": 963.533,
+        "top": 580.227,
+        "attrs": {
+          "hornColor": "#bf795c",
+          "servoAttachment": {
+            "kind": "arc",
+            "length": 265,
+            "offset": 180,
+            "color": "#bf795c",
+            "trace": false
+          },
+          "servoModel": "SG90"
+        },
+        "label": "01 · SG90 · D2"
+      },
+      {
+        "id": "power1",
+        "type": "p5comp-vcc",
+        "left": 897.533,
+        "top": 577.227,
+        "attrs": {},
+        "label": "5V"
+      },
+      {
+        "id": "ground1",
+        "type": "p5comp-ground",
+        "left": 927.533,
+        "top": 666.227,
+        "attrs": {},
+        "label": "GND"
+      },
+      {
+        "id": "servo2",
+        "type": "wokwi-servo",
+        "left": 914.632,
+        "top": 762.727,
+        "attrs": {
+          "hornColor": "#7b74b1",
+          "servoAttachment": {
+            "kind": "pen",
+            "length": 265,
+            "offset": 210,
+            "color": "#7b74b1",
+            "trace": true
+          },
+          "servoModel": "MG90S"
+        },
+        "label": "02 · MG90S · D3"
+      },
+      {
+        "id": "power2",
+        "type": "p5comp-vcc",
+        "left": 848.632,
+        "top": 759.727,
+        "attrs": {},
+        "label": "5V"
+      },
+      {
+        "id": "ground2",
+        "type": "p5comp-ground",
+        "left": 878.632,
+        "top": 848.727,
+        "attrs": {},
+        "label": "GND"
+      },
+      {
+        "id": "servo3",
+        "type": "wokwi-servo",
+        "left": 781.033,
+        "top": 896.326,
+        "attrs": {
+          "hornColor": "#438e91",
+          "servoAttachment": {
+            "kind": "drawing",
+            "length": 265,
+            "offset": 240,
+            "color": "#438e91",
+            "trace": false,
+            "asset": "servo-leaf.svg",
+            "aspect": 2.4893617021276597,
+            "pivotX": 0.035,
+            "pivotY": 0.5
+          },
+          "servoModel": "SG90"
+        },
+        "label": "03 · SG90 · D4"
+      },
+      {
+        "id": "power3",
+        "type": "p5comp-vcc",
+        "left": 715.033,
+        "top": 893.326,
+        "attrs": {},
+        "label": "5V"
+      },
+      {
+        "id": "ground3",
+        "type": "p5comp-ground",
+        "left": 745.033,
+        "top": 982.326,
+        "attrs": {},
+        "label": "GND"
+      },
+      {
+        "id": "servo4",
+        "type": "wokwi-servo",
+        "left": 598.533,
+        "top": 945.227,
+        "attrs": {
+          "hornColor": "#bf795c",
+          "servoAttachment": {
+            "kind": "arc",
+            "length": 265,
+            "offset": 270,
+            "color": "#bf795c",
+            "trace": false
+          },
+          "servoModel": "MG90S"
+        },
+        "label": "04 · MG90S · D5"
+      },
+      {
+        "id": "power4",
+        "type": "p5comp-vcc",
+        "left": 532.533,
+        "top": 942.227,
+        "attrs": {},
+        "label": "5V"
+      },
+      {
+        "id": "ground4",
+        "type": "p5comp-ground",
+        "left": 562.533,
+        "top": 1031.2269999999999,
+        "attrs": {},
+        "label": "GND"
+      },
+      {
+        "id": "servo5",
+        "type": "wokwi-servo",
+        "left": 416.033,
+        "top": 896.326,
+        "attrs": {
+          "hornColor": "#7b74b1",
+          "servoAttachment": {
+            "kind": "pen",
+            "length": 265,
+            "offset": 300,
+            "color": "#7b74b1",
+            "trace": true
+          },
+          "servoModel": "SG90"
+        },
+        "label": "05 · SG90 · D6"
+      },
+      {
+        "id": "power5",
+        "type": "p5comp-vcc",
+        "left": 350.033,
+        "top": 893.326,
+        "attrs": {},
+        "label": "5V"
+      },
+      {
+        "id": "ground5",
+        "type": "p5comp-ground",
+        "left": 380.033,
+        "top": 982.326,
+        "attrs": {},
+        "label": "GND"
+      },
+      {
+        "id": "servo6",
+        "type": "wokwi-servo",
+        "left": 282.434,
+        "top": 762.727,
+        "attrs": {
+          "hornColor": "#438e91",
+          "servoAttachment": {
+            "kind": "drawing",
+            "length": 265,
+            "offset": 330,
+            "color": "#438e91",
+            "trace": false,
+            "asset": "servo-leaf.svg",
+            "aspect": 2.4893617021276597,
+            "pivotX": 0.035,
+            "pivotY": 0.5
+          },
+          "servoModel": "MG90S"
+        },
+        "label": "06 · MG90S · D7"
+      },
+      {
+        "id": "power6",
+        "type": "p5comp-vcc",
+        "left": 216.43400000000003,
+        "top": 759.727,
+        "attrs": {},
+        "label": "5V"
+      },
+      {
+        "id": "ground6",
+        "type": "p5comp-ground",
+        "left": 246.43400000000003,
+        "top": 848.727,
+        "attrs": {},
+        "label": "GND"
+      },
+      {
+        "id": "servo7",
+        "type": "wokwi-servo",
+        "left": 233.533,
+        "top": 580.227,
+        "attrs": {
+          "hornColor": "#bf795c",
+          "servoAttachment": {
+            "kind": "arc",
+            "length": 265,
+            "offset": 0,
+            "color": "#bf795c",
+            "trace": false
+          },
+          "servoModel": "SG90"
+        },
+        "label": "07 · SG90 · D8"
+      },
+      {
+        "id": "power7",
+        "type": "p5comp-vcc",
+        "left": 167.533,
+        "top": 577.227,
+        "attrs": {},
+        "label": "5V"
+      },
+      {
+        "id": "ground7",
+        "type": "p5comp-ground",
+        "left": 197.533,
+        "top": 666.227,
+        "attrs": {},
+        "label": "GND"
+      },
+      {
+        "id": "servo8",
+        "type": "wokwi-servo",
+        "left": 282.434,
+        "top": 397.727,
+        "attrs": {
+          "hornColor": "#7b74b1",
+          "servoAttachment": {
+            "kind": "pen",
+            "length": 265,
+            "offset": 30,
+            "color": "#7b74b1",
+            "trace": true
+          },
+          "servoModel": "MG90S"
+        },
+        "label": "08 · MG90S · D9"
+      },
+      {
+        "id": "power8",
+        "type": "p5comp-vcc",
+        "left": 216.43400000000003,
+        "top": 394.727,
+        "attrs": {},
+        "label": "5V"
+      },
+      {
+        "id": "ground8",
+        "type": "p5comp-ground",
+        "left": 246.43400000000003,
+        "top": 483.727,
+        "attrs": {},
+        "label": "GND"
+      },
+      {
+        "id": "servo9",
+        "type": "wokwi-servo",
+        "left": 416.033,
+        "top": 264.128,
+        "attrs": {
+          "hornColor": "#438e91",
+          "servoAttachment": {
+            "kind": "drawing",
+            "length": 265,
+            "offset": 60,
+            "color": "#438e91",
+            "trace": false,
+            "asset": "servo-leaf.svg",
+            "aspect": 2.4893617021276597,
+            "pivotX": 0.035,
+            "pivotY": 0.5
+          },
+          "servoModel": "SG90"
+        },
+        "label": "09 · SG90 · D10"
+      },
+      {
+        "id": "power9",
+        "type": "p5comp-vcc",
+        "left": 350.033,
+        "top": 261.128,
+        "attrs": {},
+        "label": "5V"
+      },
+      {
+        "id": "ground9",
+        "type": "p5comp-ground",
+        "left": 380.033,
+        "top": 350.128,
+        "attrs": {},
+        "label": "GND"
+      },
+      {
+        "id": "servo10",
+        "type": "wokwi-servo",
+        "left": 598.533,
+        "top": 215.227,
+        "attrs": {
+          "hornColor": "#bf795c",
+          "servoAttachment": {
+            "kind": "arc",
+            "length": 265,
+            "offset": 90,
+            "color": "#bf795c",
+            "trace": false
+          },
+          "servoModel": "MG90S"
+        },
+        "label": "10 · MG90S · D11"
+      },
+      {
+        "id": "power10",
+        "type": "p5comp-vcc",
+        "left": 532.533,
+        "top": 212.227,
+        "attrs": {},
+        "label": "5V"
+      },
+      {
+        "id": "ground10",
+        "type": "p5comp-ground",
+        "left": 562.533,
+        "top": 301.227,
+        "attrs": {},
+        "label": "GND"
+      },
+      {
+        "id": "servo11",
+        "type": "wokwi-servo",
+        "left": 781.033,
+        "top": 264.128,
+        "attrs": {
+          "hornColor": "#7b74b1",
+          "servoAttachment": {
+            "kind": "pen",
+            "length": 265,
+            "offset": 120,
+            "color": "#7b74b1",
+            "trace": true
+          },
+          "servoModel": "SG90"
+        },
+        "label": "11 · SG90 · D12"
+      },
+      {
+        "id": "power11",
+        "type": "p5comp-vcc",
+        "left": 715.033,
+        "top": 261.128,
+        "attrs": {},
+        "label": "5V"
+      },
+      {
+        "id": "ground11",
+        "type": "p5comp-ground",
+        "left": 745.033,
+        "top": 350.128,
+        "attrs": {},
+        "label": "GND"
+      },
+      {
+        "id": "servo12",
+        "type": "wokwi-servo",
+        "left": 914.632,
+        "top": 397.727,
+        "attrs": {
+          "hornColor": "#438e91",
+          "servoAttachment": {
+            "kind": "drawing",
+            "length": 265,
+            "offset": 150,
+            "color": "#438e91",
+            "trace": false,
+            "asset": "servo-leaf.svg",
+            "aspect": 2.4893617021276597,
+            "pivotX": 0.035,
+            "pivotY": 0.5
+          },
+          "servoModel": "MG90S"
+        },
+        "label": "12 · MG90S · D13"
+      },
+      {
+        "id": "power12",
+        "type": "p5comp-vcc",
+        "left": 848.632,
+        "top": 394.727,
+        "attrs": {},
+        "label": "5V"
+      },
+      {
+        "id": "ground12",
+        "type": "p5comp-ground",
+        "left": 878.632,
+        "top": 483.727,
+        "attrs": {},
+        "label": "GND"
+      },
+      {
+        "id": "speed",
+        "type": "wokwi-potentiometer",
+        "left": -345,
+        "top": 280,
+        "attrs": {
+          "value": 420
+        },
+        "label": "Speed · A0"
+      },
+      {
+        "id": "mode",
+        "type": "p5comp-slide-switch",
+        "left": -190,
+        "top": 307,
+        "attrs": {
+          "value": 0
+        },
+        "label": "Pattern · A1"
+      }
+    ],
+    "connections": [
+      [
+        "power1:VCC",
+        "servo1:V+",
+        "#bf7770",
+        []
+      ],
+      [
+        "ground1:GND",
+        "servo1:GND",
+        "#555555",
+        []
+      ],
+      [
+        "board:2",
+        "servo1:PWM",
+        "#bf795c99",
+        [
+          {
+            "x": -75,
+            "y": 640
+          },
+          {
+            "x": 200,
+            "y": 640
+          },
+          {
+            "x": 216.7,
+            "y": 766.82
+          },
+          {
+            "x": 265.65,
+            "y": 885
+          },
+          {
+            "x": 343.52,
+            "y": 986.48
+          },
+          {
+            "x": 445,
+            "y": 1064.35
+          },
+          {
+            "x": 563.18,
+            "y": 1113.3
+          },
+          {
+            "x": 690,
+            "y": 1130
+          },
+          {
+            "x": 816.82,
+            "y": 1113.3
+          },
+          {
+            "x": 935,
+            "y": 1064.35
+          },
+          {
+            "x": 1036.48,
+            "y": 986.48
+          },
+          {
+            "x": 1114.35,
+            "y": 885
+          },
+          {
+            "x": 1163.3,
+            "y": 766.82
+          },
+          {
+            "x": 1180,
+            "y": 640
+          }
+        ]
+      ],
+      [
+        "power2:VCC",
+        "servo2:V+",
+        "#bf7770",
+        []
+      ],
+      [
+        "ground2:GND",
+        "servo2:GND",
+        "#555555",
+        []
+      ],
+      [
+        "board:3",
+        "servo2:PWM",
+        "#7b74b199",
+        [
+          {
+            "x": -78,
+            "y": 640
+          },
+          {
+            "x": 196,
+            "y": 640
+          },
+          {
+            "x": 209.93,
+            "y": 756.46
+          },
+          {
+            "x": 250.92,
+            "y": 866.36
+          },
+          {
+            "x": 316.66,
+            "y": 963.5
+          },
+          {
+            "x": 403.45,
+            "y": 1042.4
+          },
+          {
+            "x": 506.4,
+            "y": 1098.61
+          },
+          {
+            "x": 619.7,
+            "y": 1128.97
+          },
+          {
+            "x": 736.96,
+            "y": 1131.76
+          },
+          {
+            "x": 851.57,
+            "y": 1106.83
+          },
+          {
+            "x": 957.08,
+            "y": 1055.58
+          },
+          {
+            "x": 1047.52,
+            "y": 980.9
+          },
+          {
+            "x": 1117.82,
+            "y": 887
+          }
+        ]
+      ],
+      [
+        "power3:VCC",
+        "servo3:V+",
+        "#bf7770",
+        []
+      ],
+      [
+        "ground3:GND",
+        "servo3:GND",
+        "#555555",
+        []
+      ],
+      [
+        "board:4",
+        "servo3:PWM",
+        "#438e9199",
+        [
+          {
+            "x": -81,
+            "y": 640
+          },
+          {
+            "x": 192,
+            "y": 640
+          },
+          {
+            "x": 205.42,
+            "y": 754.85
+          },
+          {
+            "x": 244.97,
+            "y": 863.5
+          },
+          {
+            "x": 308.51,
+            "y": 960.11
+          },
+          {
+            "x": 392.62,
+            "y": 1039.46
+          },
+          {
+            "x": 492.75,
+            "y": 1097.27
+          },
+          {
+            "x": 603.52,
+            "y": 1130.43
+          },
+          {
+            "x": 718.96,
+            "y": 1137.16
+          },
+          {
+            "x": 832.83,
+            "y": 1117.08
+          },
+          {
+            "x": 939,
+            "y": 1071.28
+          }
+        ]
+      ],
+      [
+        "power4:VCC",
+        "servo4:V+",
+        "#bf7770",
+        []
+      ],
+      [
+        "ground4:GND",
+        "servo4:GND",
+        "#555555",
+        []
+      ],
+      [
+        "board:5",
+        "servo4:PWM",
+        "#bf795c99",
+        [
+          {
+            "x": -84,
+            "y": 640
+          },
+          {
+            "x": 188,
+            "y": 640
+          },
+          {
+            "x": 205.11,
+            "y": 769.93
+          },
+          {
+            "x": 255.26,
+            "y": 891
+          },
+          {
+            "x": 335.03,
+            "y": 994.97
+          },
+          {
+            "x": 439,
+            "y": 1074.74
+          },
+          {
+            "x": 560.07,
+            "y": 1124.89
+          },
+          {
+            "x": 690,
+            "y": 1142
+          }
+        ]
+      ],
+      [
+        "power5:VCC",
+        "servo5:V+",
+        "#bf7770",
+        []
+      ],
+      [
+        "ground5:GND",
+        "servo5:GND",
+        "#555555",
+        []
+      ],
+      [
+        "board:6",
+        "servo5:PWM",
+        "#7b74b199",
+        [
+          {
+            "x": -87,
+            "y": 640
+          },
+          {
+            "x": 184,
+            "y": 640
+          },
+          {
+            "x": 195.06,
+            "y": 745.2
+          },
+          {
+            "x": 227.75,
+            "y": 845.81
+          },
+          {
+            "x": 280.64,
+            "y": 937.42
+          },
+          {
+            "x": 351.42,
+            "y": 1016.03
+          },
+          {
+            "x": 437,
+            "y": 1078.21
+          }
+        ]
+      ],
+      [
+        "power6:VCC",
+        "servo6:V+",
+        "#bf7770",
+        []
+      ],
+      [
+        "ground6:GND",
+        "servo6:GND",
+        "#555555",
+        []
+      ],
+      [
+        "board:7",
+        "servo6:PWM",
+        "#438e9199",
+        [
+          {
+            "x": -90,
+            "y": 640
+          },
+          {
+            "x": 180,
+            "y": 640
+          },
+          {
+            "x": 197.38,
+            "y": 772
+          },
+          {
+            "x": 248.33,
+            "y": 895
+          }
+        ]
+      ],
+      [
+        "power7:VCC",
+        "servo7:V+",
+        "#bf7770",
+        []
+      ],
+      [
+        "ground7:GND",
+        "servo7:GND",
+        "#555555",
+        []
+      ],
+      [
+        "board:8",
+        "servo7:PWM",
+        "#bf795c99",
+        [
+          {
+            "x": -93,
+            "y": 640
+          },
+          {
+            "x": 176,
+            "y": 640
+          },
+          {
+            "x": 176,
+            "y": 640
+          }
+        ]
+      ],
+      [
+        "power8:VCC",
+        "servo8:V+",
+        "#bf7770",
+        []
+      ],
+      [
+        "ground8:GND",
+        "servo8:GND",
+        "#555555",
+        []
+      ],
+      [
+        "board:9",
+        "servo8:PWM",
+        "#7b74b199",
+        [
+          {
+            "x": -96,
+            "y": 640
+          },
+          {
+            "x": 172,
+            "y": 640
+          },
+          {
+            "x": 189.65,
+            "y": 505.93
+          },
+          {
+            "x": 241.4,
+            "y": 381
+          }
+        ]
+      ],
+      [
+        "power9:VCC",
+        "servo9:V+",
+        "#bf7770",
+        []
+      ],
+      [
+        "ground9:GND",
+        "servo9:GND",
+        "#555555",
+        []
+      ],
+      [
+        "board:10",
+        "servo9:PWM",
+        "#438e9199",
+        [
+          {
+            "x": -99,
+            "y": 640
+          },
+          {
+            "x": 168,
+            "y": 640
+          },
+          {
+            "x": 185.79,
+            "y": 504.9
+          },
+          {
+            "x": 237.93,
+            "y": 379
+          },
+          {
+            "x": 320.89,
+            "y": 270.89
+          },
+          {
+            "x": 429,
+            "y": 187.93
+          }
+        ]
+      ],
+      [
+        "power10:VCC",
+        "servo10:V+",
+        "#bf7770",
+        []
+      ],
+      [
+        "ground10:GND",
+        "servo10:GND",
+        "#555555",
+        []
+      ],
+      [
+        "board:11",
+        "servo10:PWM",
+        "#bf795c99",
+        [
+          {
+            "x": -102,
+            "y": 640
+          },
+          {
+            "x": 164,
+            "y": 640
+          },
+          {
+            "x": 181.92,
+            "y": 503.86
+          },
+          {
+            "x": 234.47,
+            "y": 377
+          },
+          {
+            "x": 318.06,
+            "y": 268.06
+          },
+          {
+            "x": 427,
+            "y": 184.47
+          },
+          {
+            "x": 553.86,
+            "y": 131.92
+          },
+          {
+            "x": 690,
+            "y": 114
+          }
+        ]
+      ],
+      [
+        "power11:VCC",
+        "servo11:V+",
+        "#bf7770",
+        []
+      ],
+      [
+        "ground11:GND",
+        "servo11:GND",
+        "#555555",
+        []
+      ],
+      [
+        "board:12",
+        "servo11:PWM",
+        "#7b74b199",
+        [
+          {
+            "x": -105,
+            "y": 640
+          },
+          {
+            "x": 160,
+            "y": 640
+          },
+          {
+            "x": 174.29,
+            "y": 517.77
+          },
+          {
+            "x": 216.37,
+            "y": 402.14
+          },
+          {
+            "x": 284,
+            "y": 299.32
+          },
+          {
+            "x": 373.51,
+            "y": 214.87
+          },
+          {
+            "x": 480.08,
+            "y": 153.35
+          },
+          {
+            "x": 597.97,
+            "y": 118.05
+          },
+          {
+            "x": 720.82,
+            "y": 110.9
+          },
+          {
+            "x": 842.01,
+            "y": 132.27
+          },
+          {
+            "x": 955,
+            "y": 181.01
+          }
+        ]
+      ],
+      [
+        "power12:VCC",
+        "servo12:V+",
+        "#bf7770",
+        []
+      ],
+      [
+        "ground12:GND",
+        "servo12:GND",
+        "#555555",
+        []
+      ],
+      [
+        "board:13",
+        "servo12:PWM",
+        "#438e9199",
+        [
+          {
+            "x": -108,
+            "y": 640
+          },
+          {
+            "x": 156,
+            "y": 640
+          },
+          {
+            "x": 174.2,
+            "y": 501.79
+          },
+          {
+            "x": 227.54,
+            "y": 373
+          },
+          {
+            "x": 312.4,
+            "y": 262.4
+          },
+          {
+            "x": 423,
+            "y": 177.54
+          },
+          {
+            "x": 551.79,
+            "y": 124.2
+          },
+          {
+            "x": 690,
+            "y": 106
+          },
+          {
+            "x": 828.21,
+            "y": 124.2
+          },
+          {
+            "x": 957,
+            "y": 177.54
+          },
+          {
+            "x": 1067.6,
+            "y": 262.4
+          },
+          {
+            "x": 1152.46,
+            "y": 373
+          }
+        ]
+      ],
+      [
+        "board:5V",
+        "speed:VCC",
+        "#bf7770",
+        []
+      ],
+      [
+        "board:GND.1",
+        "speed:GND",
+        "#555555",
+        []
+      ],
+      [
+        "board:A0",
+        "speed:SIG",
+        "#438e91",
+        []
+      ],
+      [
+        "board:5V",
+        "mode:3",
+        "#bf7770",
+        []
+      ],
+      [
+        "board:GND.1",
+        "mode:1",
+        "#555555",
+        []
+      ],
+      [
+        "board:A1",
+        "mode:2",
+        "#7b74b1",
+        []
+      ]
+    ]
+  },
+  "controls": {
+    "speed": 420,
+    "mode": 0
+  },
+  "api": "webserial",
+  "p5": {
+    "webserial": "// @receive phaseDeg\n// @receive speedPct\n// @receive alternating\nlet phaseDeg = 0;\nlet speedPct = 50;\nlet alternating = 0;\n\nfunction setup() {\n  createCanvas(480, 300);\n  textFont(\"sans-serif\");\n}\n\nfunction draw() {\n  arduinoComms.poll();\n  background(\"#1a1c1b\");\n  noStroke();\n  textAlign(LEFT, TOP);\n  fill(\"#e6e8e6\");\n  textSize(18);\n  text(\"Servo Garden · 12 Moving Petals\", 20, 18);\n  fill(\"#9aa3a0\");\n  textSize(12);\n  text(\"Mode: \" + (alternating ? \"Alternating\" : \"Traveling wave\") + \" · Speed: \" + speedPct + \"%\", 20, 44);\n\n  fill(\"#252827\");\n  rect(20, 72, 440, 208, 10);\n\n  const phase = radians(phaseDeg);\n  push();\n  translate(240, 178);\n  for (let i = 0; i < 12; i++) {\n    const baseAngle = (i / 12) * TWO_PI - HALF_PI;\n    const offset = alternating ? (i % 2) * PI : (i * TWO_PI) / 12;\n    const petalTilt = sin(phase + offset);\n    push();\n    rotate(baseAngle);\n    translate(42, 0);\n    rotate(petalTilt * 0.65);\n    fill(lerpColor(color(\"#4e8da6\"), color(\"#5ca688\"), (petalTilt + 1) * 0.5));\n    ellipse(24, 0, 44, 16);\n    pop();\n  }\n  fill(\"#e8bd53\");\n  circle(0, 0, 28);\n  pop();\n}\n\nfunction acceptLine(serialLine) {\n  const p = serialLine.trim().split(\",\").map(Number);\n  if (p.length >= 3 && Number.isFinite(p[0])) {\n    phaseDeg = p[0];\n    speedPct = constrain(Math.round(p[1]), 0, 100);\n    alternating = p[2] ? 1 : 0;\n  }\n}\n\n// p5comp communications: begin\n// p5comp communications: version 2\n////////////////////////////////////////////////////////////////////////\n// Arduino ↔ p5: webserial. This code is part of your sketch.\n// Match Serial.begin() in your Arduino sketch.\nconst SERIAL_BAUD_RATE = 9600;\nconst SERIAL_AUTO_CONNECT = false; // Only a previously permitted, unambiguous device.\nconst SERIAL_CONTROLS = 'always'; // 'always', 'hover', or 'hidden' once connected.\nconst SERIAL_SHORTCUT = 's'; // Alt+Shift+S reveals/hides controls.\n\n// Load a local p5.webserial.js first, then jsDelivr. No index.html edit needed.\nconst P5_WEBSERIAL_LOCAL = './p5.webserial.js';\nconst P5_WEBSERIAL_CDN = 'https://cdn.jsdelivr.net/npm/@gohai/p5.webserial@1.1.2/libraries/p5.webserial.js';\nfunction loadArduinoSerialLibrary(url){\n  return new Promise((resolve,reject)=>{\n    const script=document.createElement('script');\n    const timeout=setTimeout(()=>{script.remove();reject(new Error('Timed out loading '+url));},8000);\n    script.src=url;\n    script.onload=()=>{clearTimeout(timeout);if(typeof p5.prototype.WebSerial==='function')resolve();else{script.remove();reject(new Error('Invalid p5.webserial library: '+url));}};\n    script.onerror=()=>{clearTimeout(timeout);script.remove();reject(new Error('Could not load '+url));};\n    document.head.append(script);\n  });\n}\nconst ArduinoSerialPort = p5.prototype.WebSerial;\nconst arduinoComms = window.arduinoComms = {\n  lastLine:'', connected:false,\n  requireSerial(){if(!navigator.serial)throw new Error('USB serial is unavailable in this browser. Use Chrome or Edge; Safari is not supported.');},\n  onLine(serialLine){this.lastLine=serialLine;if(typeof acceptLine==='function')acceptLine(serialLine);},\n  async connect(onLine, options={}){if(this.connected)return; if(onLine)this.onLine=onLine;this.requireSerial();const host=window.p5compHostSerial || typeof window.serialConnected==='boolean';\n    // Ask while the click still has browser permission to open the chooser.\n    const selectedPort=options.port || (host?null:await navigator.serial.requestPort());\n    if(!ArduinoSerialPort && typeof p5.prototype.WebSerial!=='function'){\n      await loadArduinoSerialLibrary(P5_WEBSERIAL_LOCAL).catch(()=>loadArduinoSerialLibrary(P5_WEBSERIAL_CDN));\n    }\n    this.port=new (ArduinoSerialPort || p5.prototype.WebSerial)(this.sketch || window);\n    await this.port.selectPort(...(selectedPort?[selectedPort,SERIAL_BAUD_RATE]:[SERIAL_BAUD_RATE]));\n    await new Promise((resolve,reject)=>{let finished=false;this.readTask=this.port.start().finally(()=>{finished=true;});const check=()=>{if(this.port.opened())return resolve();if(finished)return reject(new Error('Could not open Arduino serial port. Close other serial monitors and retry.'));setTimeout(check,20);};check();});this.connected=true;},\n  poll(){if(!this.port?.opened())return;for(let i=0;i<50;i++){const serialLine=this.port.readUntil('\\n');if(!serialLine)break;this.onLine(serialLine);}},\n  sendLine(serialLine){if(this.port?.opened())return this.port.println(serialLine);},\n  async disconnect(){await this.port?.close();this.connected=false;}\n};\n\n(function () {\n  let removeControls = () => {};\n  function afterSetup() {\n    arduinoComms.sketch = this;\n    if (window.p5compHostSerial || typeof window.serialConnected === 'boolean') {\n      if (window.serialConnected) arduinoComms.connect().catch(console.error);\n      return;\n    }\n    const controls = document.createElement('div');\n    controls.style.cssText = 'position:fixed;right:0;bottom:0;z-index:1000;display:flex;align-items:center;gap:8px;padding:12px;min-width:180px;min-height:40px;max-width:90vw;font:13px sans-serif';\n    const button = document.createElement('button');\n    button.style.cssText = 'padding:8px 12px;cursor:pointer';\n    const status = document.createElement('span');\n    status.setAttribute('role','status');\n    arduinoComms.connectButton = button;\n    arduinoComms.connectControls = controls;\n    const supported = Boolean(navigator.serial);\n    let hovered = false, focused = false, revealed = null;\n    function update() {\n      const visible = !arduinoComms.connected || focused || status.textContent || (revealed ?? (SERIAL_CONTROLS === 'always' || (SERIAL_CONTROLS === 'hover' && hovered)));\n      controls.hidden = !visible && SERIAL_CONTROLS === 'hidden';\n      controls.style.opacity = visible ? '1' : '0';\n      // In hover mode the transparent bottom-right area stays reachable.\n      controls.style.pointerEvents = controls.hidden ? 'none' : 'auto';\n      if (!button.disabled) button.textContent = arduinoComms.connected ? 'Disconnect Arduino' : 'Connect Arduino';\n    }\n    arduinoComms.updateControls = update;\n    controls.onmouseenter = () => { hovered = true; update(); };\n    controls.onmouseleave = () => { hovered = false; update(); };\n    controls.onfocusin = () => { focused = true; update(); };\n    controls.onfocusout = event => { focused = controls.contains(event.relatedTarget); update(); };\n    const shortcut = event => {\n      if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.code !== 'Key' + SERIAL_SHORTCUT.toUpperCase() || event.repeat) return;\n      if (event.target.closest?.('input,textarea,[contenteditable=true]')) return;\n      event.preventDefault(); revealed = controls.hidden || controls.style.opacity === '0'; update();\n    };\n    document.addEventListener('keydown', shortcut);\n    removeControls = () => { document.removeEventListener('keydown', shortcut); controls.remove(); };\n    if (!supported) {\n      button.disabled = true;\n      button.textContent = 'USB serial unavailable';\n      status.textContent = 'Use a browser with Web Serial, such as Chrome or Edge. Safari is not supported.';\n    }\n    async function connectOrDisconnect(options) {\n      button.disabled = true;\n      status.textContent = '';\n      try {\n        if (arduinoComms.connected) await arduinoComms.disconnect();\n        else await arduinoComms.connect(undefined, options);\n      } catch (error) {\n        if (error.name === 'NotFoundError') status.textContent = 'No port selected. Click Connect to try again.';\n        else {\n          console.error(error);\n          status.textContent = error.name === 'NetworkError'\n            ? 'Port unavailable. Disconnect p5comp and other serial monitors, then retry.'\n            : error.message;\n        }\n      } finally {\n        button.disabled = !supported;\n        // Clicking does not force the control to stay visible once connected.\n        focused = button.matches?.(':focus-visible') || false; revealed = null; update();\n      }\n    }\n    button.onclick = () => connectOrDisconnect();\n    controls.append(button,status);\n    document.body.append(controls);\n    update();\n    if (supported && SERIAL_AUTO_CONNECT) {\n      button.disabled = true;\n      navigator.serial.getPorts().then(ports => {\n        if (ports.length === 1) return connectOrDisconnect({port:ports[0]});\n        status.textContent = ports.length ? 'Choose which Arduino to connect.' : 'Click Connect to permit an Arduino first.';\n      }).catch(error => { status.textContent = error.message; }).finally(() => { button.disabled = false; update(); });\n    }\n  }\n  function beforeDraw() { arduinoComms.poll(); arduinoComms.updateControls?.(); }\n  function removed() { removeControls(); arduinoComms.disconnect().catch(console.error); }\n  if (typeof p5.registerAddon === 'function') {\n    p5.registerAddon(function (_p5, _prototype, lifecycles) {\n      lifecycles.postsetup = afterSetup;\n      lifecycles.predraw = beforeDraw;\n      lifecycles.remove = removed;\n    });\n  } else {\n    p5.prototype.registerMethod('afterSetup', afterSetup);\n    p5.prototype.registerMethod('pre', beforeDraw);\n    p5.prototype.registerMethod('remove', removed);\n  }\n})();\n\n////////////////////////////////////////////////////////////////////////\n// p5comp communications: end\n"
+  },
+  "arduino": "// Twelve servos on one Uno: the full standard Servo.h capacity.\n// D2–D13 are signal pins (ordinary GPIO is fine). A0 controls speed;\n// the A1 slide switch selects traveling wave / alternating petals.\n// The simulator's VCC symbols are ideal 5V. REAL HARDWARE: use a separate\n// regulated servo supply sized for all 12 stall currents, with common GND.\n// Do not power a bank of servos from USB or the Uno 5V regulator.\n#include <Servo.h>\nconst byte count = 12;\nServo petals[count];\nconst byte speedPin = A0, modePin = A1;\nfloat phase = 0;\nunsigned long previous = 0;\nbyte tick = 0;\nvoid setup() {\n  Serial.begin(9600);\n  for (byte i = 0; i < count; i++) petals[i].attach(i + 2);\n  pinMode(modePin, INPUT);\n  previous = millis();\n}\nvoid loop() {\n  const unsigned long now = millis();\n  const float dt = (now - previous) / 1000.0;\n  previous = now;\n  const int rawSpeed = analogRead(speedPin);\n  const float speed = 0.12 + rawSpeed / 1023.0 * 0.6;\n  phase += dt * speed * TWO_PI;\n  if (phase >= TWO_PI) phase -= TWO_PI;\n  const bool alternating = digitalRead(modePin);\n  for (byte i = 0; i < count; i++) {\n    const float offset = alternating ? (i % 2) * PI : i * TWO_PI / count;\n    petals[i].write(90 + 65 * sin(phase + offset));\n  }\n  if (++tick >= 3) {\n    tick = 0;\n    Serial.print((int)(phase * 57.2958)); Serial.print(',');\n    Serial.print(map(rawSpeed, 0, 1023, 0, 100)); Serial.print(',');\n    Serial.println(alternating ? 1 : 0);\n  }\n  delay(20);\n}\n",
+  "artifact": {
+    "source": "// Twelve servos on one Uno: the full standard Servo.h capacity.\n// D2–D13 are signal pins (ordinary GPIO is fine). A0 controls speed;\n// the A1 slide switch selects traveling wave / alternating petals.\n// The simulator's VCC symbols are ideal 5V. REAL HARDWARE: use a separate\n// regulated servo supply sized for all 12 stall currents, with common GND.\n// Do not power a bank of servos from USB or the Uno 5V regulator.\n#include <Servo.h>\nconst byte count = 12;\nServo petals[count];\nconst byte speedPin = A0, modePin = A1;\nfloat phase = 0;\nunsigned long previous = 0;\nbyte tick = 0;\nvoid setup() {\n  Serial.begin(9600);\n  for (byte i = 0; i < count; i++) petals[i].attach(i + 2);\n  pinMode(modePin, INPUT);\n  previous = millis();\n}\nvoid loop() {\n  const unsigned long now = millis();\n  const float dt = (now - previous) / 1000.0;\n  previous = now;\n  const int rawSpeed = analogRead(speedPin);\n  const float speed = 0.12 + rawSpeed / 1023.0 * 0.6;\n  phase += dt * speed * TWO_PI;\n  if (phase >= TWO_PI) phase -= TWO_PI;\n  const bool alternating = digitalRead(modePin);\n  for (byte i = 0; i < count; i++) {\n    const float offset = alternating ? (i % 2) * PI : i * TWO_PI / count;\n    petals[i].write(90 + 65 * sin(phase + offset));\n  }\n  if (++tick >= 3) {\n    tick = 0;\n    Serial.print((int)(phase * 57.2958)); Serial.print(',');\n    Serial.print(map(rawSpeed, 0, 1023, 0, 100)); Serial.print(',');\n    Serial.println(alternating ? 1 : 0);\n  }\n  delay(20);\n}\n",
+    "buildKey": "// Twelve servos on one Uno: the full standard Servo.h capacity.\n// D2–D13 are signal pins (ordinary GPIO is fine). A0 controls speed;\n// the A1 slide switch selects traveling wave / alternating petals.\n// The simulator's VCC symbols are ideal 5V. REAL HARDWARE: use a separate\n// regulated servo supply sized for all 12 stall currents, with common GND.\n// Do not power a bank of servos from USB or the Uno 5V regulator.\n#include <Servo.h>\nconst byte count = 12;\nServo petals[count];\nconst byte speedPin = A0, modePin = A1;\nfloat phase = 0;\nunsigned long previous = 0;\nbyte tick = 0;\nvoid setup() {\n  Serial.begin(9600);\n  for (byte i = 0; i < count; i++) petals[i].attach(i + 2);\n  pinMode(modePin, INPUT);\n  previous = millis();\n}\nvoid loop() {\n  const unsigned long now = millis();\n  const float dt = (now - previous) / 1000.0;\n  previous = now;\n  const int rawSpeed = analogRead(speedPin);\n  const float speed = 0.12 + rawSpeed / 1023.0 * 0.6;\n  phase += dt * speed * TWO_PI;\n  if (phase >= TWO_PI) phase -= TWO_PI;\n  const bool alternating = digitalRead(modePin);\n  for (byte i = 0; i < count; i++) {\n    const float offset = alternating ? (i % 2) * PI : i * TWO_PI / count;\n    petals[i].write(90 + 65 * sin(phase + offset));\n  }\n  if (++tick >= 3) {\n    tick = 0;\n    Serial.print((int)(phase * 57.2958)); Serial.print(',');\n    Serial.print(map(rawSpeed, 0, 1023, 0, 100)); Serial.print(',');\n    Serial.println(alternating ? 1 : 0);\n  }\n  delay(20);\n}\n{}",
+    "hex": ":100000000C9471000C9499000C9499000C94990034\r\n:100010000C9499000C9499000C9499000C949900FC\r\n:100020000C9499000C9499000C9499000C94400342\r\n:100030000C9499000C9499000C9499000C949900DC\r\n:100040000C949E020C9499000C940E030C94E802FC\r\n:100050000C9499000C9499000C9499000C949900BC\r\n:100060000C9499000C94990005A84CCDB2D44EB9CB\r\n:100070003836A9020C50B9918688083CA6AAAA2A4B\r\n:10008000BE000000803F00000000240027002A007E\r\n:1000900000000000230026002900000000002500C9\r\n:1000A00028002B00040404040404040402020202D5\r\n:1000B000020203030303030301020408102040802B\r\n:1000C00001020408102001020408102000000008AA\r\n:1000D000000201000003040700000000000000000F\r\n:1000E000FC0311241FBECFEFD8E0DEBFCDBF11E06F\r\n:1000F000A0E0B1E0EAEAF5E102C005900D92A63178\r\n:10010000B107D9F722E0A6E1B1E001C01D92AF30FE\r\n:10011000B207E1F710E0C1E7D0E004C02197FE018B\r\n:100120000E94CD0AC037D107C9F70E9461040C9420\r\n:10013000D30A0C940000833081F028F4813099F0C8\r\n:100140008230A9F008958730A9F08830C9F0843052\r\n:10015000B1F4809180008F7D03C0809180008F7703\r\n:1001600080938000089584B58F7784BD089584B509\r\n:100170008F7DFBCF8091B0008F778093B000089582\r\n:100180008091B0008F7DF9CF1F93CF93DF93282FFD\r\n:1001900030E0F901E453FF4F8491F901E854FF4F37\r\n:1001A000D491F901EC55FF4FC491CC23A9F0162F3F\r\n:1001B00081110E949B00EC2FF0E0EE0FFF1FE6562E\r\n:1001C000FF4FA591B4918FB7F894EC91111108C02D\r\n:1001D000D095DE23DC938FBFDF91CF911F910895DF\r\n:1001E000DE2BF8CF3FB7F89480912501909126013E\r\n:1001F000A0912701B091280126B5A89B05C02F3FEB\r\n:1002000019F00196A11DB11D3FBFBA2FA92F982F3C\r\n:100210008827BC01CD01620F711D811D911D42E037\r\n:10022000660F771F881F991F4A95D1F70895AF92DF\r\n:10023000BF92CF92DF92EF92FF920F931F93CF93D3\r\n:10024000DF936C017B018B01040F151FEB015E0135\r\n:10025000AE18BF08C017D10759F06991D601ED91CA\r\n:10026000FC910190F081E02DC6010995892B79F769\r\n:10027000C501DF91CF911F910F91FF90EF90DF901B\r\n:10028000CF90BF90AF900895FC01538D448D252FE2\r\n:1002900030E0842F90E0821B930B541710F0CF9620\r\n:1002A000089501970895FC01918D828D981761F052\r\n:1002B000A28DAE0FBF2FB11D5D968C91928D9F5F69\r\n:1002C0009F73928F90E008958FEF9FEF0895FC0148\r\n:1002D000918D828D981731F0828DE80FF11D858DFB\r\n:1002E00090E008958FEF9FEF0895FC01918D228D8E\r\n:1002F000892F90E0805C9F4F821B91098F73992713\r\n:10030000089589E291E00E94750121E0892B09F4AA\r\n:1003100020E0822F089580E090E0892B29F00E9450\r\n:10032000810181110C9400000895FC01A48DA80F97\r\n:10033000B92FB11DA35ABF4F2C91848D90E0019627\r\n:100340008F739927848FA689B7892C93A089B18947\r\n:100350008C91837080648C93938D848D981306C0E8\r\n:100360000288F389E02D80818F7D80830895EF924C\r\n:10037000FF920F931F93CF93DF93EC0181E0888F5F\r\n:100380009B8D8C8D98131AC0E889F989808185FF2F\r\n:1003900015C09FB7F894EE89FF896083E889F989D1\r\n:1003A00080818370806480839FBF81E090E0DF91D3\r\n:1003B000CF911F910F91FF90EF900895F62E0B8D26\r\n:1003C00010E00F5F1F4F0F731127E02E8C8D8E11E1\r\n:1003D0000CC00FB607FCFACFE889F989808185FF48\r\n:1003E000F5CFCE010E949501F1CFEB8DEC0FFD2FE3\r\n:1003F000F11DE35AFF4FF0829FB7F8940B8FEA8903\r\n:10040000FB8980818062CFCFCF93DF93EC01888D11\r\n:100410008823B9F0AA89BB89E889F9898C9185FD7F\r\n:1004200003C0808186FD0DC00FB607FCF7CF8C910D\r\n:1004300085FFF2CF808185FFEDCFCE010E9495012F\r\n:10044000E9CFDF91CF9108958F929F92AF92BF92A3\r\n:100450000F931F93CF93DF93CDB7DEB7A1970FB65E\r\n:10046000F894DEBF0FBECDBF19A2423008F44AE0B7\r\n:100470008E010F5D1F4F842E912CB12CA12CA50154\r\n:1004800094010E94C007E62FB901CA01EA3044F581\r\n:10049000E05DD801EE938D01232B242B252B79F7DA\r\n:1004A00090E080E0109769F0FD0101900020E9F7ED\r\n:1004B0003197AF014A1B5B0BBD0189E291E00E94BD\r\n:1004C0001701A1960FB6F894DEBF0FBECDBFDF9126\r\n:1004D000CF911F910F91BF90AF909F908F900895F3\r\n:1004E000E95CD7CFCF92DF92EF92FF92CF93DF9369\r\n:1004F00097FF1BC06B017C016DE289E291E00E94D5\r\n:10050000B701EC0166277727CB016C197D098E09AD\r\n:100510009F094AE00E9424028C0F9D1FDF91CF911A\r\n:10052000FF90EF90DF90CF9008954AE0DF91CF9158\r\n:10053000FF90EF90DF90CF900C9424021F920F92C7\r\n:100540000FB60F9211242F933F938F939F93AF93E6\r\n:10055000BF938091210190912201A0912301B0913C\r\n:1005600024013091200123E0230F2D3758F5019607\r\n:10057000A11DB11D209320018093210190932201A0\r\n:10058000A0932301B093240180912501909126012D\r\n:10059000A0912701B09128010196A11DB11D809362\r\n:1005A000250190932601A0932701B0932801BF91C4\r\n:1005B000AF919F918F913F912F910F900FBE0F9010\r\n:1005C0001F90189526E8230F0296A11DB11DD2CFCA\r\n:1005D0001F920F920FB60F9211242F933F934F93B8\r\n:1005E0005F936F937F938F939F93AF93BF93EF939B\r\n:1005F000FF9389E291E00E949501FF91EF91BF91F5\r\n:10060000AF919F918F917F916F915F914F913F91AA\r\n:100610002F910F900FBE0F901F9018951F920F9261\r\n:100620000FB60F9211242F938F939F93EF93FF9305\r\n:10063000E0913901F0913A018081E0913F01F09120\r\n:10064000400182FD1BC09081809142018F5F8F73BA\r\n:1006500020914301821741F0E0914201F0E0E75D13\r\n:10066000FE4F958F80934201FF91EF919F918F9163\r\n:100670002F910F900FBE0F901F9018958081F4CF8F\r\n:100680001F920F920FB60F9211242F933F934F9307\r\n:100690005F936F937F938F939F93AF93BF93CF930A\r\n:1006A000DF93EF93FF9380911601C091EA01D0E0B0\r\n:1006B00087FF24C01092850010928400809116015B\r\n:1006C0008F5F8093160180911601082E000C990B04\r\n:1006D0008C179D0724F4809116018C30C4F1809111\r\n:1006E000840090918500049680349C4908F47AC077\r\n:1006F0008091840090918500049676C080911601C7\r\n:10070000082E000C990B8C179D07C4F6E09116017A\r\n:100710008E2FEE0F990BFC01EE0FFF1FE80FF91F54\r\n:10072000EA53FE4F808186FFC9CFE09116018E2FDC\r\n:10073000EE0F990BFC01EE0FFF1FE80FF91FEA53B4\r\n:10074000FE4F808160E08F730E94C400B7CF20917C\r\n:10075000840030918500E09116018E2FEE0F990BE9\r\n:10076000FC01EE0FFF1FE80FF91FEA53FE4F8181D6\r\n:100770009281820F931F9093890080938800E0916B\r\n:1007800016018E2FEE0F990BFC01EE0FFF1FE80FE5\r\n:10079000F91FEA53FE4F808186FF11C0E0911601D8\r\n:1007A0008E2FEE0F990BFC01EE0FFF1FE80FF91FC4\r\n:1007B000EA53FE4F808161E08F730E94C400FF9175\r\n:1007C000EF91DF91CF91BF91AF919F918F917F91E9\r\n:1007D0006F915F914F913F912F910F900FBE0F90AE\r\n:1007E0001F90189580E49CE990938900809388007D\r\n:1007F0008FEF80931601E3CF10922C0110922B0102\r\n:1008000088EE93E0A0E0B0E080932D0190932E015C\r\n:10081000A0932F01B093300184E091E090932A01DE\r\n:100820008093290185EC90E0909336018093350107\r\n:1008300084EC90E0909338018093370180EC90E055\r\n:1008400090933A018093390181EC90E090933C01C0\r\n:1008500080933B0182EC90E090933E0180933D01B8\r\n:1008600086EC90E09093400180933F01109242010A\r\n:10087000109243011092440110924501EBEEF1E019\r\n:100880002FE032E04FEF68EB7BE08091EA018C30A3\r\n:10089000B0F491E0980F9093EA01808390E0DC013E\r\n:1008A000AA0FBB1FA80FB91FAA53BE4F12967C9365\r\n:1008B0006E93119733962E173F0739F708954083AB\r\n:1008C000F9CFCF93DF9300D000D01F92CDB7DEB722\r\n:1008D000789484B5826084BD84B5816084BD85B51B\r\n:1008E000826085BD85B5816085BD80916E00816027\r\n:1008F00080936E00109281008091810082608093CD\r\n:1009000081008091810081608093810080918000CE\r\n:100910008160809380008091B10084608093B100F9\r\n:100920008091B00081608093B00080917A008460F3\r\n:1009300080937A0080917A00826080937A0080911F\r\n:100940007A00816080937A0080917A008068809339\r\n:100950007A001092C100E0913901F0913A0182E0F1\r\n:100960008083E0913501F09136011082E0913701EA\r\n:10097000F09138018FEC808310924101E0913D01AC\r\n:10098000F0913E0186E08083E0913B01F0913C01D3\r\n:10099000808180618083E0913B01F0913C01808106\r\n:1009A00088608083E0913B01F0913C018081806808\r\n:1009B0008083E0913B01F0913C0180818F7D8083B9\r\n:1009C000ABEEB1E022E030E04CE052E08C918C30B4\r\n:1009D00008F06EC0F901E854FF4F6491F901EC553D\r\n:1009E000FF4F84918823A1F090E0880F991FFC01AC\r\n:1009F000EA57FF4FE590F490FC01E656FF4F8591D2\r\n:100A000094918FB7F894F7019081962B90838FBFC4\r\n:100A10008C91682F70E0FB01EE0FFF1FE60FF71FB0\r\n:100A2000EA53FE4F9081907C622F6F73962B9083D8\r\n:100A300011961C92119712961C921297642F0E9485\r\n:100A4000BA0A849F800111241C830B8370E060E04C\r\n:100A50000B811C81060F171FF801EE0FFF1FE00F1F\r\n:100A6000F11FEA53FE4F908196FD15C06F5F7F4FD7\r\n:100A70006C30710569F781110EC01092800050939F\r\n:100A800081001092850010928400B19A80916F00CD\r\n:100A9000826080936F00EC918E2F90E0FC01EE0F4E\r\n:100AA000FF1FE80FF91FEA53FE4F808180648083A7\r\n:100AB00013962F5F3F4F2E30310509F087CFE7ECBB\r\n:100AC000F0E02491E3EBF0E084918823D9F090E00A\r\n:100AD000880F991FFC01EA57FF4FA591B491FC01C3\r\n:100AE000E656FF4F059114911C830B833FB7F89492\r\n:100AF0009C91822F809598239C93F8019081892363\r\n:100B000080833FBF2FB7F8948091210190912201FB\r\n:100B1000A0912301B09124012FBF80931C019093D9\r\n:100B20001D01A0931E01B0931F0128E8222E312C35\r\n:100B300088248A9433E0932EA12CB12C8FB7F8949B\r\n:100B4000C0902101D0902201E0902301F090240177\r\n:100B50008FBF80911C0190911D01A0911E01B09149\r\n:100B60001F0197018601081B190B2A0B3B0BC901BA\r\n:100B7000B8010E94060920E030E04AE754E40E94F0\r\n:100B80005E082B013C01C0921C01D0921D01E09235\r\n:100B90001E01F0921F0110E410937C0080917A00F6\r\n:100BA000806480937A0080917A0086FDFCCFC090AB\r\n:100BB0007800D0907900B6010D2C000C880B990BB1\r\n:100BC0000E94080920E030EC4FE754E40E945E08E0\r\n:100BD0002AE939E949E15FE30E9499092FE832ECFB\r\n:100BE00045EF5DE30E94F207A30192010E9499097B\r\n:100BF0002BED3FE049EC50E40E9499092091180147\r\n:100C00003091190140911A0150911B010E94F20785\r\n:100C10002B013C012BED3FE049EC50E40E9494098C\r\n:100C200087FF14C1409218015092190160921A0175\r\n:100C300070921B01EBEDF0E08491E7ECF0E0F491B1\r\n:100C4000FB83E3EBF0E0F491FD83FF2309F40FC194\r\n:100C500081110E949B000D81E02FF0E0EE0FFF1F3D\r\n:100C6000E057FF4FA591B4918C911B81182391E01F\r\n:100C700080E009F490E09B838C830BEE11E0F12C73\r\n:100C8000E12C2B813C81232B09F4F4C03E2D3170E3\r\n:100C900039831A8249815A81BA01550F880B990B01\r\n:100CA0000E9408092BED3FE049E450E40E949909B5\r\n:100CB000209118013091190140911A0150911B01A6\r\n:100CC0000E94F2070E94060A20E030E042E852E467\r\n:100CD0000E94990920E030E044EB52E40E94F207C0\r\n:100CE0000E94D0089B01603252E07507CCF5F801F4\r\n:100CF00021812101421A510827FD5394440C551CAF\r\n:100D0000440C551C052C000C66087708228148E528\r\n:100D100052E0421B510927FD53959A01220F331FC0\r\n:100D2000220F331F032E000C440B550B24193509D9\r\n:100D300046095709DB01653B710514F0A4EBB0E0EF\r\n:100D4000B7FF02C0B0E0A0E00E94B80724EB30E09B\r\n:100D500040E050E00E948E07240D351D461D571DB2\r\n:100D6000F80140814C3078F58181B101681B71092F\r\n:100D700087FD7395CB01880F991F880F991F28173E\r\n:100D8000390784F08281E8E5F2E0E81BF10987FD8C\r\n:100D9000F395CF01880F991F880F991F28173907DE\r\n:100DA0000CF4C9010297880F991F6FB7F89450E0AF\r\n:100DB0009A01220F331F240F351FF901EA53FE4F0A\r\n:100DC000928381836FBFFFEFEF1AFF0A0D5F1F4F02\r\n:100DD0002CE0E216F10409F054CF809117018F5FE7\r\n:100DE000833008F05BC0809317010E94F2006B0112\r\n:100DF0007C0184E1482E512C612C712C0E94F20060\r\n:100E00006C197D098E099F09683E73408105910523\r\n:100E1000A8F311E0411A51086108710828EEC20ECA\r\n:100E200023E0D21EE11CF11C411451046104710441\r\n:100E300029F740E050E0452B09F480CE0E94810163\r\n:100E4000882309F47BCE0E94000078CE2BED3FE092\r\n:100E500049EC50E4C301B2010E94F107609318010C\r\n:100E60007093190180931A0190931B01E3CE1C82A9\r\n:100E70001B8203CFB7010F2C000C880B990B0E942B\r\n:100E800008092BED3FE049EC50E40E94990920E06D\r\n:100E900030E040E451E40E945E080ACF109217014E\r\n:100EA00026EE3EE245E652E4609118017091190188\r\n:100EB00080911A0190911B010E9499090E94D0080B\r\n:100EC000072E000C880B990B0E9472026CE289E2DB\r\n:100ED00091E00E94B70124E630E0D6010E94C60AE4\r\n:100EE000A50194010E948E07CA01B9010E947202F5\r\n:100EF0006CE289E291E00E94B7010B811C81B8018C\r\n:100F0000110F880B990B0E94720242E050E062E1DF\r\n:100F100071E089E291E00E94170167CF052E97FBEF\r\n:100F20001EF400940E94A50757FD07D00E94C00739\r\n:100F300007FC03D04EF40C94A507509540953095CE\r\n:100F400021953F4F4F4F5F4F089590958095709535\r\n:100F500061957F4F8F4F9F4F08950E94E207A59F95\r\n:100F6000900DB49F900DA49F800D911D11240895A4\r\n:100F7000B7FF0C94AD070E94AD07821B930B089539\r\n:100F8000A1E21A2EAA1BBB1BFD010DC0AA1FBB1F8D\r\n:100F9000EE1FFF1FA217B307E407F50720F0A21BFF\r\n:100FA000B30BE40BF50B661F771F881F991F1A946C\r\n:100FB00069F760957095809590959B01AC01BD0196\r\n:100FC000CF010895A29FB001B39FC001A39F700DF0\r\n:100FD000811D1124911DB29F700D811D1124911D41\r\n:100FE00008955058BB27AA270E9409080C945A0953\r\n:100FF0000E944C0938F00E94530920F039F49F3FB9\r\n:1010000019F426F40C9449090EF4E095E7FB0C94CE\r\n:101010004309E92F0E946B0958F3BA176207730757\r\n:101020008407950720F079F4A6F50C948D090EF449\r\n:10103000E0950B2EBA2FA02D0B01B90190010C01E8\r\n:10104000CA01A0011124FF27591B99F0593F50F400\r\n:10105000503E68F11A16F040A22F232F342F442758\r\n:10106000585FF3CF469537952795A795F040539550\r\n:10107000C9F77EF41F16BA0B620B730B840BBAF020\r\n:101080009150A1F0FF0FBB1F661F771F881FC2F78B\r\n:101090000EC0BA0F621F731F841F48F4879577959F\r\n:1010A0006795B795F7959E3F08F0B0CF9395880F59\r\n:1010B00008F09927EE0F9795879508950E9472087A\r\n:1010C0000C945A090E94530958F00E944C0940F0B0\r\n:1010D00029F45F3F29F00C94430951110C948E09B7\r\n:1010E0000C9449090E946B0968F39923B1F35523C5\r\n:1010F00091F3951B550BBB27AA276217730784072B\r\n:1011000038F09F5F5F4F220F331F441FAA1FA9F3C0\r\n:1011100035D00E2E3AF0E0E832D091505040E695AE\r\n:10112000001CCAF72BD0FE2F29D0660F771F881F0F\r\n:10113000BB1F261737074807AB07B0E809F0BB0B02\r\n:10114000802DBF01FF2793585F4F3AF09E3F510516\r\n:1011500078F00C9443090C948E095F3FE4F3983EB9\r\n:10116000D4F3869577956795B795F7959F5FC9F7FF\r\n:10117000880F911D9695879597F90895E1E0660F80\r\n:10118000771F881FBB1F621773078407BA0720F0F9\r\n:10119000621B730B840BBA0BEE1F88F7E095089562\r\n:1011A0000E94D7086894B1110C948E0908950E948A\r\n:1011B000730988F09F5798F0B92F9927B751B0F06D\r\n:1011C000E1F0660F771F881F991F1AF0BA95C9F7CB\r\n:1011D00014C0B13091F00E948D09B1E008950C94D3\r\n:1011E0008D09672F782F8827B85F39F0B93FCCF386\r\n:1011F000869577956795B395D9F73EF49095809548\r\n:10120000709561957F4F8F4F9F4F0895E89409C067\r\n:1012100097FB3EF490958095709561957F4F8F4F29\r\n:101220009F4F9923A9F0F92F96E9BB279395F6953F\r\n:10123000879577956795B795F111F8CFFAF4BB0FBD\r\n:1012400011F460FF1BC06F5F7F4F8F4F9F4F16C021\r\n:10125000882311F096E911C0772321F09EE8872FAB\r\n:10126000762F05C0662371F096E8862F70E060E067\r\n:101270002AF09A95660F771F881FDAF7880F9695E0\r\n:10128000879597F9089597F99F6780E870E060E087\r\n:1012900008959FEF80EC089500240A94161617060F\r\n:1012A00018060906089500240A9412161306140657\r\n:1012B00005060895092E0394000C11F4882352F0BA\r\n:1012C000BB0F40F4BF2B11F460FF04C06F5F7F4F72\r\n:1012D0008F4F9F4F089557FD9058440F551F59F059\r\n:1012E0005F3F71F04795880F97FB991F61F09F3F13\r\n:1012F00079F087950895121613061406551FF2CF3C\r\n:101300004695F1DF08C0161617061806991FF1CF8B\r\n:1013100086957105610508940895E894BB276627B2\r\n:101320007727CB0197F908950E940E0A08F48FEFF2\r\n:1013300008950E94AC090C945A090E944C0938F097\r\n:101340000E94530920F0952311F00C9443090C944A\r\n:10135000490911240C948E090E946B0970F3959F22\r\n:10136000C1F3950F50E0551F629FF001729FBB279C\r\n:10137000F00DB11D639FAA27F00DB11DAA1F649F38\r\n:101380006627B00DA11D661F829F2227B00DA11DEB\r\n:10139000621F739FB00DA11D621F839FA00D611D71\r\n:1013A000221F749F3327A00D611D231F849F600D92\r\n:1013B000211D822F762F6A2F11249F5750409AF0BB\r\n:1013C000F1F088234AF0EE0FFF1FBB1F661F771F47\r\n:1013D000881F91505040A9F79E3F510580F00C9412\r\n:1013E00043090C948E095F3FE4F3983ED4F386954D\r\n:1013F00077956795B795F795E7959F5FC1F7FE2BB2\r\n:10140000880F911D9695879597F908959F930E944F\r\n:10141000340A0F9007FCEE5F0C945D0A990F0008E8\r\n:10142000550FAA0BE0E8FEEF16161706E807F907B6\r\n:10143000C0F012161306E407F50798F0621B730B51\r\n:10144000840B950B39F40A2661F0232B242B252BD2\r\n:1014500021F408950A2609F4A140A6958FEF811D75\r\n:10146000811D08950C9449090E947309D8F3E894EA\r\n:10147000E0E0BB279F57F0F02AED3FE049EC06C0C3\r\n:10148000EE0FBB0F661F771F881F28F0B23A620766\r\n:101490007307840728F0B25A620B730B840BE39531\r\n:1014A0009A9572F7803830F49A95BB0F661F771FB4\r\n:1014B000881FD2F790480C94730AEF93E0FF07C09F\r\n:1014C000A2EA2AED3FE049EC5FEB0E9409080E9486\r\n:1014D0005A090F90039401FC9058E8E6F0E00C9450\r\n:1014E0007F0A9F3F31F0915020F48795779567955B\r\n:1014F000B795880F911D9695879597F908959F93B5\r\n:101500008F937F936F93FF93EF939B01AC010E94A6\r\n:101510009909EF91FF910E94930A2F913F914F916A\r\n:101520005F910C949909DF93CF931F930F93FF92D0\r\n:10153000EF92DF927B018C01689406C0DA2EEF01F6\r\n:101540000E94AC09FE01E894A59125913591459141\r\n:101550005591A6F3EF010E940908FE019701A80129\r\n:10156000DA9469F7DF90EF90FF900F911F91CF9180\r\n:10157000DF910895991B79E004C0991F961708F030\r\n:10158000961B881F7A95C9F7809508950E94E207F7\r\n:10159000B7FF0895821B930B0895EE0FFF1F059070\r\n:0A15A000F491E02D0994F894FFCFB8\r\n:1015AA0000000000B701170144010402750153014C\r\n:0615BA0067010D0A0000AC\r\n:00000001FF\r\n"
+  }
+}

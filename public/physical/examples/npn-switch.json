@@ -1,0 +1,293 @@
+{
+  "version": 2,
+  "canvas": {
+    "camera": {
+      "x": 30,
+      "y": 80,
+      "zoom": 1
+    },
+    "snap": true,
+    "orthogonal": true,
+    "labels": true,
+    "gridReference": "breadboard"
+  },
+  "workbench": {
+    "name": "NPN · transistor switching",
+    "layout": "tabs",
+    "activeView": "circuit",
+    "splitRatio": 0.6,
+    "files": {}
+  },
+  "diagram": {
+    "version": 1,
+    "parts": [
+      {
+        "id": "bat",
+        "type": "p5comp-battery",
+        "left": 30,
+        "top": 80,
+        "attrs": {
+          "voltage": 5
+        }
+      },
+      {
+        "id": "gen",
+        "type": "p5comp-signal-generator",
+        "left": 20,
+        "top": 220,
+        "attrs": {
+          "waveform": "square",
+          "frequency": 2,
+          "amplitude": 2.5,
+          "offset": 2.5,
+          "duty": 0.5
+        }
+      },
+      {
+        "id": "rb",
+        "type": "wokwi-resistor",
+        "left": 150,
+        "top": 250,
+        "attrs": {
+          "value": "10k"
+        },
+        "label": "Base · 10 kΩ"
+      },
+      {
+        "id": "load",
+        "type": "wokwi-resistor",
+        "left": 330,
+        "top": 200,
+        "attrs": {
+          "value": "1k"
+        },
+        "label": "Load · 1 kΩ"
+      },
+      {
+        "id": "q",
+        "type": "p5comp-npn",
+        "left": 220,
+        "top": 180,
+        "attrs": {}
+      },
+      {
+        "id": "g",
+        "type": "p5comp-ground",
+        "left": 280,
+        "top": 390,
+        "attrs": {}
+      },
+      {
+        "id": "scope",
+        "type": "p5comp-oscilloscope",
+        "left": 470,
+        "top": 100,
+        "attrs": {
+          "timeWindow": 1,
+          "voltsPerDiv": 1,
+          "triggerLevel": 2.5,
+          "triggerMode": "auto"
+        }
+      }
+    ],
+    "connections": [
+      [
+        "bat:-",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 308,
+            "y": 104
+          },
+          {
+            "x": 308,
+            "y": 378
+          },
+          {
+            "x": 300,
+            "y": 378
+          }
+        ]
+      ],
+      [
+        "gen:GND",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 120,
+            "y": 378
+          },
+          {
+            "x": 300,
+            "y": 378
+          }
+        ]
+      ],
+      [
+        "gen:OUT",
+        "rb:1",
+        "#8796a6",
+        [
+          {
+            "x": 45,
+            "y": 314
+          },
+          {
+            "x": 138,
+            "y": 314
+          },
+          {
+            "x": 138,
+            "y": 255.65
+          }
+        ]
+      ],
+      [
+        "rb:2",
+        "q:B",
+        "#8796a6",
+        [
+          {
+            "x": 220.8,
+            "y": 255.65
+          },
+          {
+            "x": 208,
+            "y": 255.65
+          },
+          {
+            "x": 208,
+            "y": 218
+          }
+        ]
+      ],
+      [
+        "q:C",
+        "load:1",
+        "#8796a6",
+        [
+          {
+            "x": 277,
+            "y": 168
+          },
+          {
+            "x": 318,
+            "y": 168
+          },
+          {
+            "x": 318,
+            "y": 205.65
+          }
+        ]
+      ],
+      [
+        "scope:GND",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 490,
+            "y": 304
+          },
+          {
+            "x": 300,
+            "y": 304
+          }
+        ]
+      ],
+      [
+        "scope:CH1",
+        "gen:OUT",
+        "#8796a6",
+        [
+          {
+            "x": 590,
+            "y": 322
+          },
+          {
+            "x": 45,
+            "y": 322
+          }
+        ]
+      ],
+      [
+        "scope:CH2",
+        "q:C",
+        "#7ba9ca",
+        [
+          {
+            "x": 690,
+            "y": 310
+          },
+          {
+            "x": 400.8,
+            "y": 310
+          },
+          {
+            "x": 400.8,
+            "y": 160
+          },
+          {
+            "x": 277,
+            "y": 160
+          }
+        ]
+      ],
+      [
+        "q:E",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 277,
+            "y": 268
+          },
+          {
+            "x": 297,
+            "y": 268
+          },
+          {
+            "x": 297,
+            "y": 378
+          },
+          {
+            "x": 300,
+            "y": 378
+          }
+        ]
+      ],
+      [
+        "load:2",
+        "bat:+",
+        "#c77770",
+        [
+          {
+            "x": 408.8,
+            "y": 205.65
+          },
+          {
+            "x": 408.8,
+            "y": 152
+          },
+          {
+            "x": 18,
+            "y": 152
+          },
+          {
+            "x": 18,
+            "y": 104
+          }
+        ]
+      ]
+    ]
+  },
+  "controls": {},
+  "api": "none",
+  "arduino": "// Analog-only lesson: no Arduino firmware required.\n",
+  "p5": {
+    "none": "function setup() {\n  createCanvas(480, 300);\n  textFont(\"sans-serif\");\n}\n\nfunction draw() {\n  background(\"#1a1c1b\");\n  noStroke();\n  textAlign(LEFT, TOP);\n  fill(\"#e6e8e6\");\n  textSize(18);\n  text(\"NPN Transistor · Low-Side Switching\", 20, 18);\n  const vb = map(constrain(mouseX || 320, 20, 460), 20, 460, 0, 5);\n  const conducting = vb > 0.7;\n  const ic = conducting ? constrain((vb - 0.7) / 1.2, 0, 1) : 0;\n  fill(\"#9aa3a0\");\n  textSize(12);\n  text(\"Move pointer X to vary Base voltage Vb = \" + vb.toFixed(2) + \" V (threshold 0.70 V)\", 20, 44);\n\n  fill(\"#252827\");\n  rect(20, 74, 440, 206, 10);\n\n  fill(\"#9aa3a0\"); textSize(11); text(\"BASE DRIVE (Vb)\", 38, 92);\n  fill(\"#1a1c1b\"); rect(38, 112, 180, 16, 8);\n  fill(conducting ? \"#5ca688\" : \"#4e8da6\");\n  rect(38, 112, map(vb, 0, 5, 0, 180), 16, 8);\n\n  fill(\"#9aa3a0\"); text(\"COLLECTOR CURRENT (Ic)\", 38, 152);\n  fill(\"#1a1c1b\"); rect(38, 172, 180, 16, 8);\n  fill(\"#e8bd53\"); rect(38, 172, ic * 180, 16, 8);\n\n  fill(\"#e6e8e6\"); textSize(13);\n  text(ic > 0.85 ? \"Region: SATURATION (ON)\" : conducting ? \"Region: ACTIVE\" : \"Region: CUTOFF (OFF)\", 38, 220);\n\n  // LED indicator\n  fill(lerpColor(color(\"#2e3331\"), color(\"#5ca688\"), ic));\n  circle(346, 176, 88);\n  fill(\"#1a1c1b\");\n  textAlign(CENTER, CENTER);\n  textSize(14);\n  text(ic > 0.1 ? \"LOAD ON\" : \"OFF\", 346, 176);\n}\n"
+  },
+  "artifact": null
+}

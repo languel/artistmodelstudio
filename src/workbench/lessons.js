@@ -19,15 +19,22 @@ export const LESSONS = [
 /** A board only the latest version of a lesson has: a scene built earlier without it is out of date (the tour builds a new one). */
 export const LESSON_NEWEST = { threejs: ['1.4 · A model that moves', 'let survey'], reiniger: 'The silhouette film · cover' };   // a board's title, or [its title, a mark in its code]
 
+const lessonModules = import.meta.glob('../../examples/lessons/*/lesson.js');
+export async function loadLesson(id) {
+  const module = id === 'visuals' ? await import('../../examples/lessons/modular/visuals.js')
+    : await lessonModules[`../../examples/lessons/${id}/lesson.js`]?.();
+  return module?.LESSON;
+}
+
 /** Build a lesson as a new scene. language: 'studio', 'p5' or 'expl' (barebones p5.js sketch). Returns the number of boards. */
-export async function buildLesson(app, id = 'sampling', { language = 'studio', expl = false } = {}) {
+export async function buildLesson(app, id = 'sampling', { language = 'studio', expl = false, startAt } = {}) {
   const isExpl = id === 'sampling-expl' || id.endsWith('-expl') || language === 'expl' || expl;
   const baseId = id.replace(/-expl$/, '');
   const [{ buildLessonScene }, lesson] = await Promise.all([
     import('../../examples/lessons/sampling/scene.js'),
-    baseId === 'diffusion' ? import('../../examples/lessons/diffusion/lesson.js').then(m => m.LESSON) : baseId === 'threejs' ? import('../../examples/lessons/threejs/lesson.js').then(m => m.LESSON) : baseId === 'reiniger' ? import('../../examples/lessons/reiniger/lesson.js').then(m => m.LESSON) : baseId === 'synthesis' ? import('../../examples/lessons/synthesis/lesson.js').then(m => m.LESSON) : baseId === 'webaudio' ? import('../../examples/lessons/webaudio/lesson.js').then(m => m.LESSON) : baseId === 'airstrings' ? import('../../examples/lessons/airstrings/lesson.js').then(m => m.LESSON) : baseId === 'modular' ? import('../../examples/lessons/modular/lesson.js').then(m => m.LESSON) : baseId === 'visuals' ? import('../../examples/lessons/modular/visuals.js').then(m => m.LESSON) : null
+    loadLesson(baseId)
   ]);
-  return buildLessonScene(app, { language, expl: isExpl, ...(lesson ? { lesson } : {}) });
+  return buildLessonScene(app, { language, expl: isExpl, startAt, ...(lesson ? { lesson } : {}) });
 }
 
 /**

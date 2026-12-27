@@ -5,6 +5,7 @@
  */
 import { javascriptLanguage } from '@codemirror/lang-javascript';
 
+let clangReady;
 const PARSER = { walzer: 'babel', ams: 'babel', p5: 'babel', three: 'babel', markdown: 'markdown', html: 'html' };
 
 /** A comment that is a control: kept by the minimizer. */
@@ -39,6 +40,15 @@ function preserveWalzerStrings(source, formatted) {
  * Resolves { text } or { error: { message, line } }.
  */
 export async function formatSource(text, language, range = null, opts = {}) {
+  if (language === 'arduino') {
+    try {
+      const clang = await import('@wasm-fmt/clang-format/vite');
+      await (clangReady ||= clang.default());
+      const part = range ? text.slice(range.from, range.to) : text;
+      const result = clang.format(part, 'sketch.cpp', JSON.stringify({ BasedOnStyle: 'LLVM', IndentWidth: 2, ColumnLimit: opts.width || 90 }));
+      return { text: range ? text.slice(0, range.from) + result.trimEnd() + text.slice(range.to) : result };
+    } catch (e) { return { error: errorOf(e) }; }
+  }
   const parser = PARSER[language];
   if (!parser) return { error: { message: 'Nothing to format here.', line: 0 } };
   try {

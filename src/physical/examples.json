@@ -1,0 +1,253 @@
+[
+  {
+    "name": "LED from scratch · recorded lesson",
+    "project": "examples/led-from-scratch.json",
+    "folder": "Getting started",
+    "lesson": true
+  },
+  {
+    "name": "HelloLED",
+    "project": "examples/one-led.json",
+    "folder": "Getting started"
+  },
+  {
+    "name": "Light sensor · Button · LED",
+    "project": "examples/light-sensor-button-led.json",
+    "folder": "Getting started"
+  },
+  {
+    "name": "Four signals · input and output",
+    "project": "examples/four-signals.json",
+    "folder": "Getting started"
+  },
+  {
+    "name": "Field / feedback · two-way generative signals",
+    "project": "examples/field-feedback.json",
+    "folder": "Getting started"
+  },
+  {
+    "name": "I2C · Clock and motion",
+    "project": "examples/i2c-clock.json",
+    "folder": "Communications"
+  },
+  {
+    "name": "HelloLEDp5 · blink rate from p5",
+    "project": "examples/helloled-p5.json",
+    "folder": "Communications"
+  },
+  {
+    "name": "Serial basics · two-way LED (minimal)",
+    "project": "examples/serial-basics.json",
+    "folder": "Communications"
+  },
+  {
+    "name": "Field / feedback · two-way generative signals",
+    "project": "examples/field-feedback.json",
+    "folder": "Communications"
+  },
+  {
+    "name": "DIP switches · 4-bit hex display",
+    "project": "examples/dip-inputs.json",
+    "folder": "Inputs"
+  },
+  {
+    "name": "Keypad · scan rows and columns",
+    "project": "examples/keypad-scan.json",
+    "folder": "Inputs"
+  },
+  {
+    "name": "Slider and switch · analog + digital",
+    "project": "examples/slider-switch.json",
+    "folder": "Inputs"
+  },
+  {
+    "name": "Light and motion · photoresistor + PIR",
+    "project": "examples/light-motion.json",
+    "folder": "Inputs"
+  },
+  {
+    "name": "Sound sensors · analog level and threshold",
+    "project": "examples/sound-levels.json",
+    "folder": "Inputs"
+  },
+  {
+    "name": "Nano · displays / RGB / servo / buzzer",
+    "project": "examples/peripheral-lab.json",
+    "folder": "Boards"
+  },
+  {
+    "name": "NeoPixels · ring → strip → single LED",
+    "project": "examples/neopixel-chain.json",
+    "folder": "Outputs"
+  },
+  {
+    "name": "NeoPixel matrix · row-major pixels",
+    "project": "examples/neopixel-matrix.json",
+    "folder": "Outputs"
+  },
+  {
+    "name": "Relay · normally open / normally closed",
+    "project": "examples/relay-contacts.json",
+    "folder": "Outputs"
+  },
+  {
+    "name": "Stepper · A4988 STEP / DIR",
+    "project": "examples/stepper-driver.json",
+    "folder": "Outputs"
+  },
+  {
+    "name": "Mega · high pins / A15 / LED bar",
+    "project": "examples/mega-gpio.json",
+    "folder": "Boards"
+  },
+  {
+    "name": "Uno · HelloLED",
+    "project": "examples/one-led.json",
+    "folder": "Boards"
+  },
+  {
+    "name": "PWM · meter and signal probe",
+    "project": "examples/pwm-instruments.json",
+    "folder": "Instruments"
+  },
+  {
+    "name": "Plotter · multiple signals",
+    "project": "examples/plotter.json",
+    "folder": "Instruments"
+  },
+  {
+    "name": "Capacitor · smooth a square wave",
+    "project": "examples/rc-smoothing.json",
+    "folder": "Electronics foundations"
+  },
+  {
+    "name": "555 · oscillator and timing capacitor",
+    "project": "examples/555-astable.json",
+    "folder": "Electronics foundations"
+  },
+  {
+    "name": "NPN · transistor switching",
+    "project": "examples/npn-switch.json",
+    "folder": "Electronics foundations"
+  },
+  {
+    "name": "PNP · transistor switching",
+    "project": "examples/pnp-switch.json",
+    "folder": "Electronics foundations"
+  },
+  {
+    "name": "Diode · rectify and smooth",
+    "project": "examples/diode-rectifier.json",
+    "folder": "Electronics foundations"
+  },
+  {
+    "name": "LC · find resonance",
+    "project": "examples/lc-resonance.json",
+    "folder": "Electronics foundations"
+  },
+  {
+    "name": "AM · detect an audio envelope",
+    "project": "examples/am-detector.json",
+    "folder": "Electronics foundations"
+  },
+  {
+    "name": "Op-amp buffer and comparator",
+    "project": "examples/opamp-comparator.json",
+    "folder": "Electronics foundations"
+  },
+  {
+    "name": "Servo · Servo.h sweep",
+    "project": "examples/servo-sweep.json",
+    "folder": "Motors"
+  },
+  {
+    "name": "Servo · potentiometer position",
+    "project": "examples/servo-knob.json",
+    "folder": "Motors"
+  },
+  {
+    "name": "Stepper · Stepper.h and H-bridge",
+    "project": "examples/stepper-library.json",
+    "folder": "Motors"
+  },
+  {
+    "name": "Stepper · AccelStepper acceleration",
+    "project": "examples/stepper-acceleration.json",
+    "folder": "Motors"
+  },
+  {
+    "name": "DC motor · speed and direction",
+    "project": "examples/dc-motor-pwm.json",
+    "folder": "Motors"
+  },
+  {
+    "name": "Gear motor · compare shaft speeds",
+    "project": "examples/gear-motor-ratio.json",
+    "folder": "Motors"
+  },
+  {
+    "name": "Servo garden · twelve moving petals",
+    "project": "examples/servo-garden.json",
+    "folder": "Motors"
+  },
+  {
+    "name": "Ball to servo · sensor feedback",
+    "project": "examples/ball-to-servo.json",
+    "folder": "Mechanisms"
+  },
+  {
+    "name": "Continuous servo crank & slider · FS90R",
+    "project": "examples/servo-crank-slider.json",
+    "folder": "Mechanisms"
+  },
+  {
+    "name": "Gear motor four-bar linkage · coupler curve",
+    "project": "examples/gear-motor-four-bar.json",
+    "folder": "Mechanisms"
+  },
+  {
+    "name": "Servo scotch yoke · sinusoidal motion",
+    "project": "examples/servo-scotch-yoke.json",
+    "folder": "Mechanisms"
+  },
+  {
+    "name": "Gear motor spur gears · 12T:18T mesh",
+    "project": "examples/gear-motor-spur-gears.json",
+    "folder": "Mechanisms"
+  },
+  {
+    "name": "Traffic light · state machine & crosswalk",
+    "project": "examples/traffic-light.json",
+    "folder": "Outputs"
+  },
+  {
+    "name": "Rube Goldberg · chain reaction & goal sensor",
+    "project": "examples/rube-goldberg.json",
+    "folder": "Mechanisms"
+  },
+  {
+    "name": "Pulley system · hoist & proximity sensor",
+    "project": "examples/pulley-system.json",
+    "folder": "Mechanisms"
+  },
+  {
+    "name": "Pinball machine · flippers & bumper sensors",
+    "project": "examples/pinball-machine.json",
+    "folder": "Mechanisms"
+  },
+  {
+    "name": "Relay · AC lamp (isolated mains)",
+    "project": "examples/relay-ac-lamp.json",
+    "folder": "Outputs"
+  },
+  {
+    "name": "Relay · AC fan & lamp thermostat",
+    "project": "examples/relay-thermostat-fan.json",
+    "folder": "Outputs"
+  },
+  {
+    "name": "Relay · motion & light AC porch lamp",
+    "project": "examples/relay-night-lamp.json",
+    "folder": "Outputs"
+  }
+]
