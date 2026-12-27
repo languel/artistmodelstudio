@@ -12,6 +12,9 @@ import { attachMic, looksReady } from './voice.js';
 export function buildCommands(app) {
   const cmd = (category, name, run, keys = '', hint = '') => ({ id: `${category}:${name}`, category, name, run, keys, hint });
   const out = [
+    cmd('Board', 'Arduino · HelloLED circuit and p5', () => app.physical.example('examples/one-led.json')),
+    cmd('Board', 'Arduino · New Uno circuit', () => app.physical.add(null, 'uno')),
+    cmd('File', 'Import p5comp · project, ZIP or .ino', () => app.physical.pick()),
     cmd('File', 'New drawing (a new scene)', () => app.scenes.create()),
     cmd('File', 'Open file…', () => app.openFile()),
     cmd('File', 'Save to Assets', () => app.saveToAssets(), '⌘S'),
@@ -40,6 +43,7 @@ export function buildCommands(app) {
     cmd('Modular', 'Modular toolbar', () => app.modularToolbar?.toggle(), '', 'Its own island: a modular synth drawn on the canvas: sequencers (Euclid, Grid, Steps, Drums, Bits), oscillators, LFOs, instruments, effects; cables are paths'),
     ...['euclid', 'grid', 'drone', 'band', 'arecibo'].map(k => cmd('Modular', `Modular: add ${({ euclid: 'Euclidean drums', grid: 'a Grid melody', drone: 'a drone with an LFO', band: 'a small band', arecibo: 'the Arecibo message' })[k]}`, () => { app.modularToolbar?.show(); app.modularToolbar?.example(k); })),
     cmd('Modular', 'Modular: sound on / off', () => app.patch?.power()),
+    cmd('PComp', 'PComp toolbar', () => app.pcompToolbar?.toggle(), '', 'Build circuits directly on a drawing board'),
     cmd('Physics', 'Physics toolbar', () => app.physicsToolbar?.toggle(), '', 'Its own island: physics for the board you are on'),
     cmd('Physics', 'Physics on for this board', () => { app.physics?.setWorld(app.activeBoard || 'main', {}); app.physicsToolbar?.show(); }, '', 'What is drawn on the board falls, rolls and collides (closed marks fall, open lines are ground)'),
     cmd('Physics', 'Physics off for this board', () => app.physics?.setWorld(app.activeBoard || 'main', null)),
@@ -127,6 +131,7 @@ function slashAll(app) {
     { name: 'bake', args: '<png | svg>', doc: 'Bake the selection (or the board you are on) into one image mark: PNG, or SVG (vector, crisp at any zoom). Undo brings the marks back', run: arg => { const f = /svg/i.test(arg || '') ? 'svg' : 'png'; const ids = [...app.canvas.selected]; if (ids.length) { const el = app.bakeMarks(ids, { format: f, title: `${ids.length} marks` }); if (el) app.canvas.select([el.id]); } else app.bakeBoard(app.activeBoard || 'main', f); } },
     { name: 'convert', args: '<p5 | studio>', doc: 'The board you are on as a new board in the other language: studio code → the p5 sketch (runs here and in the p5 editor), or a sketch the studio wrote → studio code', run: arg => app.convertBoard(app.activeBoard || 'main', /studio/i.test(arg || '') ? 'studio' : 'p5') },
     { name: 'copy', args: '<png | svg | json | p5>', doc: 'Copy the selection (or the board you are on) to the clipboard', run: arg => { const k = (arg || 'png').toLowerCase(); const ids = [...app.canvas.selected]; if (ids.length) app.copySelection(k === 'p5' ? 'p5' : k, ids); else app.copyBoard(app.activeBoard || 'main', k); } },
+    { name: 'arduino', args: '', doc: 'Add a working Arduino circuit and p5 sketch with their codeboards', run: () => app.physical.example('examples/one-led.json') },
     { name: 'iannix', args: '', doc: 'Open an IanniX score (.iannix) as a new board: its curves, cursors and triggers become paths, travelers and events that play on the Timeline (the score runs as a program: open ones you trust)', run: () => app.importIannix().catch(err => app.log(`IanniX: ${err.message}`, 'error')) },
     { name: 'nous', args: '', doc: 'Open a Midinous (.nous) or midinojs project as a new board: its nodes and paths become marks that play on the Timeline, a grid cell a beat', run: () => app.importNous().catch(err => app.log(`Midinous: ${err.message}`, 'error')) },
     { name: 'midi', args: '<seconds>', doc: 'Export the score as a MIDI file: what it plays over that many seconds (the loop range, if marked), at the scene’s tempo', run: arg => app.exportMidi(arg).catch(err => app.log(`MIDI file: ${err.message}`, 'error')) },

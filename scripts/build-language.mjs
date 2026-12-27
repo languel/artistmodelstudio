@@ -1,6 +1,7 @@
 // The editor's language service for p5.js and three.js sketches: the TypeScript language service in a worker,
 // with the type definitions of p5, three and the browser. Built into public/lang/ (not committed) and loaded
 // only when the editor's code help is on. Skipped when it is already up to date.
+import { createHash } from 'node:crypto';
 import { build } from 'esbuild';
 import ts from 'typescript';
 import * as walzer from 'walzerjs';
@@ -10,7 +11,7 @@ import { existsSync, readFileSync } from 'node:fs';
 const out = 'public/lang';
 const stamp = `${out}/.stamp`;
 const version = p => (existsSync(`node_modules/${p}/package.json`) ? JSON.parse(readFileSync(`node_modules/${p}/package.json`, 'utf8')).version : 'none');
-const key = ['typescript', '@types/p5', '@types/three', 'walzerjs'].map(version).join('|');
+const key = ['typescript', '@types/p5', '@types/three', 'walzerjs'].map(version).join('|') + createHash('sha256').update(readFileSync('src/workbench/languageWorker.js')).digest('hex');
 if (existsSync(`${out}/language-worker.mjs`) && existsSync(`${out}/language-types.json`) && existsSync(stamp) && readFileSync(stamp, 'utf8') === key && !process.argv.includes('--force')) process.exit(0);
 
 await mkdir(out, { recursive: true });

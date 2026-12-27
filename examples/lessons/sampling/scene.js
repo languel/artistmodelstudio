@@ -86,7 +86,7 @@ function heightFor(md, width) {
   return Math.ceil(h + 8);
 }
 
-export async function buildLessonScene(app, { language = 'studio', expl = false, lesson: LESSON = SAMPLING, title = `Lesson: ${LESSON.title}${expl || language === 'expl' ? ' (p5.js expl)' : language === 'p5' ? ' (p5.js)' : ''}` } = {}) {
+export async function buildLessonScene(app, { language = 'studio', expl = false, startAt, lesson: LESSON = SAMPLING, title = `Lesson: ${LESSON.title}${expl || language === 'expl' ? ' (p5.js expl)' : language === 'p5' ? ' (p5.js)' : ''}` } = {}) {
   // Bibliography columns: the lesson's, or the sampling lesson's two (pictures, literature).
   const bibs = LESSON.bibliography || [{ title: 'Pictures', items: BIBLIOGRAPHY.pictures, width: 440 }, { title: 'Literature', items: BIBLIOGRAPHY.history }];
   const bibTitle = t => `Bibliography: ${t.toLowerCase()}`, bib1 = bibTitle(bibs[0].title);
@@ -209,7 +209,7 @@ export async function buildLessonScene(app, { language = 'studio', expl = false,
 
   if (LESSON.setup) { try { await LESSON.setup(app, ids); } catch (err) { app.log?.(`Lesson setup: ${err.message}`, 'error'); } }
   st.change('page intro', d => { if (d.meta) delete d.meta.intro; });
-  const first = st.doc.boards.find(b => b.title === LESSON.title && b.kind === 'frame');
+  const first = st.doc.boards.find(b => b.title === (startAt || LESSON.title) && b.kind === 'frame');
   app.goToBoard(first?.id || 'main', { animate: true });
   return st.doc.boards.length + 1;
 }

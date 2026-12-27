@@ -1,3 +1,5 @@
+import { PhysicalStudio } from '../physical/studio.js';
+import { receiveNames, physicalP5, serialSetup, sketchLibraries } from '../physical/sketch.js';
 import { canMinify } from './codeTools.js';
 import { compilerText, usesWalzer, walzerFrame, WalzerBoard } from './walzer.js';
 /**
@@ -87,7 +89,7 @@ const fileLoader = files => `(() => {
 })();`;
 
 /** The page a frame runs: the bridge, then (for p5) p5.js and its files, then the board's code. */
-function frameDoc(kind, code, token, board, p5Source = '', files = {}, perf = false, threeMods = null, seed = null, ctl = {}, scale = 1, renderMode = false) {
+function frameDoc(kind, code, token, board, p5Source = '', files = {}, perf = false, threeMods = null, seed = null, ctl = {}, scale = 1, renderMode = false, serial = null) {
   const bridge = `(() => {
   // A sandboxed frame has no storage: reading it throws. Libraries that touch it (ml5, tfjs) get a
   // stand-in that forgets on reload.
@@ -255,6 +257,7 @@ function frameDoc(kind, code, token, board, p5Source = '', files = {}, perf = fa
   window.ams = Object.freeze({
     board: ${JSON.stringify(board.title)}, width: ${board.width}, height: ${board.height},
     params,
+    ${serial ? 'serial: ' + serialSetup(token, serial.initial) + ',' : ''}
     call: (tool, args = {}) => ask('call', { tool, args }),
     mark: (role, points, opts = {}) => ask('call', { tool: 'ams_add', args: { role, points, board: ${JSON.stringify(board.id)}, ...opts } }),
     frame: name => ask('frame', { name })
@@ -269,7 +272,7 @@ function frameDoc(kind, code, token, board, p5Source = '', files = {}, perf = fa
   const body = kind === 'three'
     ? `${scaffold}<script>${bridge}</script><script>window.__amsFiles = ${JSON.stringify(files).replace(/</g, '\\u003c')};</script><script type="application/json" id="three-modules">${JSON.stringify(threeMods?.modules || {}).replace(/</g, '\\u003c')}</script><script type="module">${threeLoader(token)}</script>`
     : kind === 'p5'
-    ? `<script>${bridge}</script><script>${p5Source.replace(/<\/script/gi, '<\\/script')}</script>${usesP5Sound(code) ? `<script crossorigin="anonymous" src="${P5_SOUND_URL}"></script>` : ''}<script>${fileLoader(files)}</script>${/\bml5\./.test(code) ? '<script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/ml5@1/dist/ml5.min.js"></script>' : ''}<script>${code.replace(/<\/script/gi, '<\\/script')}</script>`
+    ? `<script>${bridge}</script>${physicalP5(serial?.workbench, p5Source)}${serial ? sketchLibraries(serial.workbench) : ''}${usesP5Sound(code) ? `<script crossorigin="anonymous" src="${P5_SOUND_URL}"></script>` : ''}<script>${fileLoader(files)}</script>${/\bml5\./.test(code) ? '<script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/ml5@1/dist/ml5.min.js"></script>' : ''}<script>${code.replace(/<\/script/gi, '<\\/script')}</script>`
     : `<script>${bridge}</script>${soundBridge}${code}`;
   return `<!doctype html><html><head><meta charset="utf-8"><style>${style}</style></head><body>${body}</body></html>`;
 }
@@ -277,6 +280,7 @@ function frameDoc(kind, code, token, board, p5Source = '', files = {}, perf = fa
 export class BoardFrames {
   constructor(app) {
     this.app = app;
+    app.physical = new PhysicalStudio(app);
     this.canvas = app.canvas;
     this.layer = document.createElement('div');
     this.layer.className = 'wb-frames';
@@ -318,11 +322,16 @@ export class BoardFrames {
   update() {
     const doc = this.canvas.previewDoc || this.app.store.doc, z = this.canvas.cam.z, seen = new Set();
     // Titles changed (a board added, renamed, removed): links in documents mean something else now.
+    if (this.physicalScene !== this.app.scenes?.current) {
+      this.physicalScene = this.app.scenes?.current;
+      for (const [id, f] of this.frames) if (f.kind === 'arduino' || f.link || f.tk === 'arduino') this.release(id, f);
+    }
     const sig = boardsOf(doc).map(b => b.title).join('\u0001');
     if (sig !== this.titles) { this.titles = sig; this.relink(); }
     for (const b of boardsOf(doc)) {
-      const kind = boardKind(b);
-      if (kind === 'drawing' || kind === 'frame' || b.hidden || !(this.canvas.boardOnScreen(b, 0.05) || (!b.paused && (kind === 'walzer' || (kind === 'html' && usesWalzer(b.code)))) || this.app.outputs?.wants(b.id) || this.renderWants?.has(b.id))) continue;   // (a board sent to an output runs off screen too)
+      // A PComp layer leaves the drawing board and its Studio code intact.
+      const kind = b.circuit?.layer && boardKind(b) === 'drawing' ? 'arduino' : boardKind(b);
+      if (kind === 'drawing' || kind === 'frame' || b.hidden || !(this.canvas.boardOnScreen(b, 0.05) || (kind === 'arduino' && this.frames.has(b.id)) || (b.arduinoId && this.app.physical.mounted.get(b.arduinoId)?.connected) || (!b.paused && (kind === 'walzer' || (kind === 'html' && usesWalzer(b.code)))) || this.app.outputs?.wants(b.id) || this.renderWants?.has(b.id))) continue;   // (a board sent to an output runs off screen too)
       seen.add(b.id);
       let f = this.frames.get(b.id);
       if (f && f.kind !== kind) { this.release(b.id, f); f = null; }
@@ -430,8 +439,10 @@ export class BoardFrames {
   sendPipe(f) { try { f.iframe.contentWindow?.postMessage({ amsFrame: f.token, type: 'pipe', on: Boolean(this.pipes?.has(f.id) || this.taps?.get(f.id)?.size) }, '*'); } catch { /* gone */ } }
 
   release(id, f) {
+    if (f.kind === 'arduino') this.app.physical.release(f);
     f.walzer?.dispose();
     this.frames.delete(id);
+    if (f.dirty && f.tk === 'arduino' && f.document === this.app.store.doc) this.pushCode(f);
     clearTimeout(f.timer); clearInterval(f.liveTimer); f.smTap?.(); f.editor?.destroy(); f.panel?.destroy();
     if ((f.kind === 'p5' || f.kind === 'three') && f.running) { this.snap(f); setTimeout(() => f.el.remove(), 400); }   // its last picture first
     else f.el.remove();
@@ -441,11 +452,26 @@ export class BoardFrames {
     const dark = luminance(b.ground) < 0.45;
     f.el.classList.toggle('dark', dark);
     f.el.style.setProperty('--ground', b.ground || '#f3efe6');
+    const replay = this.app.physical.replay;
+    if (f.kind === 'p5' && replay?.sketch === b.id) {
+      if (!f.replay) {
+        f.iframe?.remove(); f.iframe = null; f.running = false;
+        f.replay = document.createElement('img');
+        f.replay.alt = 'Recorded sketch';
+        f.replay.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--wb-panel)';
+        f.el.append(f.replay);
+      }
+      f.replay.hidden = !replay.image;
+      if (replay.image && f.replay.src !== replay.image) f.replay.src = replay.image;
+      return;
+    }
+    if (f.replay) { f.replay.remove(); f.replay = null; }
     const raw = b.code || '';
     if (f.kind === 'p5' || f.kind === 'three') this.syncPanel(f, b, raw);
     // p5 and three: values of controls the code declares are changed in the running sketch, so only the rest of the code starts it again.
     const inst = f.kind === 'p5' || f.kind === 'three' ? instrument(raw) : { code: raw, sig: raw, values: {} };
     const code = inst.code;
+    if (f.kind === 'arduino') { this.app.physical.mount(f, b); return; }
     if (f.kind === 'player') { this.refreshPlayer(f, b); return; }
     if (f.kind === 'playlist') { this.refreshPlaylist(f, b); return; }
     if (f.kind === 'stopmotion') { this.refreshStopmotion(f, b); return; }
@@ -500,12 +526,17 @@ export class BoardFrames {
       if (!f.threeMods) return;
     }
     // The files it loads by name, from the sources (read once, kept as data URLs).
+    const link = ['p5', 'three', 'html'].includes(f.kind) && b.arduinoId;
+    const circuit = link && this.app.physical.board(link)?.circuit;
+    const physical = link && this.app.physical.mounted.get(link);
+    const serial = link ? { initial: { names: receiveNames(b.code || ''), connected: !!physical?.connected, mode: physical?.mode || 'simulation' }, workbench: circuit?.workbench } : null;
     const wanted = f.kind === 'p5' || f.kind === 'three' ? filesOf(code, f.kind) : [];
-    this.loadFiles(wanted.filter(n => !(n in this.files)));
-    if (wanted.some(n => this.files[n] === undefined)) return;   // still reading: the sketch starts when they are here
-    const files = Object.fromEntries(wanted.filter(n => this.files[n]).map(n => [n, this.files[n]]));
-    if (!f.running || f.code !== inst.sig || f.size !== `${b.width}x${b.height}`) {
-      f.code = inst.sig; f.vals = { ...inst.values, ...(this.app.player?.ctlValuesFor?.(b.id) || {}) }; f.size = `${b.width}x${b.height}`; f.running = true; f.errors = [];
+    const assets = circuit?.workbench?.assets || {};
+    this.loadFiles(wanted.filter(n => !assets[n]?.src && !(n in this.files)));
+    if (wanted.some(n => !assets[n]?.src && this.files[n] === undefined)) return;   // still reading: the sketch starts when they are here
+    const files = Object.fromEntries(wanted.map(n => [n, assets[n]?.src || this.files[n]]).filter(([, value]) => value));
+    if (!f.running || f.link !== link || f.code !== inst.sig || f.size !== `${b.width}x${b.height}`) {
+      f.link = link; f.code = inst.sig; f.vals = { ...inst.values, ...(this.app.player?.ctlValuesFor?.(b.id) || {}) }; f.size = `${b.width}x${b.height}`; f.running = true; f.errors = [];
       f.wantsMidi = /\bmidi\s*\.\s*(cc|note|notes|recent|bend|level|last|range|raw|unit|signal|onNote)\b/.test(code);   // (only sketches that read the MIDI source are sent it)
       f.wantsPatch = /\bpatch\s*\.\s*(on|level|bass|mid|treble|bands|spectrum|wave|steps|notes|last|count|onNote)\b/.test(code);   // (only sketches that read the modular synth are sent it)
       f.iframe?.remove();
@@ -515,7 +546,7 @@ export class BoardFrames {
       iframe.setAttribute('allow', 'autoplay; midi; microphone; camera');   // sound starts on a click inside; a sketch may read a MIDI keyboard, listen to the microphone or watch the camera (the browser asks first)
       iframe.title = b.title;
       f.perf = Boolean(this.app.perfWanted?.(b));
-      iframe.srcdoc = frameDoc(f.kind, code, f.token, b, this.p5Source, files, f.perf, f.threeMods, this.seeds.get(b.id) ?? null, f.vals, f.scaleSent = this.pixelRatioFor(), Boolean(this.renderMode));
+      iframe.srcdoc = frameDoc(f.kind, code, f.token, b, this.p5Source, files, f.perf, f.threeMods, this.seeds.get(b.id) ?? null, f.vals, f.scaleSent = this.pixelRatioFor(), Boolean(this.renderMode), serial);
       f.iframe = iframe;
       iframe.addEventListener('load', () => { this.sendPipe(f); this.sendForward(f);
         if (f.walzer) compilerText().then(text => { if (f.iframe === iframe) f.walzer?.clock(text); }).catch(err => f.walzer?.error(err)); });   // (an output may be waiting for it)
@@ -564,13 +595,27 @@ export class BoardFrames {
   refreshCode(f, b) {
     const target = f.kind === 'walzer' ? b : b.of ? boardById(this.app.store.doc, b.of) : null;
     const tk = target ? boardKind(target) : null;
-    const lang = { walzer: 'walzer', three: 'three', p5: 'p5', html: 'html', markdown: 'markdown', drawing: 'ams' }[tk] || 'p5';
-    f.of = b.of;
-    f.el.classList.toggle('interactive', (this.app.activeBoard || MAIN) === b.id);
-    const code = (tk === 'walzer' ? target.walzerDraft ?? target.code : target?.code) || '';
+    f.file = b.codeFile;
+    const lang = f.file ? this.app.physical.fileLanguage(f.file) : { arduino: 'arduino', walzer: 'walzer', three: 'three', p5: 'p5', html: 'html', markdown: 'markdown', drawing: 'ams' }[tk] || 'p5';
+    f.of = b.of; f.document = this.app.store.doc;
+    const physical = tk === 'arduino' || (tk === 'p5' && target.arduinoId);
+    f.el.classList.toggle('interactive', !!physical || (this.app.activeBoard || MAIN) === b.id);
+    if (physical && !f.activateCode) {
+      f.activateCode = () => {
+        if (this.app.activeBoard !== f.id) this.app.goToBoard(f.id, { fit: false });
+      };
+      f.el.addEventListener('pointerdown', f.activateCode, true);
+    }
+    const replay = this.app.physical.replay;
+    const reviewing = !!replay && (replay.circuit === b.of || (replay.sketch && replay.sketch === b.of));
+    f.el.inert = reviewing;
+    const workbench = reviewing && this.app.physical.board(replay.circuit)?.circuit?.workbench;
+    const fileName = reviewing && (f.file || (b.of === replay.circuit ? workbench?.arduinoName || 'sketch.ino' : workbench?.p5Name || 'sketch.js'));
+    const code = reviewing ? replay.files[fileName] || '' : f.file ? target?.circuit?.workbench?.files?.[f.file] ?? '' : (tk === 'walzer' ? target.walzerDraft ?? target.code : target?.code) || '';
     const run = () => {
       if (f.tk === 'walzer') { clearTimeout(f.timer); f.dirty = false; this.runWalzer(f.of, f.editor.value); }
-      else this.restart(f.of);
+      else if (f.tk === 'arduino') { clearTimeout(f.timer); this.pushCode(f); this.app.physical.run(f.of); }
+      else { if (f.dirty) { clearTimeout(f.timer); this.pushCode(f); } this.restart(f.of); }
     };
     if (!f.editor) {
       f.el.classList.add('wb-code-board');
@@ -579,13 +624,14 @@ export class BoardFrames {
       const mk = (glyph, title, fn) => { const x = document.createElement('button'); x.className = 'wb-icon-btn'; x.title = title; x.innerHTML = icon(glyph); x.addEventListener('click', fn); return x; };
       f.minify = mk('minimize', 'Minify the selection or all code (Alt+Shift+M)', () => f.editor.minimize());
       head.append(f.name, document.createElement('span'), mk('format', 'Format the code (Alt+Shift+F)', () => f.editor.format()), f.minify, mk('play', 'Run: start the sketch again (Cmd+Enter)', run));
+      if (tk === 'arduino') head.append(mk('stop', 'Stop circuit (Ctrl+.)', () => this.app.physical.stop(f.of)));
       head.children[1].style.flex = '1';
       const host = document.createElement('div'); host.className = 'wb-cb-host';
       f.el.append(head, host);
       f.editor = createCodeEditor(host, {
         value: code, language: lang,
         onFontSize: codeFontSize => this.app.store.updateBoard(f.id, { codeFontSize }),
-        onRun: run, onStop: () => this.stopWalzer(f.of), onNotice: note => this.app.log?.(note),
+        onRun: run, onStop: () => f.tk === 'arduino' ? this.app.physical.stop(f.of) : this.stopWalzer(f.of), onNotice: note => this.app.log?.(note),
         onChange: () => {
           if (f.loading) return;
           f.dirty = true;
@@ -602,11 +648,11 @@ export class BoardFrames {
     f.tk = tk;
     f.el.dataset.codeTheme = codeThemeOf(b);
     f.el.classList.toggle('wb-code-transparent', hasTransparentCode(b));
-    const type = { ams: 'studio code', three: 'three.js', p5: 'p5.js', walzer: 'Walzer', html: 'HTML', markdown: 'Markdown' }[lang];
+    const type = { arduino: 'Arduino C++', ams: 'studio code', three: 'three.js', p5: 'p5.js', walzer: 'Walzer', html: 'HTML', markdown: 'Markdown' }[lang];
     f.toolbar.hidden = Boolean(b.hideCodeToolbar);
     f.minify.hidden = !canMinify(lang);
     f.editor.setBoardStyle(b);
-    f.title = target ? `${target.title} · ${type}` : 'No board to show';
+    f.title = f.file || (target ? `${target.title} · ${type}` : 'No board to show');
     if (f.name && !f.hasError) f.name.textContent = f.title;
     if (f.lang !== lang) { f.lang = lang; f.editor.setLanguage(lang); }
     // What the board's code is now, when it was changed somewhere else (not while this editor is being used).
@@ -655,6 +701,7 @@ export class BoardFrames {
   pushCode(f) {
     const t = f.of ? boardById(this.app.store.doc, f.of) : null;
     f.dirty = false;
+    if (f.file) { this.app.physical.saveFile(f.of, f.file, f.editor.value); return; }
     if (t?.kind === 'walzer') {
       if ((t.walzerDraft ?? t.code ?? '') !== f.editor.value) this.app.store.updateBoard(t.id, { walzerDraft: f.editor.value });
       return;
@@ -1036,6 +1083,7 @@ export class BoardFrames {
       return;
     }
     const f = this.frames.get(id);
+    if (d.type === 'serial-write' || d.type === 'serial-ready') { this.app.physical.fromSketch(f, e); return; }
     if (d.type === 'camera-gesture') {
       const iframe = f?.iframe;
       if (!iframe || e.source !== iframe.contentWindow) return;

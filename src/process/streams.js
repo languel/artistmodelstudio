@@ -26,9 +26,9 @@ export const setSourceProvider = fn => { provider = fn; };
 export const hasSources = () => Boolean(provider);
 
 const EMPTY = { r: 128, g: 128, b: 128 };
-function emptySampler(name, rect) {
+export function emptySampler(name, rect) {
   const s = {
-    ready: false, name, frame: 0, width: 1, height: 1,
+    ready: false, name, signals: {}, signal: () => 0, frame: 0, width: 1, height: 1,
     rgb: () => [EMPTY.r, EMPTY.g, EMPTY.b], color: () => '#808080', value: () => 0.5,
     colorAt: () => '#808080', valueAt: () => 0.5,
     pose: [], hands: [], face: [], mask: () => 0, point: () => null, fired: () => false, track: () => [],

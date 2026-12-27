@@ -509,6 +509,11 @@ export class ProcessStore {
           else board.codeTheme = theme;
         }
       }
+      for (const key of ['circuit', 'arduinoId', 'codeFile']) if (key in patch) {
+        const board = id === MAIN ? d.artboard : d.boards.find(b => b.id === id);
+        if (board && patch[key]) board[key] = patch[key];
+        else if (board) delete board[key];
+      }
       if ('walzerDraft' in patch) {
         const board = id === MAIN ? d.artboard : d.boards.find(b => b.id === id);
         if (board && typeof patch.walzerDraft === 'string') board.walzerDraft = patch.walzerDraft;
@@ -551,6 +556,11 @@ export class ProcessStore {
       if (deleteMarks) d.elements = d.elements.filter(e => e.board !== id);
       else for (const e of d.elements) if (e.board === id) e.board = BLACKBOARD;
       if (d.train === id) delete d.train;
+      for (const board of [d.artboard, ...d.boards]) {
+        if (board.arduinoId === id) delete board.arduinoId;
+        if (board.circuit?.materials?.some(link => link.id === id))
+          board.circuit = { ...board.circuit, materials: board.circuit.materials.filter(link => link.id !== id) };
+      }
     }, opts);
   }
 

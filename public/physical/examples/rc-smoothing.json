@@ -1,0 +1,298 @@
+{
+  "version": 2,
+  "canvas": {
+    "camera": {
+      "x": 30,
+      "y": 80,
+      "zoom": 1
+    },
+    "snap": true,
+    "orthogonal": true,
+    "labels": true,
+    "gridReference": "breadboard"
+  },
+  "workbench": {
+    "name": "Capacitor · smooth a square wave",
+    "layout": "tabs",
+    "activeView": "circuit",
+    "splitRatio": 0.6,
+    "files": {}
+  },
+  "diagram": {
+    "version": 1,
+    "parts": [
+      {
+        "id": "gen",
+        "type": "p5comp-signal-generator",
+        "left": 40,
+        "top": 80,
+        "attrs": {
+          "waveform": "square",
+          "frequency": 5,
+          "amplitude": 2.5,
+          "offset": 2.5,
+          "duty": 0.5
+        }
+      },
+      {
+        "id": "r",
+        "type": "wokwi-resistor",
+        "left": 210,
+        "top": 162,
+        "attrs": {
+          "value": "1k"
+        },
+        "label": "1 kΩ"
+      },
+      {
+        "id": "c",
+        "type": "p5comp-capacitor",
+        "left": 280,
+        "top": 240,
+        "attrs": {
+          "value": "10uF"
+        },
+        "label": "10 µF"
+      },
+      {
+        "id": "g",
+        "type": "p5comp-ground",
+        "left": 125,
+        "top": 360,
+        "attrs": {}
+      },
+      {
+        "id": "scope",
+        "type": "p5comp-oscilloscope",
+        "left": 380,
+        "top": 80,
+        "attrs": {
+          "timeWindow": 0.4,
+          "voltsPerDiv": 1,
+          "triggerLevel": 2.5,
+          "triggerMode": "auto"
+        }
+      },
+      {
+        "id": "plot",
+        "type": "p5comp-plotter",
+        "left": 380,
+        "top": 320,
+        "attrs": {
+          "timeWindow": 3,
+          "layout": "overlay",
+          "autoNormalize": false,
+          "min": 0,
+          "max": 5
+        }
+      }
+    ],
+    "connections": [
+      [
+        "gen:GND",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 140,
+            "y": 348
+          },
+          {
+            "x": 145,
+            "y": 348
+          }
+        ]
+      ],
+      [
+        "gen:OUT",
+        "r:1",
+        "#8796a6",
+        [
+          {
+            "x": 65,
+            "y": 174
+          },
+          {
+            "x": 198,
+            "y": 174
+          },
+          {
+            "x": 198,
+            "y": 167.65
+          }
+        ]
+      ],
+      [
+        "r:2",
+        "c:1",
+        "#8796a6",
+        [
+          {
+            "x": 280.8,
+            "y": 167.65
+          },
+          {
+            "x": 280.8,
+            "y": 228
+          },
+          {
+            "x": 268,
+            "y": 228
+          },
+          {
+            "x": 268,
+            "y": 258
+          }
+        ]
+      ],
+      [
+        "c:2",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 352,
+            "y": 258
+          },
+          {
+            "x": 352,
+            "y": 348
+          },
+          {
+            "x": 145,
+            "y": 348
+          }
+        ]
+      ],
+      [
+        "scope:GND",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 400,
+            "y": 308
+          },
+          {
+            "x": 145,
+            "y": 308
+          }
+        ]
+      ],
+      [
+        "scope:CH1",
+        "gen:OUT",
+        "#c9a26b",
+        [
+          {
+            "x": 500,
+            "y": 288
+          },
+          {
+            "x": 65,
+            "y": 288
+          }
+        ]
+      ],
+      [
+        "scope:CH2",
+        "c:1",
+        "#7ba9ca",
+        [
+          {
+            "x": 600,
+            "y": 296
+          },
+          {
+            "x": 268,
+            "y": 296
+          },
+          {
+            "x": 268,
+            "y": 258
+          }
+        ]
+      ],
+      [
+        "plot:GND",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 395,
+            "y": 540
+          },
+          {
+            "x": 177,
+            "y": 540
+          },
+          {
+            "x": 177,
+            "y": 340
+          },
+          {
+            "x": 148,
+            "y": 340
+          },
+          {
+            "x": 148,
+            "y": 348
+          },
+          {
+            "x": 145,
+            "y": 348
+          }
+        ]
+      ],
+      [
+        "plot:CH1",
+        "gen:OUT",
+        "#c9a26b",
+        [
+          {
+            "x": 428,
+            "y": 548
+          },
+          {
+            "x": 57,
+            "y": 548
+          },
+          {
+            "x": 57,
+            "y": 174
+          },
+          {
+            "x": 65,
+            "y": 174
+          }
+        ]
+      ],
+      [
+        "plot:CH2",
+        "c:1",
+        "#7ba9ca",
+        [
+          {
+            "x": 464,
+            "y": 556
+          },
+          {
+            "x": 260.8,
+            "y": 556
+          },
+          {
+            "x": 260.8,
+            "y": 258
+          }
+        ]
+      ]
+    ]
+  },
+  "controls": {},
+  "api": "none",
+  "arduino": "// Analog-only lesson: no Arduino firmware required.\n",
+  "p5": {
+    "none": "function setup() {\n  createCanvas(480, 300);\n  textFont(\"sans-serif\");\n}\n\nfunction draw() {\n  background(\"#1a1c1b\");\n  noStroke();\n  textAlign(LEFT, TOP);\n  fill(\"#e6e8e6\");\n  textSize(18);\n  text(\"RC Low-Pass Filter · Smoothing a Square Wave\", 20, 18);\n  const tau = map(constrain(mouseX || 240, 20, 460), 20, 460, 0.04, 0.9);\n  fill(\"#9aa3a0\");\n  textSize(12);\n  text(\"Move pointer horizontally to adjust RC time constant τ = \" + tau.toFixed(2) + \" T\", 20, 44);\n\n  fill(\"#252827\");\n  rect(20, 74, 440, 206, 10);\n\n  // Raw square wave (CH1)\n  noFill();\n  stroke(\"#4e8da6\");\n  strokeWeight(2);\n  beginShape();\n  let vOut = 0;\n  const smoothed = [];\n  for (let i = 0; i < 400; i++) {\n    const phase = ((i / 100) + frameCount * 0.008) % 1;\n    const vin = phase < 0.5 ? 1 : 0;\n    const dt = 0.01;\n    vOut += ((vin - vOut) * dt) / tau;\n    smoothed.push(vOut);\n    vertex(40 + i, map(vin, 0, 1, 246, 110));\n  }\n  endShape();\n\n  // Smoothed capacitor voltage (CH2)\n  stroke(\"#e8bd53\");\n  strokeWeight(3);\n  beginShape();\n  for (let i = 0; i < smoothed.length; i++) {\n    vertex(40 + i, map(smoothed[i], 0, 1, 246, 110));\n  }\n  endShape();\n\n  noStroke();\n  fill(\"#4e8da6\"); textSize(11); text(\"CH1: Square input\", 34, 86);\n  fill(\"#e8bd53\"); text(\"CH2: Capacitor Vout\", 160, 86);\n}\n"
+  },
+  "artifact": null
+}

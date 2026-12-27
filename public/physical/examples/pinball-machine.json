@@ -1,0 +1,287 @@
+{
+  "version": 2,
+  "canvas": {
+    "camera": {
+      "x": 40,
+      "y": 60,
+      "zoom": 0.85
+    },
+    "snap": true,
+    "orthogonal": true,
+    "color": "#788fa5",
+    "labels": true,
+    "gridMultiplier": 1,
+    "gridReference": "breadboard",
+    "gridBetween": false
+  },
+  "workbench": {
+    "name": "Pinball machine · flippers & bumper sensors",
+    "arduinoName": "pinball-machine.ino",
+    "layout": "tabs",
+    "activeView": "circuit",
+    "files": {
+      "index.html": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>p5 sketch</title>\n    <script src=\"p5.js\"></script>\n    <style>html, body { margin: 0; padding: 0; } canvas { display: block; }</style>\n  </head>\n  <body>\n    <main id=\"canvas\"></main>\n    <script src=\"sketch.js\"></script>\n  </body>\n</html>\n"
+    },
+    "physics": {
+      "version": 1,
+      "world": {
+        "gravity": [
+          0,
+          9.8
+        ],
+        "ppm": 50,
+        "speed": 1,
+        "iterations": 8,
+        "floor": true,
+        "floorY": 420
+      },
+      "bodies": [
+        {
+          "id": "wall22",
+          "label": "Left rail",
+          "type": "static",
+          "shape": "box",
+          "x": 345,
+          "y": 180,
+          "angle": -8,
+          "w": 12,
+          "h": 240,
+          "color": "#6c7b88",
+          "density": 1.2,
+          "friction": 0.45,
+          "bounce": 0.5,
+          "damping": 0.08,
+          "angularDamping": 0.08
+        },
+        {
+          "id": "wall23",
+          "label": "Right rail",
+          "type": "static",
+          "shape": "box",
+          "x": 535,
+          "y": 180,
+          "angle": 8,
+          "w": 12,
+          "h": 240,
+          "color": "#6c7b88",
+          "density": 1.2,
+          "friction": 0.45,
+          "bounce": 0.5,
+          "damping": 0.08,
+          "angularDamping": 0.08
+        },
+        {
+          "id": "wall24",
+          "label": "Top arch",
+          "type": "static",
+          "shape": "box",
+          "x": 440,
+          "y": 62,
+          "angle": 0,
+          "w": 200,
+          "h": 12,
+          "color": "#6c7b88",
+          "density": 1.2,
+          "friction": 0.45,
+          "bounce": 0.7,
+          "damping": 0.08,
+          "angularDamping": 0.08
+        },
+        {
+          "id": "bumper25",
+          "label": "Bumper 1",
+          "type": "static",
+          "shape": "circle",
+          "x": 402,
+          "y": 130,
+          "angle": 0,
+          "r": 18,
+          "color": "#c45b4a",
+          "density": 1.2,
+          "friction": 0.45,
+          "bounce": 1.15,
+          "damping": 0.08,
+          "angularDamping": 0.08
+        },
+        {
+          "id": "bumper26",
+          "label": "Bumper 2",
+          "type": "static",
+          "shape": "circle",
+          "x": 478,
+          "y": 130,
+          "angle": 0,
+          "r": 18,
+          "color": "#e8bd53",
+          "density": 1.2,
+          "friction": 0.45,
+          "bounce": 1.15,
+          "damping": 0.08,
+          "angularDamping": 0.08
+        },
+        {
+          "id": "bumper27",
+          "label": "Bumper 3",
+          "type": "static",
+          "shape": "circle",
+          "x": 440,
+          "y": 182,
+          "angle": 0,
+          "r": 18,
+          "color": "#5ca688",
+          "density": 1.2,
+          "friction": 0.45,
+          "bounce": 1.15,
+          "damping": 0.08,
+          "angularDamping": 0.08
+        },
+        {
+          "id": "flipper20",
+          "label": "Flipper",
+          "type": "dynamic",
+          "shape": "box",
+          "x": 422,
+          "y": 286,
+          "angle": 14,
+          "w": 84,
+          "h": 14,
+          "color": "#d97742",
+          "density": 2.4,
+          "friction": 0.45,
+          "bounce": 0.9,
+          "damping": 0.08,
+          "angularDamping": 0.08
+        },
+        {
+          "id": "pinball21",
+          "label": "Pinball",
+          "type": "dynamic",
+          "shape": "circle",
+          "x": 452,
+          "y": 95,
+          "angle": 0,
+          "r": 11,
+          "color": "#e6e8e6",
+          "trace": true,
+          "density": 2.2,
+          "friction": 0.08,
+          "bounce": 0.82,
+          "damping": 0.08,
+          "angularDamping": 0.08
+        }
+      ],
+      "joints": [
+        {
+          "id": "j28",
+          "kind": "hinge",
+          "a": null,
+          "b": "flipper20",
+          "anchor": [
+            386,
+            278
+          ],
+          "actuatorId": "servo1",
+          "mount": "shaft"
+        }
+      ],
+      "sensors": [
+        {
+          "id": "bumper_hit_1",
+          "kind": "collision",
+          "label": "Bumper 1 hit",
+          "bodyId": "bumper25",
+          "x": 402,
+          "y": 130,
+          "r": 22
+        },
+        {
+          "id": "bumper_hit_2",
+          "kind": "collision",
+          "label": "Bumper 2 hit",
+          "bodyId": "bumper26",
+          "x": 478,
+          "y": 130,
+          "r": 22
+        },
+        {
+          "id": "bumper_hit_3",
+          "kind": "collision",
+          "label": "Bumper 3 hit",
+          "bodyId": "bumper27",
+          "x": 440,
+          "y": 182,
+          "r": 22
+        }
+      ]
+    }
+  },
+  "diagram": {
+    "version": 1,
+    "parts": [
+      {
+        "id": "board",
+        "type": "wokwi-arduino-uno",
+        "left": 40,
+        "top": 140,
+        "attrs": {}
+      },
+      {
+        "id": "btn",
+        "type": "wokwi-pushbutton",
+        "left": 260,
+        "top": 240,
+        "attrs": {}
+      },
+      {
+        "id": "servo1",
+        "type": "wokwi-servo",
+        "left": 360,
+        "top": 240,
+        "attrs": {}
+      }
+    ],
+    "connections": [
+      [
+        "board:2",
+        "btn:1.l",
+        "#4e8da6",
+        []
+      ],
+      [
+        "btn:2.l",
+        "board:GND.1",
+        "#242625",
+        []
+      ],
+      [
+        "board:9",
+        "servo1:PWM",
+        "#e8bd53",
+        []
+      ],
+      [
+        "board:5V",
+        "servo1:V+",
+        "#c45b4a",
+        []
+      ],
+      [
+        "board:GND.2",
+        "servo1:GND",
+        "#242625",
+        []
+      ]
+    ]
+  },
+  "controls": {},
+  "arduino": "// Pinball flipper controlled by pushbutton on D2 (or auto-flip demo).\n#include <Servo.h>\nServo flipper;\nconst int BTN = 2;\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(BTN, INPUT_PULLUP);\n  flipper.attach(9);\n}\nvoid loop() {\n  bool pressed = digitalRead(BTN) == LOW;\n  int angle = pressed ? 145 : 35;\n  flipper.write(angle);\n  Serial.print(pressed ? 1 : 0); Serial.print(','); Serial.println(angle);\n  delay(25);\n}\n",
+  "artifact": {
+    "source": "// Pinball flipper controlled by pushbutton on D2 (or auto-flip demo).\n#include <Servo.h>\nServo flipper;\nconst int BTN = 2;\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(BTN, INPUT_PULLUP);\n  flipper.attach(9);\n}\nvoid loop() {\n  bool pressed = digitalRead(BTN) == LOW;\n  int angle = pressed ? 145 : 35;\n  flipper.write(angle);\n  Serial.print(pressed ? 1 : 0); Serial.print(','); Serial.println(angle);\n  delay(25);\n}\n",
+    "buildKey": "// Pinball flipper controlled by pushbutton on D2 (or auto-flip demo).\n#include <Servo.h>\nServo flipper;\nconst int BTN = 2;\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(BTN, INPUT_PULLUP);\n  flipper.attach(9);\n}\nvoid loop() {\n  bool pressed = digitalRead(BTN) == LOW;\n  int angle = pressed ? 145 : 35;\n  flipper.write(angle);\n  Serial.print(pressed ? 1 : 0); Serial.print(','); Serial.println(angle);\n  delay(25);\n}\n{}",
+    "hex": ":100000000C9462000C948A000C948A000C948A0070\r\n:100010000C948A000C948A000C948A000C948A0038\r\n:100020000C948A000C948A000C948A000C940503AA\r\n:100030000C948A000C948A000C948A000C948A0018\r\n:100040000C9463020C948A000C94D3020C94AD02BD\r\n:100050000C948A000C948A000C948A000C948A00F8\r\n:100060000C948A000C948A000000000024002700F1\r\n:100070002A000000000023002600290000000000E4\r\n:10008000250028002B0004040404040404040202D4\r\n:100090000202020203030303030301020408102007\r\n:1000A0004080010204081020010204081020000012\r\n:1000B0000008000201000003040700000000000027\r\n:1000C0000000C10311241FBECFEFD8E0DEBFCDBFBB\r\n:1000D00011E0A0E0B1E0E2E1FDE002C005900D9288\r\n:1000E000A631B107D9F721E0A6E1B1E001C01D9228\r\n:1000F000A53EB207E1F710E0C2E6D0E004C02197C8\r\n:10010000FE010E948106C136D107C9F70E941E0474\r\n:100110000C9487060C940000833081F028F4813021\r\n:1001200099F08230A9F008958730A9F08830C9F09D\r\n:100130008430B1F4809180008F7D03C08091800075\r\n:100140008F7780938000089584B58F7784BD08955C\r\n:1001500084B58F7DFBCF8091B0008F778093B00006\r\n:1001600008958091B0008F7DF9CF1F93CF93DF93D7\r\n:10017000282F30E0F901E255FF4F8491F901E6564E\r\n:10018000FF4FD491F901EA57FF4FC491CC23A9F056\r\n:10019000162F81110E948C00EC2FF0E0EE0FFF1F54\r\n:1001A000E458FF4FA591B4918FB7F894EC911111D9\r\n:1001B00008C0D095DE23DC938FBFDF91CF911F91D4\r\n:1001C0000895DE2BF8CF3FB7F89480911C019091F1\r\n:1001D0001D01A0911E01B0911F0126B5A89B05C06D\r\n:1001E0002F3F19F00196A11DB11D3FBFBA2FA92FB6\r\n:1001F000982F8827BC01CD01620F711D811D911DB3\r\n:1002000042E0660F771F881F991F4A95D1F708951E\r\n:10021000AF92BF92CF92DF92EF92FF920F931F9314\r\n:10022000CF93DF936C017B018B01040F151FEB0152\r\n:100230005E01AE18BF08C017D10759F06991D60109\r\n:10024000ED91FC910190F081E02DC6010995892B7B\r\n:1002500079F7C501DF91CF911F910F91FF90EF903A\r\n:10026000DF90CF90BF90AF900895FC01538D448DE7\r\n:10027000252F30E0842F90E0821B930B541710F051\r\n:10028000CF96089501970895FC01918D828D98175E\r\n:1002900061F0A28DAE0FBF2FB11D5D968C91928D36\r\n:1002A0009F5F9F73928F90E008958FEF9FEF089567\r\n:1002B000FC01918D828D981731F0828DE80FF11D30\r\n:1002C000858D90E008958FEF9FEF0895FC01918D4B\r\n:1002D000228D892F90E0805C9F4F821B91098F7344\r\n:1002E0009927089580E291E00E94660121E0892B20\r\n:1002F00009F420E0822F089580E090E0892B29F016\r\n:100300000E94720181110C9400000895FC01A48DDB\r\n:10031000A80FB92FB11DA35ABF4F2C91848D90E027\r\n:1003200001968F739927848FA689B7892C93A0890A\r\n:10033000B1898C91837080648C93938D848D981394\r\n:1003400006C00288F389E02D80818F7D8083089527\r\n:10035000EF92FF920F931F93CF93DF93EC0181E015\r\n:10036000888F9B8D8C8D98131AC0E889F9898081BC\r\n:1003700085FF15C09FB7F894EE89FF896083E889EF\r\n:10038000F98980818370806480839FBF81E090E0E1\r\n:10039000DF91CF911F910F91FF90EF900895F62E6E\r\n:1003A0000B8D10E00F5F1F4F0F731127E02E8C8D08\r\n:1003B0008E110CC00FB607FCFACFE889F98980814D\r\n:1003C00085FFF5CFCE010E948601F1CFEB8DEC0FBA\r\n:1003D000FD2FF11DE35AFF4FF0829FB7F8940B8F6A\r\n:1003E000EA89FB8980818062CFCFCF93DF93EC01D4\r\n:1003F000888D8823B9F0AA89BB89E889F9898C910D\r\n:1004000085FD03C0808186FD0DC00FB607FCF7CFC8\r\n:100410008C9185FFF2CF808185FFEDCFCE010E94C8\r\n:100420008601E9CFDF91CF9108958F929F92AF928D\r\n:10043000BF920F931F93CF93DF93CDB7DEB7A197F2\r\n:100440000FB6F894DEBF0FBECDBF19A2423008F43C\r\n:100450004AE08E010F5D1F4F842E912CB12CA12CF0\r\n:10046000A50194010E943406E62FB901CA01EA30C1\r\n:1004700044F5E05DD801EE938D01232B242B252B31\r\n:1004800079F790E080E0109769F0FD01019000207D\r\n:10049000E9F73197AF014A1B5B0BBD0180E291E0A8\r\n:1004A0000E940801A1960FB6F894DEBF0FBECDBF23\r\n:1004B000DF91CF911F910F91BF90AF909F908F9040\r\n:1004C0000895E95CD7CF1F920F920FB60F921124B7\r\n:1004D0002F933F938F939F93AF93BF938091180176\r\n:1004E00090911901A0911A01B0911B01309117014F\r\n:1004F00023E0230F2D3758F50196A11DB11D209340\r\n:1005000017018093180190931901A0931A01B093D9\r\n:100510001B0180911C0190911D01A0911E01B091C1\r\n:100520001F010196A11DB11D80931C0190931D0117\r\n:10053000A0931E01B0931F01BF91AF919F918F9126\r\n:100540003F912F910F900FBE0F901F90189526E8A6\r\n:10055000230F0296A11DB11DD2CF1F920F920FB68D\r\n:100560000F9211242F933F934F935F936F937F9339\r\n:100570008F939F93AF93BF93EF93FF9380E291E0AC\r\n:100580000E948601FF91EF91BF91AF919F918F9152\r\n:100590007F916F915F914F913F912F910F900FBE7F\r\n:1005A0000F901F9018951F920F920FB60F92112463\r\n:1005B0002F938F939F93EF93FF93E0913001F091EE\r\n:1005C00031018081E0913601F091370182FD1BC03D\r\n:1005D0009081809139018F5F8F7320913A0182174A\r\n:1005E00041F0E0913901F0E0E05EFE4F958F80939D\r\n:1005F0003901FF91EF919F918F912F910F900FBE35\r\n:100600000F901F9018958081F4CF1F920F920FB614\r\n:100610000F9211242F933F934F935F936F937F9388\r\n:100620008F939F93AF93BF93CF93DF93EF93FF93FA\r\n:1006300080911601C091E101D0E087FF24C01092A3\r\n:10064000850010928400809116018F5F80931601BF\r\n:1006500080911601082E000C990B8C179D0724F42D\r\n:10066000809116018C30C4F18091840090918500B6\r\n:10067000049680349C4908F47AC08091840090915B\r\n:100680008500049676C080911601082E000C990B07\r\n:100690008C179D07C4F6E09116018E2FEE0F990B73\r\n:1006A000FC01EE0FFF1FE80FF91FE354FE4F80819E\r\n:1006B00086FFC9CFE09116018E2FEE0F990BFC013A\r\n:1006C000EE0FFF1FE80FF91FE354FE4F808160E03B\r\n:1006D0008F730E94B500B7CF2091840030918500C0\r\n:1006E000E09116018E2FEE0F990BFC01EE0FFF1F0C\r\n:1006F000E80FF91FE354FE4F81819281820F931F0F\r\n:100700009093890080938800E09116018E2FEE0F60\r\n:10071000990BFC01EE0FFF1FE80FF91FE354FE4F8A\r\n:10072000808186FF11C0E09116018E2FEE0F990B8C\r\n:10073000FC01EE0FFF1FE80FF91FE354FE4F80810D\r\n:1007400061E08F730E94B500FF91EF91DF91CF912F\r\n:10075000BF91AF919F918F917F916F915F914F91D9\r\n:100760003F912F910F900FBE0F901F90189580E42E\r\n:100770009CE990938900809388008FEF8093160105\r\n:10078000E3CF109223011092220188EE93E0A0E0C3\r\n:10079000B0E08093240190932501A0932601B093AB\r\n:1007A000270184E091E0909321018093200185EC62\r\n:1007B00090E090932D0180932C0184EC90E0909335\r\n:1007C0002F0180932E0180EC90E090933101809373\r\n:1007D000300181EC90E0909333018093320182EC00\r\n:1007E00090E0909335018093340186EC90E09093F3\r\n:1007F0003701809336011092390110923A0110921C\r\n:100800003B0110923C018091E1018C3098F491E021\r\n:10081000980F9093E1018093E20190E0FC01EE0FCC\r\n:10082000FF1FE80FF91FE354FE4F88EB9BE0928314\r\n:10083000818308958FEF8093E2010895CF93DF9332\r\n:1008400000D01F92CDB7DEB7789484B5826084BDA6\r\n:1008500084B5816084BD85B5826085BD85B58160C4\r\n:1008600085BD80916E00816080936E001092810042\r\n:1008700080918100826080938100809181008160FD\r\n:1008800080938100809180008160809380008091BE\r\n:10089000B10084608093B1008091B000816080934A\r\n:1008A000B00080917A00846080937A0080917A0011\r\n:1008B000826080937A0080917A00816080937A00D0\r\n:1008C00080917A00806880937A001092C100E09154\r\n:1008D0003001F091310182E08083E0912C01F091B0\r\n:1008E0002D011082E0912E01F0912F018FEC808379\r\n:1008F00010923801E0913401F091350186E0808357\r\n:10090000E0913201F0913301808180618083E09138\r\n:100910003201F0913301808188608083E09132015F\r\n:10092000F0913301808180688083E0913201F09101\r\n:10093000330180818F7D8083ECE9F0E02491E8E849\r\n:10094000F0E084918823E1F090E0880F991FFC018A\r\n:10095000E859FF4FA591B491FC01E458FF4F8591F0\r\n:1009600094919B838A839FB7F8943C91822F8095C2\r\n:1009700083238C93EA81FB818081282B20839FBF76\r\n:100980008091E2018C3008F068C0E3EAF0E0249145\r\n:10099000EFE8F0E08491882399F090E0880F991FA8\r\n:1009A000FC01E859FF4FA591B491FC01E458FF4FB9\r\n:1009B000859194918FB7F894EC91E22BEC938FBFD3\r\n:1009C0008091E201282F30E0F901EE0FFF1FE20FC6\r\n:1009D000F31FE354FE4F9081907C996090831092B6\r\n:1009E000E3011092E4012CE0622F0E947506829FC1\r\n:1009F000B001112430E020E0AB01420F531FFA0197\r\n:100A0000EE0FFF1FE40FF51FE354FE4F908196FD9C\r\n:100A100016C02F5F3F4F2C30310571F781110FC089\r\n:100A20001092800082E080938100109285001092E5\r\n:100A30008400B19A80916F00826080936F00E09192\r\n:100A4000E2018E2F90E0FC01EE0FFF1FE80FF91F6F\r\n:100A5000E354FE4F808180648083B4EB8B2E912C15\r\n:100A6000A12CB12CE0EBF0E08491ECE9F0E0F49102\r\n:100A7000F983E8E8F0E0F491FA83F111B4C0312C85\r\n:100A8000212C81E990E0E091E201E9836C01990F6A\r\n:100A9000EE08FF08EC3008F059C08091E40108E549\r\n:100AA00012E0081B110987FD1395000F111F000F9D\r\n:100AB000111F8091E30128E830E0281B310987FDF0\r\n:100AC0003395220F331F220F331F3B832A832901C3\r\n:100AD000330F660877089801012E000C440B550B64\r\n:100AE0002419350946095709C701B6010E94650650\r\n:100AF000A50194010E940A06420E531E641E751E33\r\n:100B0000EA81FB814E165F063CF01B830A83401688\r\n:100B1000510614F45B824A822A813B8122503109BA\r\n:100B2000220F331F3B832A834FB7F8948981282FE4\r\n:100B300030E0C901880F991F820F931FFC01E35415\r\n:100B4000FE4F2A813B81328321834FBFB10131E0C7\r\n:100B50006327072E000C880B990B4AE00E941502B0\r\n:100B60006CE280E291E00E94A8014AE0C701B60170\r\n:100B70000E94150242E050E062E171E080E291E003\r\n:100B80000E9408010E94E3002B013C0189E1C82E6C\r\n:100B9000D12CE12CF12C0E94E3006419750986091F\r\n:100BA0009709683E734081059105A8F381E0C81A52\r\n:100BB000D108E108F10898EE490E93E0591E611C36\r\n:100BC000711CC114D104E104F10429F720E030E0E4\r\n:100BD000232B09F447CF0E947201882309F442CFE6\r\n:100BE0000E9400003FCF81110E948C002A81E22FD9\r\n:100BF000F0E0EE0FFF1FEE58FF4FA591B4918C91DE\r\n:100C00003981382309F43BCF22242394312C83E209\r\n:100C100090E039CF052E97FB1EF400940E94210628\r\n:100C200057FD07D00E94340607FC03D04EF40C9405\r\n:100C3000210650954095309521953F4F4F4F5F4F7E\r\n:100C4000089590958095709561957F4F8F4F9F4F38\r\n:100C500008950E945606A59F900DB49F900DA49FE5\r\n:100C6000800D911D11240895A1E21A2EAA1BBB1B11\r\n:100C7000FD010DC0AA1FBB1FEE1FFF1FA217B30768\r\n:100C8000E407F50720F0A21BB30BE40BF50B661F7E\r\n:100C9000771F881F991F1A9469F760957095809542\r\n:100CA00090959B01AC01BD01CF010895A29FB001B9\r\n:100CB000B39FC001A39F700D811D1124911DB29F90\r\n:100CC000700D811D1124911D0895DB018F939F9359\r\n:100CD0000E942906BF91AF91A29F800D911DA39FF5\r\n:100CE000900DB29F900D11240895991B79E004C0D6\r\n:100CF000991F961708F0961B881F7A95C9F780955B\r\n:100D00000895EE0FFF1F0590F491E02D0994F894DB\r\n:020D1000FFCF13\r\n:100D120000000000A80108013501F5016601440147\r\n:060D220058010D0A00005B\r\n:00000001FF\r\n"
+  },
+  "api": "webserial",
+  "p5": {
+    "webserial": "// @receive flipperActive\n// @receive flipperAngle\nlet flipperActive = 0;\nlet flipperAngle = 35;\nlet score = 0;\n\nfunction setup() {\n  createCanvas(480, 300);\n  textFont(\"sans-serif\");\n  window.addEventListener(\"p5comp:physics-sensors\", (e) => {\n    for (const r of e.detail?.triggered || []) if (r.kind === \"collision\") score += 100;\n  });\n}\n\nfunction draw() {\n  arduinoComms.poll();\n  background(\"#1a1c1b\");\n  noStroke();\n  textAlign(LEFT, TOP);\n  fill(\"#e6e8e6\"); textSize(18);\n  text(\"Pinball Machine · Bumper Scoreboard\", 20, 18);\n  fill(\"#9aa3a0\"); textSize(12);\n  text(\"Press D2 button to fire servo flipper · Bumper hits score +100\", 20, 44);\n\n  fill(\"#252827\");\n  rect(20, 74, 260, 206, 10);\n  fill(\"#9aa3a0\"); textSize(11); text(\"SCORE\", 36, 90);\n  fill(\"#e8bd53\"); textSize(48); text(String(score).padStart(5, \"0\"), 36, 124);\n  fill(\"#5ca688\"); textSize(12); text(\"3 Bumper collision sensors active\", 36, 240);\n\n  fill(\"#252827\");\n  rect(296, 74, 164, 206, 10);\n  fill(\"#9aa3a0\"); textSize(11); text(\"FLIPPER (D9)\", 312, 90);\n  fill(flipperActive ? \"#c45b4a\" : \"#4e8da6\");\n  circle(378, 176, 68);\n  fill(\"#1a1c1b\"); textAlign(CENTER, CENTER); textSize(14);\n  text(flipperActive ? \"FIRE!\" : \"READY\", 378, 176);\n}\n\nfunction acceptLine(serialLine) {\n  const p = serialLine.trim().split(\",\").map(Number);\n  if (p.length >= 2 && Number.isFinite(p[1])) {\n    flipperActive = p[0] ? 1 : 0;\n    flipperAngle = constrain(Math.round(p[1]), 0, 180);\n  }\n}\n\n// p5comp communications: begin\n// p5comp communications: version 2\n////////////////////////////////////////////////////////////////////////\n// Arduino ↔ p5: webserial. This code is part of your sketch.\n// Match Serial.begin() in your Arduino sketch.\nconst SERIAL_BAUD_RATE = 9600;\nconst SERIAL_AUTO_CONNECT = false; // Only a previously permitted, unambiguous device.\nconst SERIAL_CONTROLS = 'always'; // 'always', 'hover', or 'hidden' once connected.\nconst SERIAL_SHORTCUT = 's'; // Alt+Shift+S reveals/hides controls.\n\n// Load a local p5.webserial.js first, then jsDelivr. No index.html edit needed.\nconst P5_WEBSERIAL_LOCAL = './p5.webserial.js';\nconst P5_WEBSERIAL_CDN = 'https://cdn.jsdelivr.net/npm/@gohai/p5.webserial@1.1.2/libraries/p5.webserial.js';\nfunction loadArduinoSerialLibrary(url){\n  return new Promise((resolve,reject)=>{\n    const script=document.createElement('script');\n    const timeout=setTimeout(()=>{script.remove();reject(new Error('Timed out loading '+url));},8000);\n    script.src=url;\n    script.onload=()=>{clearTimeout(timeout);if(typeof p5.prototype.WebSerial==='function')resolve();else{script.remove();reject(new Error('Invalid p5.webserial library: '+url));}};\n    script.onerror=()=>{clearTimeout(timeout);script.remove();reject(new Error('Could not load '+url));};\n    document.head.append(script);\n  });\n}\nconst ArduinoSerialPort = p5.prototype.WebSerial;\nconst arduinoComms = window.arduinoComms = {\n  lastLine:'', connected:false,\n  requireSerial(){if(!navigator.serial)throw new Error('USB serial is unavailable in this browser. Use Chrome or Edge; Safari is not supported.');},\n  onLine(serialLine){this.lastLine=serialLine;if(typeof acceptLine==='function')acceptLine(serialLine);},\n  async connect(onLine, options={}){if(this.connected)return; if(onLine)this.onLine=onLine;this.requireSerial();const host=window.p5compHostSerial || typeof window.serialConnected==='boolean';\n    // Ask while the click still has browser permission to open the chooser.\n    const selectedPort=options.port || (host?null:await navigator.serial.requestPort());\n    if(!ArduinoSerialPort && typeof p5.prototype.WebSerial!=='function'){\n      await loadArduinoSerialLibrary(P5_WEBSERIAL_LOCAL).catch(()=>loadArduinoSerialLibrary(P5_WEBSERIAL_CDN));\n    }\n    this.port=new (ArduinoSerialPort || p5.prototype.WebSerial)(this.sketch || window);\n    await this.port.selectPort(...(selectedPort?[selectedPort,SERIAL_BAUD_RATE]:[SERIAL_BAUD_RATE]));\n    await new Promise((resolve,reject)=>{let finished=false;this.readTask=this.port.start().finally(()=>{finished=true;});const check=()=>{if(this.port.opened())return resolve();if(finished)return reject(new Error('Could not open Arduino serial port. Close other serial monitors and retry.'));setTimeout(check,20);};check();});this.connected=true;},\n  poll(){if(!this.port?.opened())return;for(let i=0;i<50;i++){const serialLine=this.port.readUntil('\\n');if(!serialLine)break;this.onLine(serialLine);}},\n  sendLine(serialLine){if(this.port?.opened())return this.port.println(serialLine);},\n  async disconnect(){await this.port?.close();this.connected=false;}\n};\n\n(function () {\n  let removeControls = () => {};\n  function afterSetup() {\n    arduinoComms.sketch = this;\n    if (window.p5compHostSerial || typeof window.serialConnected === 'boolean') {\n      if (window.serialConnected) arduinoComms.connect().catch(console.error);\n      return;\n    }\n    const controls = document.createElement('div');\n    controls.style.cssText = 'position:fixed;right:0;bottom:0;z-index:1000;display:flex;align-items:center;gap:8px;padding:12px;min-width:180px;min-height:40px;max-width:90vw;font:13px sans-serif';\n    const button = document.createElement('button');\n    button.style.cssText = 'padding:8px 12px;cursor:pointer';\n    const status = document.createElement('span');\n    status.setAttribute('role','status');\n    arduinoComms.connectButton = button;\n    arduinoComms.connectControls = controls;\n    const supported = Boolean(navigator.serial);\n    let hovered = false, focused = false, revealed = null;\n    function update() {\n      const visible = !arduinoComms.connected || focused || status.textContent || (revealed ?? (SERIAL_CONTROLS === 'always' || (SERIAL_CONTROLS === 'hover' && hovered)));\n      controls.hidden = !visible && SERIAL_CONTROLS === 'hidden';\n      controls.style.opacity = visible ? '1' : '0';\n      // In hover mode the transparent bottom-right area stays reachable.\n      controls.style.pointerEvents = controls.hidden ? 'none' : 'auto';\n      if (!button.disabled) button.textContent = arduinoComms.connected ? 'Disconnect Arduino' : 'Connect Arduino';\n    }\n    arduinoComms.updateControls = update;\n    controls.onmouseenter = () => { hovered = true; update(); };\n    controls.onmouseleave = () => { hovered = false; update(); };\n    controls.onfocusin = () => { focused = true; update(); };\n    controls.onfocusout = event => { focused = controls.contains(event.relatedTarget); update(); };\n    const shortcut = event => {\n      if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.code !== 'Key' + SERIAL_SHORTCUT.toUpperCase() || event.repeat) return;\n      if (event.target.closest?.('input,textarea,[contenteditable=true]')) return;\n      event.preventDefault(); revealed = controls.hidden || controls.style.opacity === '0'; update();\n    };\n    document.addEventListener('keydown', shortcut);\n    removeControls = () => { document.removeEventListener('keydown', shortcut); controls.remove(); };\n    if (!supported) {\n      button.disabled = true;\n      button.textContent = 'USB serial unavailable';\n      status.textContent = 'Use a browser with Web Serial, such as Chrome or Edge. Safari is not supported.';\n    }\n    async function connectOrDisconnect(options) {\n      button.disabled = true;\n      status.textContent = '';\n      try {\n        if (arduinoComms.connected) await arduinoComms.disconnect();\n        else await arduinoComms.connect(undefined, options);\n      } catch (error) {\n        if (error.name === 'NotFoundError') status.textContent = 'No port selected. Click Connect to try again.';\n        else {\n          console.error(error);\n          status.textContent = error.name === 'NetworkError'\n            ? 'Port unavailable. Disconnect p5comp and other serial monitors, then retry.'\n            : error.message;\n        }\n      } finally {\n        button.disabled = !supported;\n        // Clicking does not force the control to stay visible once connected.\n        focused = button.matches?.(':focus-visible') || false; revealed = null; update();\n      }\n    }\n    button.onclick = () => connectOrDisconnect();\n    controls.append(button,status);\n    document.body.append(controls);\n    update();\n    if (supported && SERIAL_AUTO_CONNECT) {\n      button.disabled = true;\n      navigator.serial.getPorts().then(ports => {\n        if (ports.length === 1) return connectOrDisconnect({port:ports[0]});\n        status.textContent = ports.length ? 'Choose which Arduino to connect.' : 'Click Connect to permit an Arduino first.';\n      }).catch(error => { status.textContent = error.message; }).finally(() => { button.disabled = false; update(); });\n    }\n  }\n  function beforeDraw() { arduinoComms.poll(); arduinoComms.updateControls?.(); }\n  function removed() { removeControls(); arduinoComms.disconnect().catch(console.error); }\n  if (typeof p5.registerAddon === 'function') {\n    p5.registerAddon(function (_p5, _prototype, lifecycles) {\n      lifecycles.postsetup = afterSetup;\n      lifecycles.predraw = beforeDraw;\n      lifecycles.remove = removed;\n    });\n  } else {\n    p5.prototype.registerMethod('afterSetup', afterSetup);\n    p5.prototype.registerMethod('pre', beforeDraw);\n    p5.prototype.registerMethod('remove', removed);\n  }\n})();\n\n////////////////////////////////////////////////////////////////////////\n// p5comp communications: end\n"
+  }
+}

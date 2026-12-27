@@ -9,6 +9,19 @@ const LIB = '/node_modules/typescript/lib/lib.es2022.full.d.ts';
 const AMS = `declare const ams: {
   /** The board's title. */ board: string; width: number; height: number;
   /** Values of the controls the code declares (// @param name = 1 (0..5)), live. */ params: Record<string, any>;
+  /** Serial link to the Arduino board paired with this p5 sketch. */
+  readonly serial: {
+    readonly connected: boolean;
+    readonly mode: 'usb' | 'simulation';
+    /** Named readings and numeric fields declared with // @receive. */
+    readonly signals: Record<string, number>;
+    /** Readings from the circuit's physics sensors. */
+    readonly sensors: ReadonlyArray<{ id: string; active: boolean; kind: string; distanceCm?: number; analog?: number; count?: number }>;
+    write(value: string | Uint8Array | number[]): void;
+    writeLine(value: string | number): void;
+    /** Subscribe to incoming text. Call the returned function to unsubscribe. */
+    onLine(listener: (line: string) => void): () => void;
+  };
   /** Run any studio tool. */ call(tool: string, args?: object): Promise<any>;
   /** Add a mark to the board. */ mark(role: string, points: number[][], opts?: object): Promise<any>;
   /** A source's picture. */ frame(name: string): Promise<any>;

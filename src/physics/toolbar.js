@@ -34,14 +34,15 @@ export const PHYS_ICONS = {
 const TYPE_NAMES = { auto: 'Physical, automatic (closed falls, open is ground, a point is a ball)', dynamic: 'Falls and collides (dynamic)', static: 'Ground: fixed (static)', kinematic: 'Moves only as told (kinematic)', sensor: 'A sensor: felt, not solid', none: 'Not physical (the default)' };
 
 export function mountPhysicsToolbar(app) {
-  const island = h('div', { class: 'wb-island wb-phys', 'data-guide': 'physics' });
-  const row = h('div', { class: 'wb-phys-row' });
-  island.append(row);
-  app.stageArea.append(island);
-  app.makeMovable(island, 'physics');
+  const { island, row } = app.createFloatingToolbar('physics', 'Physics');
   let shown;
   try { shown = localStorage.getItem(KEY) === '1'; } catch { shown = false; }
-  const setShown = on => { shown = on; try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* ignore */ } render(); };
+  const setShown = on => {
+    shown = on;
+    app.syncToolbarToggle('physics', on);
+    try { localStorage.setItem(KEY, on ? '1' : '0'); } catch { /* ignore */ }
+    render();
+  };
 
   const P = () => app.physics;
   const board = () => app.activeBoard || MAIN;
@@ -138,7 +139,11 @@ export function mountPhysicsToolbar(app) {
   app.physicsToolbar = { toggle: () => setShown(!shown), show: () => setShown(true), get shown() { return shown; }, render };
   const later = () => { if (!app.physics) return setTimeout(later, 50); app.physics.on(() => render()); app.store.subscribe(() => render()); app.on('board', () => render()); app.on('selection', () => render()); render(); };
   later();
-  // (turning physics on anywhere shows the toolbar)
-  const watch = () => { if (!app.store) return setTimeout(watch, 50); app.store.subscribe(() => { if (!shown && (physicsOf(app.store.doc.artboard) || (app.store.doc.boards || []).some(b => physicsOf(b)))) setShown(true); }); };
-  watch();
+  // A manual hide lasts through subsequent edits to an already active world.
+  let hadWorld = false;
+  app.store.subscribe(() => {
+    const hasWorld = Boolean(physicsOf(app.store.doc.artboard) || app.store.doc.boards?.some(b => physicsOf(b)));
+    if (hasWorld && !hadWorld && !shown) setShown(true);
+    hadWorld = hasWorld;
+  });
 }

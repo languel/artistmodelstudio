@@ -1,0 +1,245 @@
+{
+  "version": 2,
+  "canvas": {
+    "camera": {
+      "x": 30,
+      "y": 80,
+      "zoom": 1
+    },
+    "snap": true,
+    "orthogonal": true,
+    "labels": true,
+    "gridReference": "breadboard"
+  },
+  "workbench": {
+    "name": "LC · find resonance",
+    "layout": "tabs",
+    "activeView": "circuit",
+    "splitRatio": 0.6,
+    "files": {}
+  },
+  "diagram": {
+    "version": 1,
+    "parts": [
+      {
+        "id": "gen",
+        "type": "p5comp-signal-generator",
+        "left": 40,
+        "top": 90,
+        "attrs": {
+          "waveform": "sine",
+          "frequency": 160,
+          "amplitude": 2,
+          "offset": 0
+        }
+      },
+      {
+        "id": "r",
+        "type": "wokwi-resistor",
+        "left": 210,
+        "top": 150,
+        "attrs": {
+          "value": "47"
+        }
+      },
+      {
+        "id": "l",
+        "type": "p5comp-inductor",
+        "left": 290,
+        "top": 150,
+        "attrs": {
+          "value": "100mH"
+        }
+      },
+      {
+        "id": "c",
+        "type": "p5comp-capacitor",
+        "left": 290,
+        "top": 280,
+        "attrs": {
+          "value": "10uF"
+        }
+      },
+      {
+        "id": "g",
+        "type": "p5comp-ground",
+        "left": 125,
+        "top": 360,
+        "attrs": {}
+      },
+      {
+        "id": "scope",
+        "type": "p5comp-oscilloscope",
+        "left": 450,
+        "top": 100,
+        "attrs": {
+          "timeWindow": 0.04,
+          "voltsPerDiv": 1,
+          "triggerLevel": 0,
+          "triggerMode": "auto"
+        }
+      }
+    ],
+    "connections": [
+      [
+        "gen:GND",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 140,
+            "y": 348
+          },
+          {
+            "x": 145,
+            "y": 348
+          }
+        ]
+      ],
+      [
+        "gen:OUT",
+        "r:1",
+        "#8796a6",
+        [
+          {
+            "x": 65,
+            "y": 184
+          },
+          {
+            "x": 198,
+            "y": 184
+          },
+          {
+            "x": 198,
+            "y": 155.65
+          }
+        ]
+      ],
+      [
+        "r:2",
+        "l:1",
+        "#8796a6",
+        [
+          {
+            "x": 280.8,
+            "y": 155.65
+          },
+          {
+            "x": 278,
+            "y": 155.65
+          },
+          {
+            "x": 278,
+            "y": 174
+          }
+        ]
+      ],
+      [
+        "l:2",
+        "c:1",
+        "#8796a6",
+        [
+          {
+            "x": 378,
+            "y": 174
+          },
+          {
+            "x": 378,
+            "y": 268
+          },
+          {
+            "x": 278,
+            "y": 268
+          },
+          {
+            "x": 278,
+            "y": 298
+          }
+        ]
+      ],
+      [
+        "c:2",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 362,
+            "y": 298
+          },
+          {
+            "x": 362,
+            "y": 348
+          },
+          {
+            "x": 145,
+            "y": 348
+          }
+        ]
+      ],
+      [
+        "scope:GND",
+        "g:GND",
+        "#000000",
+        [
+          {
+            "x": 470,
+            "y": 340
+          },
+          {
+            "x": 145,
+            "y": 340
+          }
+        ]
+      ],
+      [
+        "scope:CH1",
+        "gen:OUT",
+        "#8796a6",
+        [
+          {
+            "x": 570,
+            "y": 304
+          },
+          {
+            "x": 370,
+            "y": 304
+          },
+          {
+            "x": 370,
+            "y": 222
+          },
+          {
+            "x": 65,
+            "y": 222
+          }
+        ]
+      ],
+      [
+        "scope:CH2",
+        "c:1",
+        "#7ba9ca",
+        [
+          {
+            "x": 670,
+            "y": 328
+          },
+          {
+            "x": 278,
+            "y": 328
+          },
+          {
+            "x": 278,
+            "y": 298
+          }
+        ]
+      ]
+    ]
+  },
+  "controls": {},
+  "api": "none",
+  "arduino": "// Analog-only lesson: no Arduino firmware required.\n",
+  "p5": {
+    "none": "function setup() {\n  createCanvas(480, 300);\n  textFont(\"sans-serif\");\n}\n\nfunction draw() {\n  background(\"#1a1c1b\");\n  noStroke();\n  textAlign(LEFT, TOP);\n  fill(\"#e6e8e6\");\n  textSize(18);\n  text(\"LC Tank Resonance Explorer\", 20, 18);\n  const fNorm = map(constrain(mouseX || 240, 20, 460), 20, 460, 0.2, 2.2);\n  const q = 5;\n  const gain = 1 / sqrt(pow(1 - fNorm * fNorm, 2) + pow(fNorm / q, 2));\n  fill(\"#9aa3a0\");\n  textSize(12);\n  text(\"Move pointer X to sweep f / f₀ = \" + fNorm.toFixed(2) + \" · Gain = \" + gain.toFixed(2) + \"×\", 20, 44);\n\n  fill(\"#252827\");\n  rect(20, 74, 440, 206, 10);\n\n  // Resonance curve\n  noFill();\n  stroke(\"#4e8da6\");\n  strokeWeight(2.5);\n  beginShape();\n  for (let i = 0; i <= 400; i++) {\n    const f = map(i, 0, 400, 0.2, 2.2);\n    const g = 1 / sqrt(pow(1 - f * f, 2) + pow(f / q, 2));\n    vertex(40 + i, map(g, 0, 5.5, 258, 96));\n  }\n  endShape();\n\n  // Current frequency marker\n  const mx = map(fNorm, 0.2, 2.2, 40, 440);\n  const my = map(gain, 0, 5.5, 258, 96);\n  stroke(\"#e8bd53\");\n  strokeWeight(1.5);\n  line(mx, 96, mx, 258);\n  noStroke();\n  fill(\"#5ca688\");\n  circle(mx, my, 12);\n  fill(\"#e6e8e6\");\n  textSize(11);\n  text(\"f₀ peak\", map(1, 0.2, 2.2, 40, 440) + 8, 98);\n}\n"
+  },
+  "artifact": null
+}
