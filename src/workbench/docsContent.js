@@ -3,6 +3,7 @@
  * the score vocabulary, exercises, walkthroughs and agent tools are generated from the code so
  * they never drift from it.
  */
+import { partTopics } from '../physical/partReference.js';
 import arduinoGuide from '../../docs/arduino-circuits.md?raw';
 import { h, esc } from './ui.js';
 import { THREEJS_LESSONS as THREEJS } from './lessons.js';
@@ -12,7 +13,7 @@ import { SCRIPT_REFERENCE } from '../process/script.js';
 import { EXERCISES } from '../process/exercises.js';
 import { HARDWARE_PRESETS, MODEL_SPECS, estimateTrainingResources } from '../training/trainingEstimates.js';
 
-export const DOC_SECTIONS = ['Getting started', 'Lessons', 'Physical computing', 'Drawing', 'Scores', 'Seeing and deciding', 'Models', 'Agents', 'Files and data'];
+export const DOC_SECTIONS = ['Getting started', 'Lessons', 'Physical computing', 'Electronic components', 'Drawing', 'Scores', 'Seeing and deciding', 'Models', 'Agents', 'Files and data'];
 
 export { md } from '../process/markdown.js';
 import { md } from '../process/markdown.js';
@@ -72,6 +73,7 @@ Training on finished images teaches surface texture. The studio keeps every step
           ...[['Servo circuit', 'servo-knob'], ['Ball to servo', 'ball-to-servo'], ['I2C', 'i2c-clock']].map(([name, file]) =>
             h('button', { class: 'wb-btn', title: 'Add ' + name + ' to this scene', onclick: () => app.physical.example('examples/' + file + '.json') }, name))),
         prose(arduinoGuide.slice(arduinoGuide.indexOf('\n') + 1)))),
+    ...partTopics(),
     T('start-workflow', 'Getting started', 'Studio workflow', 'From a doodle to a trained decision policy, in seven steps.', () => prose(`
 1. **Draw or write a score.** Draw with the tools, or run a score (Cmd+Enter). Exercises load from the Score panel or the palette (Cmd+K).
 2. **Name the process.** Stages hold marks in order; the active stage receives new marks. Give marks a *why* in Properties.
@@ -151,11 +153,11 @@ Shift+double-click renames in place anything with a name: marks, groups and stag
 
 **Board code** (Code → Board, or a board's menu → Code): a board can have its own score. It runs with the board as its artboard (fractions of the board) and each run replaces the marks its last run made, so the board is live: edit the code, or move its sliders (a number with a range comment, like 0.4 /* 0..1 */, or Cmd-drag any number), and it redraws. The lightning button switches between running as you edit and Cmd+Enter only. On an exported page, a board's code comes with its sliders and reruns in the page. Agents use ams_board code.
 
-**Physical computing**. Choose Menu → Physical computing → PComp toolbar to add an Uno to a drawing. Use Code for the Arduino sketch and Connect to link Studio drawings, p5, HTML or Three.js. For a paired example, choose Menu → Physical computing → HelloLED. Click ▶ on the circuit to run the Arduino and its linked p5 sketch. Click a code board to edit in Studio, then press Cmd/Ctrl+Enter. Open Parts for components, Inputs for live controls and Serial for messages. USB opens a real device. Upload replaces its firmware.
+**Physical computing**. Click the chip in the main toolbar. Use **Add a part** (A) to place an Uno and **Wire** (W) to connect pins. Select the Uno and open **Code** to edit, verify or run its sketch. **Connect** links a drawing, p5, HTML or Three.js board or opens a USB port. **Upload** replaces the connected device’s firmware. Search Menu → Examples for **HelloLED** to try a linked p5 sketch.
 
-**Mechanisms**. Try Physical computing → Mechanisms → Ball to servo · sensor feedback. Drag the green ball while running. Distance changes A0, the Arduino moves the linkage and p5 draws the readings. On your own circuit, the Mechanisms menu attaches a linkage to a servo or motor. You can also convert marks from a drawing board into bodies.
+**Mechanisms**. Try Menu → Examples → Physical computing → Mechanisms → Ball to servo · sensor feedback. Drag the green ball while running. Distance changes A0, the Arduino moves the linkage and p5 draws the readings. Select a servo or motor and choose **Properties → Settings → Attach mechanism** to add a linkage. You can also convert marks from a drawing board into bodies.
 
-**Moving projects**. Drop p5comp JSON, a project ZIP or an .ino onto Studio. The circuit menu has Sketch files, Project assets, Circuit takes, Compiler and Export. Save the Studio scene to keep every board and its layout.
+**Moving projects**. Drop p5comp JSON, a project ZIP or an .ino onto Studio. Open PComp settings for Sketch files, Project assets, Circuit takes, Compiler and Export. Save the Studio scene to keep every board and its layout.
 
 **Performing**: Alt+1–9 go to a board (animated), in present mode and out of it. Alt+Shift+1–9 pick a brush slot (the brush, its settings and the stroke color), Ctrl+Alt+Shift+1–9 keep the active brush in that slot; the Brush menu lists the slots. An agent can play alongside through the same tools (ams_active_brush, ams_board, ams_add).
 
@@ -459,9 +461,19 @@ The **Process** panel scrubs and replays the stages, shows a filmstrip, the deci
       prose('Options that are not element fields (`stage, brush, color, why, closed, pressures, seed`) are brush parameters. Scripted paths get synthetic time (16 ms per point) unless the point carries its own `[x, y, t]`.'))),
 
     T('physics', 'Scores', 'Physics', 'Draw it and it falls: bodies, ground, hinges, motors, springs, on the Timeline or on its own clock.', () => prose(`
-A board can be **physical**, as in Algodoo: turn physics on for it (the **physics toolbar**: Menu → Toolbar → Physics toolbar, or the palette's *Physics on for this board*), then make marks physical: **nothing is physical until you say so**, from the toolbar's *what the selection is* menu or Properties → Physics (several marks at once: shared fields show their value, or *Mixed*, and a change goes to all), or by placing a hinge, motor, weld or spring over it. *Physical, automatic* lets the drawing decide: closed marks (planes, circles, closed lines) are bodies that fall; open lines and gestures are ground (ramps, walls, bowls); points are small balls; notes, pictures, guides and a score's paths and travelers stay out. Round closed marks collide as circles, other closed ones as their convex outline, open ones as their stroke (as thick as it is drawn). The board's floor and sides hold things in.
+A board can be **physical**, as in Algodoo: turn physics on for it (the **physics toolbar**: the atom icon in the main toolbar, or the palette's *Physics on for this board*), then make marks physical: **nothing is physical until you say so**, from the toolbar's *what the selection is* menu or Properties → Physics (several marks at once: shared fields show their value, or *Mixed*, and a change goes to all), or by placing a hinge, motor, weld or spring over it. *Physical, automatic* lets the drawing decide: closed marks (planes, circles, closed lines) are bodies that fall; open lines and gestures are ground (ramps, walls, bowls); points are small balls; notes, pictures, guides and a score's paths and travelers stay out. Round closed marks collide as circles, other closed ones as their convex outline, open ones as their stroke (as thick as it is drawn). Board edges are open by default. Enable **Floor and sides** in the physics world settings to contain bodies.
 
-**The toolbar** (its own island; move it by its grip): physics on (click it again for the world: gravity, speed, scale, precision, the floor and sides, off) · **rewind** (the world runs backwards, twice as fast, silently, to its start; press again, or play, to stop where it is; on the Timeline's clock the playhead goes back with it) · **play / pause** · **step** a frame (Shift: one back) · **reset** (back to the drawing) · **apply pose** (where things are now becomes the drawing, one undo step) · the **clock** · **Hinge** (click on something to pin it there, or where two things overlap to join them) · **Motor** (a hinge that turns: click on a wheel) · **Weld** (glues the two things under it) · **Spring** (click one end, then the other) · what the selection **is** · the **debug** view (colliders, joints).
+**The toolbar** (its own island; move it by its grip): physics on (click it again for the world: gravity, speed, scale, precision, the floor and sides, off) · **rewind** (the world runs backwards, twice as fast, silently, to its start; press again, or play, to stop where it is; on the Timeline's clock the playhead goes back with it) · **play / pause** · **step** a frame (Shift: one back) · **reset** (back to the drawing) · **apply pose** (where things are now becomes the drawing, one undo step) · the **clock** · **Hinge** (click on something to pin it there, or where two things overlap to join them) · **Motor** (a hinge that turns: click on a wheel) · **Weld** (glues the two things under it) · **Spring**, **Rope** and **Chain** (drag from one end to the other) · what the selection **is** · the **debug** view (colliders, joints).
+
+**Connecting bodies.** Drag a spring between two bodies or from empty space to a body. Its zigzag stretches with a fixed number of turns. A rope bends through short segments, a chain through longer rigid links. Start either on a body or in empty space for a fixed pin. Release over another body to attach it, in empty space for a free end, or hold **Shift** on release to pin that end too. Ropes and chains bend and go slack. They have no breaking threshold. Keep the links and hinges grouped so the simulation can identify the strand, even when it folds over itself.
+
+**Q** repeats the last physics placement tool. Choose Hinge, press Q and click to place as many hinges as you need. Press Q again to return to your previous tool, Escape for Select, or choose another tool.
+
+**Layers** in Properties → Physics controls collisions. Each body starts on A. Bodies collide when they share at least one of A, B, C or D. Clear all four to let a body pass through other objects while keeping its joints.
+
+**Manipulate** (Hand menu, pointing finger): drag a moving body at the point you want to pull. Hinges, springs and collisions still constrain it. During playback, release to let it swing. While paused, drag to adjust the pose without moving the playhead. Use **Apply pose** to make it the new starting drawing or **Reset** to discard it.
+
+**Try a double pendulum.** Turn physics on and draw two long, narrow rectangles at an angle, overlapping at one end. Choose **Hinge**, press **Q**, then click the free upper end of the first arm to pin it to the board. Click the overlap to join the arms. Press **Escape** and play. Choose **Manipulate** from the Hand menu, pull the lower arm sideways and release. If the whole assembly falls, check that the top hinge sits on just one arm. If the arms separate, place the second hinge inside both rectangles.
 
 **Two clocks.** *Timeline*: the world follows the playhead (play, pause, scrub, the loop region, In/Out); scrubbing back restores the nearest checkpoint and replays to there, so a run is the same every time. *Free*: its own clock, for when there is no transport: play, pause, step, reset. Either way, at time 0 the drawing is as drawn; past it, the bodies are drawn where they are (the drawing itself does not change until you apply the pose).
 

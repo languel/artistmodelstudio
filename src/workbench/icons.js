@@ -2,12 +2,16 @@
 const svg = (d, extra = '') => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
 
 export const ICONS = {
+  partAdd: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M7 12h10M12 7v10"/>'),
+  partWire: svg('<rect x="2" y="3" width="4" height="4" rx=".5"/><path d="M6 5h6v14h6"/><rect x="18" y="17" width="4" height="4" rx=".5"/>'),
+  partSettings: svg('<path d="M3 6h18M3 12h18M3 18h18M8 4v4m8 2v4m-6 2v4"/>'),
   pcomp: svg('<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/>'),
   score: svg('<path d="M3.5 17c3-8 7-10.5 12-8.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="15.5" cy="8.6" r="2.2" fill="currentColor"/><circle cx="19" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="19" cy="17" r="0.8" fill="currentColor"/>'),
   gate: svg('<path d="M4 18 20 6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="2.4 2.2" stroke-linecap="round"/><path d="M10 8l4 8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'),
   select: svg('<path d="M5 3l14 8-6 1.5L10 19z" fill="currentColor"/>'),
   direct: svg('<path d="M5 3l14 8-6 1.5L10 19z"/><rect x="15.5" y="15.5" width="4" height="4" fill="currentColor" stroke="none"/>'),
   erase: svg('<path d="M14.5 4.5l5 5-8.5 8.5H6l-2.5-2.5z"/><path d="M9 10l5 5"/><path d="M11 19.5h9" opacity=".5"/>'),
+  manipulate: svg('<path d="M9 12V3.7a1.6 1.6 0 0 1 3.2 0v6.1a1.6 1.6 0 0 1 3.2 0v1.1a1.6 1.6 0 0 1 3.2 0v1.2a1.5 1.5 0 0 1 3 0V15c0 4-2.4 6.5-6.3 6.5h-1.8c-2.9 0-4.4-1.1-6-3.2l-4.1-5.4c-1.2-1.6.7-3.4 2.3-2.2L9 13.3Z"/>'),
   hand: svg('<path d="M8 13V5.5a1.5 1.5 0 013 0V12m0-1V4.5a1.5 1.5 0 013 0V12m0-1.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-1a6 6 0 01-5-2.7L3.6 15a1.6 1.6 0 012.6-1.9L8 15"/>'),
   laser: svg('<path d="M4 19.5l3.6-2.6" opacity=".25"/><path d="M7.6 16.9l3.8-3" opacity=".5"/><path d="M11.4 13.9l3.2-3.9" opacity=".8"/><circle cx="17.5" cy="7" r="3" fill="currentColor" stroke="none"/>'),
   point: svg('<circle cx="12" cy="12" r="4" fill="currentColor"/>'),
@@ -105,6 +109,10 @@ export const ICONS = {
   format: svg('<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>'),
   minimize: svg('<path d="M4 12h16M8 8l4 4-4 4M16 8l-4 4 4 4" transform="rotate(90 12 12)"/>'),
   save: svg('<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>'),
+  // p5comp toolbar glyphs, drawn on the same 24-unit grid.
+  upload: svg('<path d="M12 17V2M6 8l6-6 6 6M2 16v6h20v-6"/>'),
+  usb: svg('<path d="M12 4v16M12 16l-7-4V8M12 13l7-4V6"/><path fill="currentColor" stroke="none" d="M12 1l4 5H8ZM17 3h4v4h-4ZM5 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM12 19a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/>'),
+  comms: svg('<path d="M2 12h20M8 5l-7 7 7 7M16 5l7 7-7 7"/>'),
   check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   fork: svg('<circle cx="7" cy="5.5" r="2"/><circle cx="17" cy="5.5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M7 7.5v1.5a3 3 0 003 3h4a3 3 0 003-3V7.5M12 12v5"/>'),
   export: svg('<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v6h14v-6"/>'),
@@ -222,4 +230,12 @@ export function nodeModeIcon(mode) {
     portal: '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>'
   };
   return `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">${P[mode] || P.robin}</svg>`;
+}
+
+export const ROTATE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 1 3 5.7" fill="none" stroke="white" stroke-width="4" stroke-linecap="round"/><path d="M5 12a7 7 0 1 1 3 5.7" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round"/><path d="M2 9l3 4 3-4" fill="black" stroke="white" stroke-width="1"/></svg>')}") 12 12, crosshair`;
+
+// Resize cursors are screen-aligned, even when their handles are rotated.
+export function resizeCursor(hx, hy, angle) {
+  const step = Math.round((Math.atan2(hy, hx) + angle) * 4 / Math.PI);
+  return ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][((step % 4) + 4) % 4];
 }

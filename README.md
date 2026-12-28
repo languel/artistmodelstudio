@@ -12,7 +12,7 @@ What makes it unusual is who it is for. A student, a teacher, a language model a
 
 ## Physical computing
 
-Use **Menu → Physical computing → PComp toolbar → + Uno** to build directly on a drawing. **Connect** routes serial data to Studio drawings, p5, HTML and Three.js. Open **Menu → Physical computing → HelloLED** to run an Arduino sketch beside a linked p5 board. For a mechanical feedback loop, try **Mechanisms → Ball to servo · sensor feedback** and drag the green ball. The [physical computing guide](docs/physical-computing.md) covers components, Studio drawings and physics, USB upload, serial communication and importing p5comp projects.
+Click the **chip** in the main toolbar, choose **Add a part** and drag an Uno onto a drawing. Select it and open **Code** to run its sketch. **Connect** routes serial data to Studio drawings, p5, HTML and Three.js. Open **Menu → Examples → Physical computing → Getting started → HelloLED** to run an Arduino sketch beside a linked p5 board. For a mechanical feedback loop, try **Mechanisms → Ball to servo · sensor feedback** and drag the green ball. The [physical computing guide](docs/physical-computing.md) covers components, Studio drawings and physics, USB upload, serial communication and importing p5comp projects.
 
 ## Lessons
 

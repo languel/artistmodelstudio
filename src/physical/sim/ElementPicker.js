@@ -146,7 +146,15 @@ export class ElementPicker {
         state.textContent = info.modeled ? "" : "Visual only";
         state.title = button.title;
         button.append(thumb, name, state);
+        button.onpointerdown = e => {
+          if (e.button !== 0 || !e.isPrimary || this.position) return;
+          e.preventDefault();
+          this.dialog.close();
+          this.add(info.type, info.attrs || {}, null, e);
+        };
+        // Keyboard activation and the canvas context menu already have a destination.
         button.onclick = () => {
+          if (!this.dialog.open) return;
           this.dialog.close();
           this.add(info.type, info.attrs || {}, this.position);
         };

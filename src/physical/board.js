@@ -1,7 +1,10 @@
+import { partTopicId } from './partReference.js';
 import { baudMenu } from './baud.js';
-import { createCodeEditor } from '../workbench/codeEditor.js';
+import { controllerOf, sketchOf } from './controller.js';
+import { BLINK } from './blink.js';
 import { receiveNames } from './sketch.js';
 import { h } from '../workbench/ui.js';
+import { comboOf } from '../workbench/shortcuts.js';
 import { icon } from '../workbench/icons.js';
 import { showMenu } from '../workbench/menu.js';
 import { askText } from '../workbench/dialog.js';
@@ -17,6 +20,7 @@ import { syncSeating, terminalContacts } from './sim/terminalContacts.js';
 import { isAVRBoard, resolveCircuit, validateDiagram } from './sim/circuit.js';
 import { CircuitSession } from './session.js';
 import { blankProject, splitProject, targetOf } from './project.js';
+import { breadboardSVG, isBreadboard } from './sim/breadboard.js';
 import { applyAttrs, inputDefault, inputRow, mountPart, paintParts, reading, setInput } from './parts.js';
 import { InputLinks } from './inputs.js';
 import { assetItems } from './assets.js';
@@ -40,6 +44,8 @@ export class CircuitBoard {
     this.el = el;
     this.source = b.circuit;
     this.data = copy(b.circuit || defaultCircuit());
+    const controller = controllerOf(this.data);
+    if (controller) controller.sketch ??= sketchOf(b);
     validateDiagram(this.diagram);
     this.compilerMode = 'browser';
     this.signals = Object.create(null); this.signalFrame = 0;
@@ -49,7 +55,10 @@ export class CircuitBoard {
     this.audio = new CircuitAudio({ onError: msg => this.status(msg, true), onInput: value => {
       for (const p of this.diagram.parts.filter(p => p.type.includes('sound-sensor'))) this.setControl(p.id, value, false);
     } });
-    this.picker = new ElementPicker((...args) => this.addPart(...args));
+    this.picker = new ElementPicker((type, attrs, point, pointer) => {
+      if (pointer) this.placePart(type, attrs, pointer);
+      else this.addPart(type, attrs, point);
+    });
     this.stage = h('div', { class: 'pc-stage', tabindex: '0', 'aria-label': 'Circuit canvas' });
     this.world = h('div', { class: 'pc-world' });
     this.parts = h('div', { class: 'pc-parts' });
@@ -60,20 +69,16 @@ export class CircuitBoard {
     this.mechanisms = new Mechanisms(this);
     this.monitor = new SerialPanel(this);
     this.links = new InputLinks(this);
-    this.side = h('aside', { class: 'pc-aside', hidden: true });
-    this.body = h('div', { class: 'pc-body' }, this.stage, this.side);
+    this.side = h('div', { class: 'pc-properties pc-board', hidden: true });
+    this.body = h('div', { class: 'pc-body' }, this.stage);
     this.audioPanel = h('div');
     this.audio.mount(this.audioPanel);
-    this.buildToolbar();
+    this.buildCommands();
     this.message = h('button', { class: 'pc-message', onclick: () => this.monitor.show('Build') }, 'Ready');
-    this.clock = h('span', { class: 'pc-clock' });
-    this.packet = h('button', { class: 'pc-packet', title: 'Serial monitor', onclick: () => this.monitor.show('Serial') });
-    this.bottom = h('div', { class: 'pc-bar pc-bottom' }, this.message, this.packet, this.clock,
-      button('Serial', 'Serial monitor and plotter', () => this.monitor.toggle(), 'log'));
     el.classList.add('pc-board');
     el.classList.toggle('pc-layer', !!this.data.layer);
     el.dataset.board = this.id;
-    el.append(this.toolbar, this.body, this.monitor.el, this.bottom);
+    el.append(this.body);
     this.lessons = new CircuitLessons(this);
     this.canvas = new CircuitCanvas({
       stage: this.stage, world: this.world, wires: this.wires, saved: this.data.canvas,
@@ -92,9 +97,20 @@ export class CircuitBoard {
         }
         this.render(); this.changed(true);
       },
-      onSelectPart: id => { if (this.panel === 'Part') id ? this.inspect(id) : this.closePanel(); },
-      onSelectWire: () => this.syncTools(),
-      onDocs: id => this.inspect(id),
+      onSelectPart: id => {
+        if (id) this.inspect(id);
+        // Switching from a part to a wire must preserve the new selection.
+        else if (this.panel === 'Part' && this.canvas.selectedWire < 0) this.closePanel();
+      },
+      onSelectWire: index => {
+        if (index >= 0 && !this.canvas.selectedPart) {
+          this.panel = null;
+          this.studio.select(this);
+        } else if (index < 0 && this.studio.selection?.host === this && !this.panel) {
+          this.studio.select(null);
+        } else this.syncTools();
+      },
+      onDocs: id => this.openPartDocs(id),
       onEditValue: wrapper => this.inspect(wrapper.dataset.id),
       onRename: wrapper => this.rename(wrapper.dataset.id),
       onAdd: point => this.openParts(point)
@@ -109,9 +125,12 @@ export class CircuitBoard {
     this.canvas.extraBounds = () => this.mechanisms.bounds();
     this.canvas.syncTools = () => this.syncTools();
     el.addEventListener('pointerdown', () => {
-      if (this.app.activeBoard !== this.id) this.app.goToBoard(this.id, { fit: false });
+      this.studio.focusCircuit(this.id);
     }, true);
     el.addEventListener('keydown', e => {
+      // Keep Studio's tool shortcuts active while the circuit has focus.
+      const command = this.app.shortcuts?.find(comboOf(e))?.id;
+      if (!e.defaultPrevented && (command?.startsWith('tool.') || command === 'view.fit')) return;
       e.stopPropagation();
       if (e.key === 'Escape') this.closePanel();
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); this.run(); }
@@ -146,30 +165,17 @@ export class CircuitBoard {
   get mode() { return this.session.mode; }
   board() { return this.studio.circuitBoard(this.id); }
 
-  buildToolbar() {
+  buildCommands() {
     this.playButton = button('', 'Run circuit and linked p5 sketches', () => this.session.paused ? this.session.pause() : this.run(), 'play');
     this.pauseButton = button('', 'Pause simulation', () => this.session.pause(), 'pause');
     this.stopButton = button('', 'Stop simulation or disconnect USB', () => this.stop(), 'stop');
-    this.checkButton = button('Verify', 'Compile current sketch', () => { this.flush(); this.session.compile(); });
-    this.wireButton = button('', 'Wire · click a terminal to begin, Escape to cancel', () => {
-      this.canvas.wireMode = !this.canvas.wireMode;
-      this.canvas.draft = null; this.canvas.render(); this.stage.focus();
-    }, 'lineStraight');
-    this.selectButton = button('', 'Box select', () => { this.canvas.selectMode = !this.canvas.selectMode; this.canvas.render(); }, 'select');
-    this.usbButton = button('USB', 'Connect USB via Web Serial', () => this.session.serial.connected ? this.stop() : this.session.connect());
-    this.uploadButton = button('Upload', 'Compile and upload over USB', () => { this.flush(); this.session.upload(); }, 'up');
-    this.toolbar = h('div', { class: 'pc-bar pc-top' }, this.playButton, this.pauseButton, this.stopButton, this.checkButton,
-      h('i'), button('Parts', 'Add a circuit part', () => this.openParts(), 'plus'), this.selectButton, this.wireButton,
-      button('', 'Fit circuit and mechanisms', () => this.canvas.fit(), 'fit'),
-      button('Inputs', 'Inputs and live readings', () => this.inputs(), 'slidersPreview'),
-      button('Mechanisms', 'Attach a mechanism or edit physics', e => this.mechanisms.menu(e)),
-      h('span', { class: 'pc-space' }), this.usbButton, this.uploadButton,
-      button('', 'Circuit settings, files and examples', e => this.options(e), 'menu'));
+    this.checkButton = button('', 'Verify', () => { this.flush(); this.session.compile(); }, 'check');
+    this.uploadButton = button('', 'Upload', () => { this.flush(); this.session.upload(); }, 'upload');
   }
 
-  options(e) { menu(e, this.optionItems()); }
+  files() { return fileItems(this); }
 
-  optionItems(floating = false) {
+  optionItems() {
     const c = this.canvas;
     const toggle = (label, field) => ({ label, active: c[field], run: () => { c[field] = !c[field]; c.render(); this.commit(); } });
     const rate = baudMenu(this.baud, value => this.setBaud(value), this.session.busy);
@@ -181,7 +187,6 @@ export class CircuitBoard {
       }) }] : []),
       { label: 'Project assets', items: assetItems(this) },
       { label: 'Sketch files', items: fileItems(this) },
-      ...(!floating ? [{ label: 'Connect boards', items: linkItems(this) }] : []),
       ...(!this.data.layer ? [{ label: 'p5 serial library', items: [
         ...[['native', 'Web Serial'], ['webserial', 'p5.webserial'], ['firmata', 'Firmata'], ['none', 'None']].map(([api, label]) => ({
           label, active: this.data.api === api, run: () => this.changeApi(api)
@@ -198,27 +203,15 @@ export class CircuitBoard {
       { label: 'Export', items: exportItems(this) },
     ];
     return [
-      ...(floating ? [rate] : []),
+      rate,
       { label: 'Compiler', items: [
         { label: 'Browser · AVR GCC', active: this.compilerMode === 'browser', run: () => { this.compilerMode = 'browser'; } },
         { label: 'Local · Arduino CLI', hint: 'Available on the local Studio development server', disabled: !import.meta.env.DEV, active: this.compilerMode === 'local', run: () => { this.compilerMode = 'local'; } }
       ] },
-      { label: 'USB', items: [
-        { label: 'Choose device…', run: () => this.session.connect() },
-        { label: 'Disconnect', disabled: !this.session.serial.connected, run: () => this.stop() },
-        ...(!floating ? [rate] : [])
-      ] },
-      ...(this.data.layer || floating ? [
-        { label: 'Verify sketch', disabled: this.checkButton.disabled, run: () => this.checkButton.click() },
-        { label: 'Upload over USB', disabled: this.uploadButton.disabled, run: () => this.uploadButton.click() }, '-'
-      ] : []),
-      ...(floating ? [{ label: 'Project', items: project }] : project),
-      ...(!floating ? [{ label: 'New from example', items: this.studio.items(false) }] : []), '-',
+      { label: 'Project', items: project }, '-',
       { label: 'Input links', run: () => this.links.show() },
       { label: 'Speaker and sound sensors', run: () => { this.audioPanel.querySelector('details').open = true; this.show('Audio', this.audioPanel); } },
       { label: 'Properties', disabled: !c.selectedPart, run: () => this.inspect(c.selectedPart) }, '-',
-      { label: 'Route wires', run: () => c.cleanup('careful') },
-      { label: 'Quick routing', run: () => c.cleanup('simple') },
       { label: 'Labels', active: c.labels, run: () => { c.setLabels(!c.labels); this.commit(); } },
       toggle('Snap', 'snap'), toggle('Orthogonal wires', 'orthogonal'),
       { label: 'Grid', items: ['breadboard', 'arduino', 'none'].map(gridReference => ({
@@ -231,7 +224,7 @@ export class CircuitBoard {
     const { adapter } = await import('./comms.js');
     if (this.disposed) return;
     this.flush();
-    const sketch = boardsOf(this.app.store.doc).find(b => b.kind === 'p5' && b.arduinoId === this.id);
+    const sketch = boardsOf(this.app.store.doc).find(b => b.kind === 'p5' && this.studio.linkedId(b) === this.id);
     if (!sketch) { this.status('Link a p5 board first.'); return; }
     const code = this.data.p5[api] ?? adapter(sketch.code || '', api);
     if (this.data.api !== api) this.data.p5[this.data.api] = sketch.code || '';
@@ -244,13 +237,7 @@ export class CircuitBoard {
     } finally { this.app.store.endStep(); }
     this.status(api === 'firmata' ? 'Firmata needs StandardFirmata at 57600 baud.' : 'Serial library · ' + api);
   }
-  syncTools() {
-    const c = this.canvas;
-    if (!c) return;
-    this.app.pcompToolbar?.render();
-    this.selectButton.classList.toggle('on', c.selectMode);
-    this.wireButton.classList.toggle('on', c.wireMode || !!c.draft);
-  }
+  syncTools() { this.app.pcompToolbar?.render(); }
 
   sync(board) {
     if (this.disposed) return;
@@ -265,6 +252,8 @@ export class CircuitBoard {
         this.stop();
         this.closePanel();
         this.data = copy(next);
+        const controller = controllerOf(this.data);
+        if (controller) controller.sketch ??= sketchOf(board);
         this.canvas.clearSelection();
         this.canvas.draft = null;
         this.render();
@@ -278,10 +267,18 @@ export class CircuitBoard {
     if (this.lessons?.original || this.disposed || board?.kind !== 'arduino' || board.circuit !== this.source) return;
     this.data.canvas = this.canvas.getState();
     this.source = copy(this.data);
-    this.app.store.updateBoard(this.id, { circuit: this.source }, { transient });
+    const patch = { circuit: this.source };
+    // Older circuit code boxes still read board.code. Keep the compatibility copy in sync.
+    if (!this.data.layer) patch.code = controllerOf(this.source)?.sketch ?? '';
+    this.app.store.updateBoard(this.id, patch, { transient });
   }
   cache(artifact) { this.data.artifact = artifact; this.commit(true); }
   changed(nets) {
+    const selected = this.studio.selection;
+    if (selected?.host === this && (
+      (selected.partId && !this.diagram.parts.some(p => p.id === selected.partId)) ||
+      (selected.wireIndex >= 0 && this.canvas.selectedWire < 0 && !selected.partId)
+    )) this.closePanel();
     this.canvas.refreshPins();
     const before = JSON.stringify(this.diagram.attachments);
     syncSeating(this.diagram, this.canvas.pins);
@@ -295,7 +292,6 @@ export class CircuitBoard {
     if (this.panel === 'Inputs') this.inputs(true);
   }
   flush() {
-    this.flushEditor?.();
     for (const f of this.app.frames.frames.values()) {
       if (f.of !== this.id && this.studio.board(f.of)?.arduinoId !== this.id) continue;
       if (f.dirty) { clearTimeout(f.timer); this.app.frames.pushCode(f); }
@@ -319,11 +315,11 @@ export class CircuitBoard {
     this.data.baud = rate;
     this.commit(); this.monitor.baud.value = String(rate);
     this.session.setBaud();
+    if (this.panel === 'Part' && this.canvas.selectedPart) this.inspect(this.canvas.selectedPart);
   }
   write(bytes) { return this.session.write(bytes); }
   signalNames() {
-    if (this.data.layer) return [];
-    const source = boardsOf(this.app.store.doc).find(b => b.kind === 'p5' && b.arduinoId === this.id)?.code || '';
+    const source = boardsOf(this.app.store.doc).find(b => b.kind === 'p5' && this.studio.linkedId(b) === this.id)?.code || '';
     if (source !== this.lastSketch) {
       this.lastSketch = source;
       this.names = receiveNames(source);
@@ -339,14 +335,11 @@ export class CircuitBoard {
     this.pauseButton.disabled = !this.running;
     this.stopButton.disabled = session.flashing || (!session.busy && !this.connected);
     this.checkButton.disabled = session.busy || !hasBoard;
-    this.usbButton.disabled = session.busy;
-    this.usbButton.textContent = this.mode === 'usb' ? 'Disconnect' : 'USB';
-    this.usbButton.title = this.mode === 'usb' ? 'Disconnect USB' : 'Connect USB via Web Serial';
-    this.usbButton.setAttribute('aria-label', this.usbButton.title);
     this.uploadButton.disabled = session.busy || !hasBoard;
     this.playButton.classList.toggle('on', this.running);
-    this.usbButton.classList.toggle('on', this.mode === 'usb');
     this.monitor.sync();
+    if (this.panel === 'Part') this.side.firstElementChild?.refresh?.();
+    this.app.emit('pcomp-state', this);
     this.app.pcompToolbar?.render();
     if (this.avr) this.avr.ledPower = this.connected;
     this.send('serial-state', { connected: this.connected, mode: this.mode });
@@ -355,14 +348,14 @@ export class CircuitBoard {
   }
   mark(error) {
     const file = error?.file && Object.hasOwn(this.workbench.files || {}, error.file) ? error.file : undefined;
-    this.editor?.markError(file === this.editorFile ? error?.line : null, error?.message);
+    this.app.emit('pcomp-error', this.id, error, file);
     this.studio.mark(this.id, error?.message, error?.line, error?.file);
   }
   log(text) { this.monitor.append('Build', text); }
   status(message, error) {
     this.message.textContent = this.message.title = message;
     this.message.classList.toggle('error', !!error);
-    if (error) this.monitor.show('Build');
+    if (error) { this.app.log(message, 'error'); this.monitor.display('Build'); }
   }
   line(direction, text, values) {
     if (values && this.lessons.recorder.take) {
@@ -379,8 +372,8 @@ export class CircuitBoard {
       });
     }
     this.activity.pulse(this.avr, direction === 'rx' ? 'TX' : 'RX');
-    this.packet.textContent = (direction === 'rx' ? '← ' : '→ ') + text.slice(0, 100);
-    this.monitor.append('Serial', this.packet.textContent, values);
+    const packet = (direction === 'rx' ? '← ' : '→ ') + text.slice(0, 100);
+    this.monitor.append('Serial', packet, values);
   }
   paint(state) {
     this.latest = state;
@@ -389,7 +382,6 @@ export class CircuitBoard {
     if (state.physics) this.mechanisms.paint(state.physics);
     this.audio.consume(state.analogFrames || [], this.diagram.parts);
     if (state.seconds - (this.lastTime || 0) > .075) {
-      this.clock.textContent = state.seconds.toFixed(2) + ' s';
       this.lastTime = state.seconds;
       for (const [id, output] of this.readings || []) output.textContent = reading(state.parts[id]);
     }
@@ -401,7 +393,6 @@ export class CircuitBoard {
     this.links.reset();
     this.activity.clear(); this.audio.silence(); this.attachments.clearTrails();
     this.mechanisms.reset();
-    this.clock.textContent = this.packet.textContent = '';
     this.lastTime = 0;
     if (this.latest && !this.disposed) this.render();
     this.latest = null;
@@ -426,6 +417,57 @@ export class CircuitBoard {
       this.attachments.update();
     });
   }
+  placePart(type, attrs, pointer) {
+    this.placement?.abort();
+    const drag = this.placement = new AbortController();
+    const { signal } = drag;
+    const host = this.app.canvas.host;
+    const { pointerId } = pointer;
+    // Preview in circuit coordinates so the device keeps the same size on release.
+    const preview = h('div', { class: 'part-body pc-placement', inert: true });
+    if (isBreadboard(type)) preview.innerHTML = breadboardSVG({ type, attrs });
+    else {
+      const part = document.createElement(type);
+      applyAttrs(part, { type, attrs });
+      preview.append(part);
+    }
+    this.world.append(preview);
+    const move = e => {
+      if (e.pointerId !== pointerId) return;
+      const { x, y } = this.canvas.toWorld(e);
+      preview.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+    };
+    move(pointer);
+    host.classList.add('pc-placing');
+    host.setPointerCapture(pointerId);
+    signal.addEventListener('abort', () => {
+      host.classList.remove('pc-placing');
+      preview.remove();
+      if (host.hasPointerCapture(pointerId)) host.releasePointerCapture(pointerId);
+    });
+    const options = { capture: true, signal };
+    window.addEventListener('blur', () => drag.abort(), options);
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { drag.abort(); e.stopPropagation(); }
+    }, options);
+    host.addEventListener('lostpointercapture', e => {
+      if (e.pointerId === pointerId) drag.abort();
+    }, options);
+    window.addEventListener('pointercancel', e => {
+      if (e.pointerId === pointerId) drag.abort();
+    }, options);
+    window.addEventListener('pointermove', move, options);
+    window.addEventListener('pointerup', e => {
+      if (e.pointerId !== pointerId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      drag.abort();
+      const target = document.elementFromPoint(e.clientX, e.clientY);
+      if (!host.contains(target) || target.closest('.wb-island,.wb-topbar')) return;
+      if (!this.data.layer && !this.stage.contains(target)) return;
+      this.addPart(type, attrs, this.canvas.toWorld(e));
+    }, options);
+  }
   openParts(point) {
     const presets = (this.workbench.components || []).flatMap(p => {
       const base = elementByType.get(p.base);
@@ -435,13 +477,16 @@ export class CircuitBoard {
   }
   addPart(type, attrs, point) {
     if (this.diagram.parts.length >= 40) return this.status('Maximum 40 parts per circuit.', true);
-    if (isAVRBoard(type) && targetOf(this.diagram)) return this.status('Remove the existing board first or start a new circuit.', true);
-    let n = 1;
+    if (isAVRBoard(type) && targetOf(this.diagram)) return this.app.canvas.flash('One Arduino per circuit · choose another drawing in PComp');
+    // Never silently reconnect an old monitor or receiver to a replacement Arduino.
+    let n = this.data.nextPart || 1;
     while (this.diagram.parts.some(p => p.id === 'part' + n)) n++;
+    this.data.nextPart = n + 1;
     const id = 'part' + n, { camera } = this.canvas;
     const x = point?.x ?? (this.stage.clientWidth / 2 - camera.x) / camera.zoom;
     const y = point?.y ?? (this.stage.clientHeight / 2 - camera.y) / camera.zoom;
     const part = { id, type, left: x, top: y, attrs: copy(attrs) };
+    if (isAVRBoard(type)) part.sketch = BLINK.replace('Serial.begin(9600)', 'Serial.begin(' + this.baud + ')');
     const before = this.canvas.checkpoint();
     this.diagram.parts.push(part);
     this.render();
@@ -478,6 +523,11 @@ export class CircuitBoard {
     const part = this.diagram.parts.find(p => p.id === id);
     const title = await askText('Part label', part.label || id);
     if (title == null || !this.diagram.parts.includes(part)) return;
+    this.setPartLabel(part, title);
+    this.inspect(id);
+  }
+  setPartLabel(part, title) {
+    const { id } = part;
     part.label = title.trim().slice(0, 100);
     this.elements.get(id).closest('.part').querySelector('.part-handle').textContent = part.label || id;
     this.commit();
@@ -492,59 +542,55 @@ export class CircuitBoard {
     this.changed(true);
     this.inspect(p.id);
   }
-  connections(focus) { return linkItems(this, focus); }
   editSketch(file) {
-    if (!this.data.layer) {
-      const existing = boardsOf(this.app.store.doc).find(b => b.of === this.id && !b.codeFile);
-      return existing ? this.app.goToBoard(existing.id) : this.app.addCodeBoard(this.id);
-    }
-    this.closePanel();
-    const host = h('div', { class: 'wb-cb-host' });
-    const header = h('div', { class: 'pc-bar' },
-      h('strong', {}, file || this.workbench.arduinoName || 'sketch.ino'),
-      h('span', { class: 'pc-space' }),
-      button('Verify', 'Verify sketch', () => this.checkButton.click()),
-      button('Upload', 'Upload over USB', () => this.uploadButton.click()),
-      button('', 'Close sketch', () => this.closeEditor(), 'close'));
-    const island = h('div', { class: 'wb-island pc-sketch pc-menu' }, h('div', { class: 'pc-sketch-body' }, header, host));
-    this.app.stageArea.append(island);
-    this.app.makeMovable(island, 'pcomp-code');
-    let dirty = false, timer;
-    const save = () => {
-      clearTimeout(timer);
-      if (!dirty || this.board()?.circuit !== this.source) return;
-      dirty = false;
-      if (file) this.studio.saveFile(this.id, file, editor.value);
-      else { this.data.sketch = editor.value; this.commit(); }
-    };
-    const editor = createCodeEditor(host, {
-      value: file ? this.workbench.files[file] : this.data.sketch,
-      language: file ? this.studio.fileLanguage(file) : 'arduino',
-      onRun: () => this.run(), onStop: () => this.stop(),
-      onChange: () => { dirty = true; clearTimeout(timer); timer = setTimeout(save, 250); }
-    });
-    this.editorFile = file;
-    this.editor = editor;
-    this.flushEditor = save;
-    this.closeEditor = () => {
-      this.closeEditor = this.flushEditor = this.editor = null;
-      this.editorFile = undefined;
-      save();
-      editor.destroy();
-      island.remove();
-    };
-    editor.focus();
+    const part = controllerOf(this.data);
+    if (!part) return this.app.log('Add an Arduino to edit its sketch.');
+    this.studio.focusCircuit(this.id);
+    this.canvas.selectPart(part.id);
+    this.app.openCode('board', this.id);
+    if (file) this.app.boardCode.openFile(this.id, file);
   }
-  show(name, content) {
-    this.closeEditor?.();
+  connectionMenu(e) {
+    const r = e.currentTarget.getBoundingClientRect();
+    menu({ clientX: r.left, clientY: r.bottom + 4 }, [
+      { label: this.mode === 'usb' ? 'Disconnect USB' : 'Connect USB…', disabled: this.session.busy, run: () => this.session.serial.connected ? this.stop() : this.session.connect() },
+      baudMenu(this.baud, rate => this.setBaud(rate), this.session.busy),
+      { label: 'Serial monitor', run: () => this.monitor.show('Serial') },
+      '-', ...linkItems(this)
+    ]);
+  }
+  show(name, content, partId) {
     this.panel = name;
+    this.side.classList.toggle('pc-board', name !== 'Part');
     this.side.hidden = false;
-    this.side.replaceChildren(h('div', { class: 'pc-aside-head' }, h('strong', {}, name), button('', 'Close inspector', () => this.closePanel(), 'close')), content);
+    this.side.replaceChildren(content);
+    this.studio.select(this, partId, this.side);
+    this.app.docks.open('properties');
   }
-  closePanel() { this.closeEditor?.(); this.side.hidden = true; this.panel = null; this.side.replaceChildren(); }
+  closePanel() {
+    this.side.hidden = true;
+    this.panel = null;
+    this.side.replaceChildren();
+    if (this.studio.selection?.host === this) this.studio.select(null);
+  }
+  openPartDocs(id) {
+    const part = this.diagram.parts.find(p => p.id === id);
+    if (part) this.app.openDocs(partTopicId(part.type));
+  }
   inspect(id) {
     const part = this.diagram.parts.find(p => p.id === id);
-    if (part) this.show('Part', inspector(this, part));
+    if (!part) return this.closePanel();
+    const input = inputDefault(part) !== undefined ? inputRow(this, part, true) : null;
+    if (input) (this.inputRows ||= new Map()).set(id, input);
+    const props = inspector(this, part, input);
+    if (this.panel === 'Part' && this.studio.selection?.partId === id) {
+      const old = this.side.querySelectorAll('.wb-section');
+      for (const group of props.querySelectorAll('.wb-section')) {
+        const previous = Array.from(old).find(g => g.firstChild.textContent === group.firstChild.textContent);
+        if (previous) group.open = previous.open;
+      }
+    }
+    this.show('Part', props, id);
   }
   inputs(refresh = false) {
     if (!refresh && this.panel === 'Inputs') return this.closePanel();
@@ -565,7 +611,7 @@ export class CircuitBoard {
     this.show('Inputs', body);
   }
   destroy() {
-    this.closeEditor?.();
+    this.placement?.abort();
     this.disposed = true;
     cancelAnimationFrame(this.signalTick);
     clearTimeout(this.controlTimer);

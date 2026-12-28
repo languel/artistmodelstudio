@@ -1,3 +1,6 @@
+import { springPath } from '../physics/links.js';
+import { frameAngle, frameAxes, frameBounds } from '../process/selectionFrame.js';
+import { ROTATE_CURSOR, resizeCursor } from './icons.js';
 /**
  * The workbench canvas: an infinite surface with the artboard at its origin.
  *
@@ -101,6 +104,9 @@ export class CanvasView {
   /** The camera that fits a board (the main one by default) in the view. */
   camFor(board = MAIN, pad = 60) {
     const b = boardsOf(this.store.doc).find(x => x.id === board) || boardsOf(this.store.doc)[0];
+    return this.camForRect(b, pad);
+  }
+  camForRect(b, pad = 60) {
     const { width, height } = b;
     const z = Math.min((this.w - pad * 2) / width, (this.h - pad * 2) / height);
     return { z, x: (this.w - width * z) / 2 - b.x * z, y: (this.h - height * z) / 2 - b.y * z };
@@ -281,6 +287,11 @@ export class CanvasView {
       ctx.save(); ctx.translate(this.cam.x, this.cam.y); ctx.scale(this.cam.z, this.cam.z);
       this.drawOverlay(ctx);
       ctx.restore();
+    }
+    if (this.placementPreview?.length) {
+      renderDocument(ctx, { ...doc, stages: [{ id: 'draft', visible: true }], elements: this.placementPreview }, {
+        transform: { x: this.cam.x, y: this.cam.y, scale: this.cam.z }, ground: false
+      });
     }
     if (this.draft) {
       // A plane being drawn is closed the way it will be on release (no spikes where the ends meet).
@@ -505,26 +516,22 @@ export class CanvasView {
   }
 
   // ---- transform frame ---------------------------------------------------------------
-  /** World bounds of the selection (points and notes padded so small marks get a usable frame). */
+  // Navigation uses world bounds. Editing uses the first selected mark's axes.
   selectionBounds() {
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const e of this.store.doc.elements) {
-      if (!this.selected.has(e.id)) continue;
-      for (const [x, y] of e.role === 'note' ? noteCorners(e) : e.points) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-    }
-    if (!Number.isFinite(x0)) return null;
-    return { x0, y0, x1, y1 };
+    return frameBounds(this.store.doc.elements.filter(e => this.selected.has(e.id)));
   }
 
-  /** Screen-space frame around the selection, with a minimum size so handles stay apart. */
   frame() {
-    const b = this.selectionBounds();
+    const marks = this.store.doc.elements.filter(e => this.selected.has(e.id));
+    if (!marks.length) return null;
+    const angle = frameAngle(marks[0]);
+    const b = frameBounds(marks, angle);
     if (!b) return null;
     let [l, t] = this.toScreen(b.x0, b.y0), [r, btm] = this.toScreen(b.x1, b.y1);
     // No pad: the frame passes through the points' centers, so a snapped selection's edges sit on grid lines.
     if (r - l < 24) { const c = (l + r) / 2; l = c - 12; r = c + 12; }
     if (btm - t < 24) { const c = (t + btm) / 2; t = c - 12; btm = c + 12; }
-    return { l, t, r, b: btm, world: b };
+    return { l, t, r, b: btm, bounds: b, angle };
   }
 
   /**
@@ -535,6 +542,10 @@ export class CanvasView {
     if (this.getTool() !== 'select' || !this.selected.size) return null;
     const f = this.frame();
     if (!f) return null;
+    if (f.angle) {
+      const [x, y] = frameAxes(f.angle).local(...this.toWorld(sx, sy));
+      [sx, sy] = this.toScreen(x, y);
+    }
     const near = 7, ring = 22;
     // A small mark (a point) is mostly corner handles: inside it you move it; rotating is only from just outside the corner.
     const roomy = Math.min(f.r - f.l, f.b - f.t) >= 3 * ring;
@@ -553,19 +564,20 @@ export class CanvasView {
   cursorFor(hd) {
     if (!hd) return null;
     if (hd.kind === 'rotate') return ROTATE_CURSOR;
-    if (hd.hx && hd.hy) return hd.hx === hd.hy ? 'nwse-resize' : 'nesw-resize';
-    return hd.hx ? 'ew-resize' : 'ns-resize';
+    return resizeCursor(hd.hx, hd.hy, this.frame()?.angle || 0);
   }
 
   startTransform(e, hd) {
     const f = this.frame();
-    const b = f.world;
+    const b = f.bounds;
+    const axes = frameAxes(f.angle);
+    const angles = new Map(this.store.doc.elements.filter(el => this.selected.has(el.id)).map(el => [el.id, frameAngle(el)]));
     const before = JSON.stringify(this.store.doc);
     const originals = new Map(this.store.doc.elements.filter(el => this.selected.has(el.id)).map(el => [el.id, el.points.map(p => p.slice())]));
     const notes = new Map(this.store.doc.elements.filter(el => this.selected.has(el.id) && el.role === 'note').map(el => [el.id, noteProps(el)]));
     const cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-    const tb = this.selectionBounds();   // the marks' own bounds (the frame is padded)
-    const [wx0, wy0] = this.toWorld(...this.local(e));
+    const localPoint = event => axes.local(...this.toWorld(...this.local(event)));
+    const [wx0, wy0] = localPoint(e);
     const a0 = Math.atan2(wy0 - cy, wx0 - cx);
     let changed = false;
     this.pointer = true;
@@ -573,21 +585,26 @@ export class CanvasView {
     const apply = fn => {
       for (const el of this.store.doc.elements) {
         const o = originals.get(el.id);
-        if (o) el.points = o.map(([x, y, t, p]) => { const [nx, ny] = fn(x, y); return [nx, ny, t, p]; });
+        if (o) el.points = o.map(([x, y, t, p]) => { const [nx, ny] = axes.world(...fn(...axes.local(x, y))); return [nx, ny, t, p]; });
       }
       this.store.derive?.(this.store.doc);   // (edges follow their nodes as they move)
       changed = true;
       this.invalidate();
     };
     const mv = ev => {
-      const [x, y] = this.toWorld(...this.local(ev));
+      const [x, y] = localPoint(ev);
       if (hd.kind === 'rotate') {
         let a = Math.atan2(y - cy, x - cx) - a0;
         if (ev.shiftKey) a = Math.round(a / (Math.PI / 12)) * (Math.PI / 12);
         const c = Math.cos(a), s = Math.sin(a);
         this.transformLabel = `${Math.round((a * 180) / Math.PI)}°`;
         apply((px, py) => [cx + (px - cx) * c - (py - cy) * s, cy + (px - cx) * s + (py - cy) * c]);
-        for (const el of this.store.doc.elements) if (notes.has(el.id)) el.note = { ...(el.note || {}), angle: notes.get(el.id).angle + a };
+        for (const el of this.store.doc.elements) {
+          if (!angles.has(el.id)) continue;
+          const angle = angles.get(el.id) + a;
+          if (notes.has(el.id)) el.note = { ...el.note, angle };
+          else el.frameAngle = angle;
+        }
         return;
       }
       // Scale about the opposite side or corner (Alt: about the center).
@@ -598,12 +615,12 @@ export class CanvasView {
       let sx = hd.hx && hx0 !== ax ? (ex - ax) / (hx0 - ax) : 1;
       let sy = hd.hy && hy0 !== ay ? (ey - ay) / (hy0 - ay) : 1;
       // Ctrl: the marks' own edges (not the padded frame) land on the grid.
-      if (ev.ctrlKey && tb) {
-        const tax = ev.altKey ? (tb.x0 + tb.x1) / 2 : hd.hx < 0 ? tb.x1 : tb.x0, tay = ev.altKey ? (tb.y0 + tb.y1) / 2 : hd.hy < 0 ? tb.y1 : tb.y0;
-        const tex = hd.hx < 0 ? tb.x0 : tb.x1, tey = hd.hy < 0 ? tb.y0 : tb.y1;
+      if (ev.ctrlKey) {
+        const tax = ev.altKey ? (b.x0 + b.x1) / 2 : hd.hx < 0 ? b.x1 : b.x0, tay = ev.altKey ? (b.y0 + b.y1) / 2 : hd.hy < 0 ? b.y1 : b.y0;
+        const tex = hd.hx < 0 ? b.x0 : b.x1, tey = hd.hy < 0 ? b.y0 : b.y1;
         // Edges land on grid lines in every snap mode. (Steps counts from where the edge started, so an edge
         // that is off the grid would stay off it.)
-        const [gx, gy] = this.snapPt(tex + (x - wx0), tey + (y - wy0), true);
+        const [gx, gy] = axes.local(...this.snapPt(...axes.world(tex + (x - wx0), tey + (y - wy0)), true));
         if (hd.hx && tex !== tax) sx = (gx - tax) / (tex - tax);
         if (hd.hy && tey !== tay) sy = (gy - tay) / (tey - tay);
         if (!ev.altKey) { apply((px, py) => [tax + (px - tax) * sx, tay + (py - tay) * sy]); this.transformLabel = `${Math.round(sx * 100)}% × ${Math.round(sy * 100)}%`; return; }
@@ -646,29 +663,32 @@ export class CanvasView {
     if (!f) return;
     const hd = this.transforming || this.hoverHandle;
     ctx.save();
+    if (f.angle) {
+      ctx.translate(this.cam.x, this.cam.y);
+      ctx.rotate(f.angle);
+      ctx.translate(-this.cam.x, -this.cam.y);
+    }
     ctx.strokeStyle = color;
     ctx.lineWidth = 1;
     ctx.globalAlpha = hd ? 0.9 : 0.35;
     if (this.selected.size > 1 || hd) ctx.strokeRect(Math.round(f.l) + 0.5, Math.round(f.t) + 0.5, Math.round(f.r - f.l), Math.round(f.b - f.t));
-    if (hd) {
-      // Only when the pointer is near: small corner ticks, and the active handle filled.
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--wb-panel').trim() || '#222';
-      for (const [x, y, hx, hy] of [[f.l, f.t, -1, -1], [f.r, f.t, 1, -1], [f.l, f.b, -1, 1], [f.r, f.b, 1, 1]]) {
-        const on = hd.hx === hx && hd.hy === hy;
-        ctx.beginPath(); ctx.rect(x - 3.5, y - 3.5, 7, 7);
-        if (on && hd.kind === 'scale') { ctx.fillStyle = color; ctx.fill(); } else { ctx.fill(); ctx.stroke(); }
-      }
-      if (hd.kind === 'scale' && (!hd.hx || !hd.hy)) {
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        if (hd.hx) { const x = hd.hx < 0 ? f.l : f.r; ctx.moveTo(x, f.t + 8); ctx.lineTo(x, f.b - 8); } else { const y = hd.hy < 0 ? f.t : f.b; ctx.moveTo(f.l + 8, y); ctx.lineTo(f.r - 8, y); }
-        ctx.stroke();
-      }
-      if (this.transformLabel) {
-        ctx.font = '11px Inter, sans-serif'; ctx.fillStyle = color;
-        ctx.fillText(this.transformLabel, f.r + 8, f.b + 14);
-      }
+    // Keep the four corner handles visible, as on electronic parts.
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--wb-panel').trim() || '#222';
+    for (const [x, y, hx, hy] of [[f.l, f.t, -1, -1], [f.r, f.t, 1, -1], [f.l, f.b, -1, 1], [f.r, f.b, 1, 1]]) {
+      const on = hd?.hx === hx && hd.hy === hy;
+      ctx.beginPath(); ctx.rect(x - 3.5, y - 3.5, 7, 7);
+      if (on && hd.kind === 'scale') { ctx.save(); ctx.fillStyle = color; ctx.fill(); ctx.restore(); } else { ctx.fill(); ctx.stroke(); }
+    }
+    if (hd?.kind === 'scale' && (!hd.hx || !hd.hy)) {
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      if (hd.hx) { const x = hd.hx < 0 ? f.l : f.r; ctx.moveTo(x, f.t + 8); ctx.lineTo(x, f.b - 8); } else { const y = hd.hy < 0 ? f.t : f.b; ctx.moveTo(f.l + 8, y); ctx.lineTo(f.r - 8, y); }
+      ctx.stroke();
+    }
+    if (this.transformLabel) {
+      ctx.font = '11px Inter, sans-serif'; ctx.fillStyle = color;
+      ctx.fillText(this.transformLabel, f.r + 8, f.b + 14);
     }
     ctx.restore();
   }
@@ -729,7 +749,7 @@ export class CanvasView {
       } else {
         if (e.role === 'plane' && inside(e.points, wx, wy)) return e;
         const w = (params.width || 2) / 2 + tol;
-        if (distToPath(e.points, wx, wy, e.closed || e.role === 'plane') < w) return e;
+        if (distToPath(e.play?.spring ? springPath(e) : e.points, wx, wy, e.closed || e.role === 'plane') < w) return e;
       }
     }
     return null;
@@ -752,11 +772,12 @@ export class CanvasView {
     const c = this.canvas;
     c.addEventListener('wheel', e => { e.preventDefault(); this.wheelCamera(e); }, { passive: false });
     const onBoardSurface = e => e.target.closest?.('.wb-canvas, .wb-frames, .wb-board-frame');
-    const onCodeboard = e => e.target.closest?.('.wb-code-board');
-    // Chromium exposes a trackpad pinch as Ctrl+wheel. Keep it in the canvas over codeboards.
-    // Option also routes ordinary two-finger scrolling to the canvas.
+    // These overlays are siblings of the canvas. Circuits share its camera for
+    // both gestures. Editors and serial logs keep ordinary scrolling for text.
+    const canvasPinch = e => e.target.closest?.('.wb-code-board, .pc-stage, .pc-serial-box');
     this.host.addEventListener('wheel', e => {
-      if (!(e.ctrlKey && onCodeboard(e)) && !(e.altKey && onBoardSurface(e))) return;
+      if (!e.target.closest?.('.pc-stage') && !((e.ctrlKey || e.metaKey) && canvasPinch(e)) &&
+          !(e.altKey && onBoardSurface(e))) return;
       e.preventDefault();
       e.stopPropagation();
       this.wheelCamera(e);
@@ -764,7 +785,7 @@ export class CanvasView {
     for (const type of ['gesturestart', 'gesturechange', 'gestureend']) {
       this.host.addEventListener(type, e => {
         if (type === 'gesturestart') {
-          if (!onCodeboard(e) && !(e.altKey && onBoardSurface(e))) return;
+          if (e.target !== c && !canvasPinch(e) && !(e.altKey && onBoardSurface(e))) return;
         } else if (!this.pinchScale) return;
         e.preventDefault();
         e.stopPropagation();
@@ -939,7 +960,7 @@ export class CanvasView {
       if (f && f !== document.body && f.closest?.('input, textarea, select, [contenteditable]') && !f.classList.contains('wb-note-input')) f.blur();
       if (this.space) this.spaceUsed = true;
       if (this.previewDoc && !this.overdub && e.button === 0 && !this.space && this.getTool() !== 'hand') this.onViewOnly?.();   // (it pans: say why nothing was drawn)
-      if (e.button === 1 || this.space || this.getTool() === 'hand' || (this.previewDoc && !this.overdub)) return this.startPan(e);   // (a take shown is only looked at, unless it is being recorded onto)
+      if (e.button === 1 || this.space || (this.getTool() === 'hand' && !this.placeOnce) || (this.previewDoc && !this.overdub)) return this.startPan(e);   // (a take shown is only looked at, unless it is being recorded onto)
       if (e.button !== 0) return;
       if (this.clickPath) { this.clickPathClick(e); return; }
       c.setPointerCapture(e.pointerId);
@@ -953,6 +974,7 @@ export class CanvasView {
       // A board's play / pause button works with any tool.
       const run = this.runButtonAt(sx, sy);
       if (run) { this.pointer = false; this.onToggleRun?.(run, e); return; }
+      if (tool === 'manipulate') return this.manipulate?.(e, wx, wy);
       // The laser pointer works anywhere: on locked stages and boards too, since it leaves no mark.
       if (tool === 'laser') return this.startLaser(e, wx, wy);
       if (tool === 'play') return this.playTool?.down(e, wx, wy);
@@ -2084,7 +2106,7 @@ export class CanvasView {
     if (this.placeOnce) { this.canvas.style.cursor = 'crosshair'; return; }   // (placing with one click)
     if (this.previewDoc && !this.overdub) { this.canvas.style.cursor = 'grab'; return; }   // (a take shown: it pans)
     const t = this.getTool();
-    this.canvas.style.cursor = this.space || t === 'hand' ? 'grab' : t === 'select' || t === 'direct' ? 'default' : t === 'note' ? 'text' : t === 'sculpt' || t === 'erase' ? 'none' : 'crosshair';
+    this.canvas.style.cursor = this.space || t === 'hand' ? 'grab' : t === 'manipulate' ? 'pointer' : t === 'select' || t === 'direct' ? 'default' : t === 'note' ? 'text' : t === 'sculpt' || t === 'erase' ? 'none' : 'crosshair';
   }
 
   /** PNG of the artboard as currently shown (picture or process view). */
@@ -2100,7 +2122,6 @@ export class CanvasView {
 
 // ---- helpers -------------------------------------------------------------------------
 
-const ROTATE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 1 3 5.7" fill="none" stroke="white" stroke-width="4" stroke-linecap="round"/><path d="M5 12a7 7 0 1 1 3 5.7" fill="none" stroke="black" stroke-width="1.6" stroke-linecap="round"/><path d="M2 9l3 4 3-4" fill="black" stroke="white" stroke-width="1"/></svg>')}") 12 12, crosshair`;
 
 /** Pen pressure when available; for mice, faster movement reads as lighter pressure. */
 function pressureOf(e, speed) {

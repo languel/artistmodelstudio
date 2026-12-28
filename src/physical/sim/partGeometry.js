@@ -5,8 +5,8 @@ export const usesOriginalColors = (p) =>
 // Match CSS rotate(...) scale(...) about the component body's center.
 export function partPoint(p, q, size) {
   const a = ((p.rotate || 0) * Math.PI) / 180;
-  const x = (q.x - size.w / 2) * (p.flipX ? -1 : 1);
-  const y = (q.y - size.h / 2) * (p.flipY ? -1 : 1);
+  const x = (q.x - size.w / 2) * (p.scaleX ?? 1) * (p.flipX ? -1 : 1);
+  const y = (q.y - size.h / 2) * (p.scaleY ?? 1) * (p.flipY ? -1 : 1);
   return {
     x: p.left + size.w / 2 + x * Math.cos(a) - y * Math.sin(a),
     y: p.top + size.h / 2 + x * Math.sin(a) + y * Math.cos(a),
@@ -73,13 +73,31 @@ export function freePoint(id) {
 export const freeEnd = (p) =>
   `free:${Math.round(p.x * 1000) / 1000},${Math.round(p.y * 1000) / 1000}`;
 
-export function rotationFromDrag(startRotation, startAngle, angle) {
+// Drag in the part's rotated axes, keeping the opposite handle fixed.
+export function scaleFromDrag(part, size, handle, dx, dy, centered, uniform) {
+  const a = (part.rotate || 0) * Math.PI / 180;
+  const c = Math.cos(a), s = Math.sin(a);
+  const hx = handle.includes("w") ? -1 : handle.includes("e") ? 1 : 0;
+  const hy = handle.includes("n") ? -1 : handle.includes("s") ? 1 : 0;
+  const sx = part.scaleX ?? 1, sy = part.scaleY ?? 1;
+  const factor = centered ? 2 : 1;
+  let kx = 1 + factor * hx * (dx * c + dy * s) / (size.w * sx);
+  let ky = 1 + factor * hy * (dy * c - dx * s) / (size.h * sy);
+  if (uniform && hx && hy) kx = ky = Math.max(kx, ky);
+  const scaleX = Math.max(.05, Math.min(20, sx * kx));
+  const scaleY = Math.max(.05, Math.min(20, sy * ky));
+  const x = centered ? 0 : hx * size.w * (scaleX - sx) / 2;
+  const y = centered ? 0 : hy * size.h * (scaleY - sy) / 2;
+  return { scaleX, scaleY, left: part.left + x * c - y * s, top: part.top + x * s + y * c };
+}
+
+export function rotationFromDrag(startRotation, startAngle, angle, snap = false) {
   const delta = Math.atan2(
     Math.sin(angle - startAngle),
     Math.cos(angle - startAngle),
   );
-  const degrees =
-    Math.round((startRotation + (delta * 180) / Math.PI) / 45) * 45;
+  const travel = delta * 180 / Math.PI;
+  const degrees = startRotation + (snap ? Math.round(travel / 15) * 15 : travel);
   return ((degrees % 360) + 360) % 360;
 }
 

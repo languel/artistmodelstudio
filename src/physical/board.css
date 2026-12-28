@@ -13,21 +13,13 @@
 .pc-board :is(input,select), .pc-picker input {
   background:var(--wb-panel-2); border:1px solid var(--wb-line); border-radius:4px; padding:4px; min-width:0; color:var(--wb-text); font:inherit;
 }
-.pc-bar,.pc-aside-head { display:flex; align-items:center; gap:2px; padding:4px 6px; flex:0 0 auto; font-size:13px; }
+.pc-bar { display:flex; align-items:center; gap:2px; padding:4px 6px; flex:0 0 auto; font-size:13px; }
 .pc-bar { flex-wrap:wrap; }
-.pc-top { border-bottom:1px solid var(--wb-line); }
-.pc-bottom { border-top:1px solid var(--wb-line); flex-wrap:nowrap; }
 .pc-space { flex:1; }
 .pc-button,.pc-button span { display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; }
 .pc-button svg { width:16px; height:16px; }
 .pc-board .pc-button { min-height:28px; }
-.pc-top i { height:18px; width:1px; margin:0 4px; background:var(--wb-line); }
-.pc-top button:first-child { color:var(--wb-select); }
-.pc-board .pc-message,.pc-board .pc-packet,.pc-clock { text-align:left; font:12px/1.5 var(--font-mono,monospace); color:var(--wb-muted); white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 .pc-message { flex:1 1 auto; min-width:0; }
-.pc-board .pc-message.error { color:#cd705e; }
-.pc-board .pc-packet { max-width:42%; color:var(--wb-text); }
-.pc-clock { margin:0 10px; flex-shrink:0; }
 .pc-body { flex:1 1 auto; position:relative; min-height:0; display:flex; }
 .pc-stage {
   position:relative; flex:1; min-width:0; overflow:hidden; outline:none; isolation:isolate;
@@ -36,23 +28,25 @@
 }
 .pc-stage.grid-none { background-image:none; }
 .pc-world,.pc-parts { position:absolute; top:0; left:0; width:0; height:0; overflow:visible; transform-origin:0 0; }
-.pc-board .part { position:absolute; width:max-content; }
+.pc-board .part { position:absolute; width:max-content; pointer-events:none; }
+.pc-board .part > :is(.part-body,.part-handle) { pointer-events:auto; }
 .pc-board .part-body { position:relative; display:flex; width:max-content; transform-origin:center; cursor:move; }
 .pc-board .part-body > * { display:block; }
 .pc-board .part-body[data-original="false"][data-tinted="false"] { filter:grayscale(1); opacity:.85; }
-.pc-board .part.selected .part-body { outline:1.5px dashed var(--wb-select); outline-offset:4px; }
-.pc-board .part-handle { position:absolute; bottom:100%; left:0; white-space:nowrap; padding:2px 1px; font-size:13px; color:var(--wb-muted); cursor:grab; }
+.pc-board .part { --pc-unit:calc(1px / var(--canvas-zoom,1) / var(--studio-z,1)); }
+.pc-board .part-frame { position:absolute; pointer-events:none; }
+.pc-board .selected .part-frame { z-index:10; outline:var(--pc-unit) dashed var(--wb-select); outline-offset:calc(5 * var(--pc-unit)); }
+.pc-board .part:not(.selected) .part-frame :is(.part-scale,.part-rotate) { display:none; }
+.pc-board .part-frame :is(.part-scale,.part-rotate) { position:absolute; transform:translate(-50%,-50%); padding:0; pointer-events:auto; color:var(--wb-text); background:var(--wb-panel); }
+.pc-board .part-frame .part-scale { width:calc(8 * var(--pc-unit)); height:calc(8 * var(--pc-unit)); border:var(--pc-unit) solid var(--wb-select); border-radius:0; }
+.pc-board .part-scale[data-edge]:is([data-edge="e"],[data-edge="w"],[data-edge="n"],[data-edge="s"]) { opacity:0; }
+.pc-board .part-frame .part-scale[data-edge]:hover { opacity:1; background:var(--wb-select); }
+/* Invisible corner targets use the same rotation cursor as canvas marks. */
+.pc-board .part-frame .part-rotate { width:calc(18 * var(--pc-unit)); height:calc(18 * var(--pc-unit)); opacity:0; }
+.pc-board .part-handle { pointer-events:auto; position:absolute; bottom:calc(100% + 7 * var(--pc-unit)); left:0; white-space:nowrap; padding:2px 1px; font-size:13px; color:var(--wb-muted); cursor:grab; }
 .pc-board .selected .part-handle { color:var(--wb-text); }
 .pc-board .labels-hidden .part-handle { visibility:hidden; }
-.pc-board .part-doc-help,.pc-board .part-rotate {
-  position:absolute; display:none; padding:0; width:calc(20px / var(--canvas-zoom,1)); height:calc(20px / var(--canvas-zoom,1));
-  border-radius:50%; font-size:calc(14px / var(--canvas-zoom,1)); transform:translate(-50%,-50%); line-height:1; z-index:8; background:var(--wb-panel);
-}
-.pc-board .part-rotate { cursor:grab; opacity:0; }
-.pc-board .selected :is(.part-doc-help,.part-rotate) { display:block; }
-.pc-board .part-rotate:is(:hover,:focus-visible) { opacity:1; }
 .pc-stage.pan-ready, .pc-stage.pan-ready * { cursor:grab !important; }
-.pc-stage.box-select-mode,.pc-stage.box-select-mode * { cursor:crosshair !important; }
 :is(.pc-board,.pc-picker) .breadboard { fill:var(--board-color); stroke:var(--board-border); }
 :is(.pc-board,.pc-picker) .breadboard-label { fill:var(--board-label); font:6.5px monospace; }
 :is(.pc-board,.pc-picker) .breadboard-hole { fill:var(--board-hole); }
@@ -90,10 +84,8 @@
 .pc-spoke { stroke:var(--wb-panel); opacity:.6; }
 .pc-guide,.pc-spring { stroke:var(--wb-muted); stroke-width:2; fill:none; }
 .pc-guide { stroke-dasharray:8 5; }
-.pc-aside { width:min(260px,42%); padding:0 10px 10px; border-left:1px solid var(--wb-line); background:var(--wb-panel); overflow:auto; font-size:13px; }
-.pc-aside-head { justify-content:space-between; position:sticky; top:0; background:var(--wb-panel); z-index:10; padding:4px 0; }
-.pc-aside small { color:var(--wb-muted); font-size:12px; overflow-wrap:anywhere; }
-.pc-rows,.pc-aside details > div { display:grid; gap:8px; }
+.pc-properties small { color:var(--wb-muted); font-size:12px; overflow-wrap:anywhere; }
+.pc-rows,.pc-properties.pc-board details > div { display:grid; gap:8px; }
 .pc-input,.pc-field { display:flex; align-items:center; justify-content:space-between; gap:5px; flex-wrap:wrap; }
 .pc-field input:not([type=checkbox]),.pc-field select { width:48%; }
 .pc-input input[type=range] { flex:1; width:94px; padding:0; }
@@ -125,24 +117,44 @@
 .pc-picker .element-model { font-size:11px; color:var(--wb-muted); }
 .pc-picker .element-favorite { color:var(--wb-muted); font-size:16px; opacity:.35; }
 .pc-picker .element-favorite[aria-pressed=true],.pc-picker .element-favorite:hover { opacity:1; }
-@container (width < 640px) {
-  .pc-top { gap:0; }
-  .pc-top .pc-button { padding:3px 5px; }
-  .pc-aside { position:absolute; inset:0 0 0 auto; width:min(250px,76%); z-index:20; }
-}
 .pc-sensor-handle { pointer-events:all; cursor:move; fill:var(--wb-panel); fill-opacity:1; stroke-dasharray:none; }
 .pc-board .pc-record { color:#c76452; }
 .pc-review { border-bottom:1px solid var(--wb-line); align-items:center; flex-wrap:nowrap; }
 .pc-review .pc-space { text-align:center; }
 
-.wb-bframe.pc-layer { background:transparent; border:none; border-radius:0; }
+/* Only circuit objects intercept drawing clicks. Wire mode also needs blank space for bends. */
+.wb-bframe.pc-layer { background:transparent; border:none; border-radius:0; pointer-events:none; }
+.pc-layer.pc-editing .pc-stage:has(.pc-wires.wiring) { pointer-events:auto; }
 .pc-layer .pc-stage { background:transparent; }
-.pc-layer .pc-top, .pc-layer:not(.pc-editing) > :not(.pc-body) { display:none; }
+
 .wb-bframe.pc-layer:not(.pc-editing), .pc-layer:not(.pc-editing) * { pointer-events:none !important; }
-.pc-layer .pc-bottom { position:absolute; bottom:0; left:0; right:0; background:var(--wb-panel); z-index:8; }
-.pc-layer .pc-monitor { margin-bottom:30px; }
-.pc-layer .pc-aside { position:absolute; inset:0 0 32px auto; z-index:9; }
-.wb-island.pc-sketch { position:absolute; top:19%; right:12px; width:min(490px, 90%); height:63%; min-height:160px; min-width:260px; resize:both; overflow:hidden; z-index:24; align-items:stretch; }
-.pc-sketch-body { display:flex; flex:1; min-width:0; flex-direction:column; }
-.pc-sketch-body .wb-cb-host { overflow:hidden; }
-.pc-sketch-body strong { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+
+.wb-bframe.pc-layer,.pc-layer .pc-stage { overflow:visible; }
+.pc-placing,.pc-placing * { cursor:grabbing !important; }
+.pc-board .pc-placement { position:absolute; top:0; left:0; z-index:12; opacity:.85; pointer-events:none; }
+.pc-picker .element-option { cursor:grab; touch-action:none; }
+.pc-board button.pc-port { position:absolute; z-index:1; left:0; top:18%; width:20.6%; height:22%; padding:0; }
+.pc-board button.pc-port.wokwi-arduino-mega { top:19%; width:14%; height:23%; }
+.pc-board button.pc-port.wokwi-arduino-nano { top:22%; width:20%; height:56%; }
+.pc-board button.pc-port:hover { background:transparent; outline:2px solid var(--wb-select); }
+.pc-properties.pc-board { font-size:13px; padding:8px; }
+.pc-part-properties { display:flex; flex-direction:column; gap:6px; min-width:0; overflow-wrap:anywhere; }
+.pc-part-properties .pc-type { flex:1; min-width:0; justify-content:space-between; }
+.pc-type > span:first-child { overflow:hidden; text-overflow:ellipsis; }
+.pc-type > span:last-child { display:flex; color:var(--wb-muted); }
+.pc-part-properties .wb-row-label { overflow-wrap:break-word; }
+.pc-serial-box .pc-monitor { display:flex; flex-direction:column; max-height:none; flex:1; border:none; }
+.pc-serial-box :is(.pc-log,.pc-plot) { flex:1; min-height:0; }
+.pc-code-link:not([hidden]) { display:flex; gap:2px; flex-wrap:wrap; align-items:center; }
+.pc-code-ports { display:flex; gap:2px; flex-wrap:wrap; }
+.pc-code-link .pc-button { width:var(--ctl); height:var(--ctl); }
+.pc-code-link[hidden] { display:none; }
+.pc-code-link button,.wb-script-out .pc-message { border:0; background:transparent; color:inherit; cursor:pointer; font:inherit; padding:4px; border-radius:4px; }
+.pc-code-link button:hover,.wb-script-out .pc-message:hover { background:var(--wb-on); }
+.pc-code-link button:disabled { opacity:.35; cursor:default; }
+.wb-script-out .pc-message.error { color:#cd705e; }
+.pc-layer.pc-selectable:not(.pc-editing) :is(.part-body,.part-handle,.pc-port,.part-scale,.part-rotate) { pointer-events:auto !important; }
+.pc-layer.pc-selectable:not(.pc-editing) .part-body > * { pointer-events:auto !important; }
+.pc-layer.pc-selectable:not(.pc-editing) :is(.pc-rigid,.pc-sensor-handle) { pointer-events:visiblePainted !important; }
+.wb-bframe.pc-pass-through,.pc-pass-through * { pointer-events:none !important; }
+.wb-bframe.pc-manipulate .pc-mechanics .pc-rigid.dynamic > * { pointer-events:visiblePainted !important; cursor:pointer; }

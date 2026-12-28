@@ -42,6 +42,7 @@ export function mountDocs(root, app) {
     const t = topics.find(x => x.id === current);
     article.replaceChildren(...(t ? [h('header', {}, h('small', {}, t.section), h('h2', {}, t.title)), t.body()] : []));
     article.scrollTop = 0;
+    if (!terms.length) toc.querySelector('button.active')?.scrollIntoView({ block: 'nearest' });
   };
   search.addEventListener('input', () => { query = search.value; render(); });
   search.addEventListener('keydown', e => e.stopPropagation());

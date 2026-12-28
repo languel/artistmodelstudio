@@ -58,10 +58,16 @@ describe('physics: what the drawing is', () => {
 });
 
 describe('physics: the engine', () => {
-  const fall = () => physicsScene(doc([{ id: 'ball', role: 'plane', points: circle(500, 100, 25) }]))[0];
+  const fall = walls => physicsScene(doc([{ id: 'ball', role: 'plane', points: circle(500, 100, 25) }], walls == null ? undefined : { on: true, walls }))[0];
+
+  it('lets bodies cross the board edge by default', () => {
+    const core = createCore(R, fall());
+    expect(core.to(3).poses[1]).toBeGreaterThan(800);
+    core.free();
+  });
 
   it('a ball falls and comes to rest on the floor', () => {
-    const core = createCore(R, fall());
+    const core = createCore(R, fall(true));
     const p1 = core.to(0.5).poses, p2 = core.to(4).poses;
     expect(p1[1]).toBeGreaterThan(100);
     expect(p2[1]).toBeCloseTo(800 - 25, -1);   // on the floor (the board's bottom)
@@ -115,6 +121,46 @@ describe('physics: the engine', () => {
     c2.free();
   });
 
+  it('poses a double pendulum at time zero and keeps both hinges intact', () => {
+    const scene = physicsScene(doc([
+      { id: 'arm', role: 'plane', points: [[90,90],[310,90],[310,110],[90,110]] },
+      { id: 'rod', role: 'plane', points: [[290,90],[310,90],[310,310],[290,310]] },
+      { id: 'pin', role: 'point', points: [[100,100]], play: { hinge: true } },
+      { id: 'joint', role: 'point', points: [[300,100]], play: { hinge: true } },
+      { id: 'ball', role: 'plane', points: circle(700, 200, 25) }
+    ]))[0];
+    const core = createCore(R, scene);
+    const rest = core.to(0).poses;
+    core.grab('rod', [300, 290]);
+    core.adjust([400, 220], true);
+    core.grab('rod', null);
+    const pose = core.to(0);
+    expect(pose.adjusted).toBe(true);
+    expect(pose.n).toBe(0);
+    expect(pose.poses.slice(6)).toEqual(rest.slice(6));
+    const at = (i, x, y) => placeAt({ x: pose.poses[3*i], y: pose.poses[3*i+1], a: pose.poses[3*i+2] }, scene.bodies[i].c, x, y);
+    const pin = at(0, 100, 100), a = at(0, 300, 100), b = at(1, 300, 100);
+    expect(Math.hypot(pin[0]-100, pin[1]-100)).toBeLessThan(2);
+    expect(Math.hypot(a[0]-b[0], a[1]-b[1])).toBeLessThan(2);
+    expect(at(1, 300, 290)[0]).toBeGreaterThan(330);
+    expect(core.to(.5).poses[2]).not.toBeCloseTo(pose.poses[2]);
+    core.reset();
+    expect(core.to(0).poses).toEqual(rest);
+    core.free();
+  });
+
+  it('pulls a live body and lets it coast on release', () => {
+    const scene = physicsScene(doc([{ id: 'ball', role: 'plane', points: circle(200, 200, 20) }], { on: true, gravity: [0, 0] }))[0];
+    const core = createCore(R, scene);
+    core.grab('ball', [200, 200]);
+    core.grab('ball', [300, 200]);
+    const pulled = core.to(.1).poses[0];
+    core.grab('ball', null);
+    expect(pulled).toBeGreaterThan(200);
+    expect(core.to(.2).poses[0]).toBeGreaterThan(pulled);
+    core.free();
+  });
+
   it('a weld glues two things so they fall as one; a spring holds a weight up', () => {
     const glued = physicsScene(doc([
       { id: 'a', role: 'plane', points: [[400, 100], [500, 100], [500, 140], [400, 140]].map(p => [...p, 0, .5]) },
@@ -143,7 +189,7 @@ describe('physics: the engine', () => {
     const scene = physicsScene(doc([
       { id: 'ball', role: 'plane', points: circle(500, 775, 25) },
       { id: 'pusher', role: 'point', points: [[100, 770, 0, .5]], realize: { params: { size: 40 } }, play: { travel: { on: 'P' }, phys: { type: 'kinematic' } } }
-    ]))[0];
+    ], { on: true, walls: true }))[0];
     const pusher = scene.bodies.find(b => b.id === 'pusher');
     expect(pusher).toMatchObject({ type: 'kinematic', traveler: true });
     pusher.follow = { pts: [[100, 770], [900, 770]], spec: { start: 0, dur: 2, rate: 1, loop: 'once' } };

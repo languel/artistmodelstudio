@@ -55,7 +55,7 @@ export function attachmentPose(part, angle = 0, size = SERVO_SIZE) {
   return {
     pivot: partPoint(part, pivot, size),
     tip,
-    transform: `translate(${part.left} ${part.top}) translate(${size.w / 2} ${size.h / 2}) rotate(${part.rotate || 0}) scale(${part.flipX ? -1 : 1} ${part.flipY ? -1 : 1}) translate(${-size.w / 2} ${-size.h / 2}) translate(${pivot.x} ${pivot.y}) rotate(${degrees})`,
+    transform: `translate(${part.left} ${part.top}) translate(${size.w / 2} ${size.h / 2}) rotate(${part.rotate || 0}) scale(${(part.flipX ? -1 : 1) * (part.scaleX ?? 1)} ${(part.flipY ? -1 : 1) * (part.scaleY ?? 1)}) translate(${-size.w / 2} ${-size.h / 2}) translate(${pivot.x} ${pivot.y}) rotate(${degrees})`,
   };
 }
 export function attachmentBounds(part, size = SERVO_SIZE) {

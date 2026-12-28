@@ -150,8 +150,11 @@ export function validateDiagram(d) {
       Math.abs(p.top) > 1e9
     )
       throw new Error("Part positions must be finite canvas coordinates.");
-    if (p.rotate != null && (!Number.isFinite(p.rotate) || p.rotate % 45 !== 0))
-      throw new Error("Rotation must be in 45 degree increments.");
+    if (p.rotate != null && !Number.isFinite(p.rotate))
+      throw new Error("Rotation must be finite.");
+    for (const scale of [p.scaleX, p.scaleY])
+      if (scale != null && (!Number.isFinite(scale) || scale < .05 || scale > 20))
+        throw new Error("Component scale must be between 5% and 2000%.");
   }
   for (const c of d.connections) {
     if (

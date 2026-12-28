@@ -7,11 +7,13 @@
  * upTo:       render only stages up to and including this index (filmstrip, replay)
  * transform:  { x, y, scale }, artboard → screen
  */
+import { springPath } from '../physics/links.js';
 import { envelope, reveal, expired, nextChange, cutPath } from './envelope.js';
 import { BRUSHES, mulberry32, resolveParams, installLines, KIT } from './brushes.js';
 import { boardDoc, boardsOf, MAIN } from './boards.js';
 import { inkOn } from './document.js';
-import { drawNote, noteCorners, noteProps, isRichNote } from './notes.js';
+import { frameAngle, frameBounds } from './selectionFrame.js';
+import { drawNote, noteProps, isRichNote } from './notes.js';
 import { txBeginFrame, txArm, txDisarm, txKnown, txBlit, txHash, txPpu } from './texture.js';
 
 // A mark's opacity from its time envelope, for the mark being drawn (read by withLook).
@@ -63,7 +65,7 @@ export function renderDocument(ctx, doc, {
   const inks = new Map(boardsOf(doc).map(b => [b.id, inkOn(b.ground)]));
   const overlay = [];
   for (const e0 of ordered) {
-    let e = e0;
+    let e = e0.play?.spring ? { ...e0, points: springPath(e0), path: 'straight' } : e0;
     if (!e.color && !e.fill && !(e.role === 'note' && noteProps(e).bg)) { const ink = inks.get(e.board || MAIN); if (ink) e = { ...e, color: ink }; }   // (a note on its own paper keeps the ink that reads on that paper)
     const s = stageOf.get(e.stage);
     if (!s || !s.visible || e.hidden) continue;
@@ -115,16 +117,24 @@ export function renderDocument(ctx, doc, {
 
 /** Selection and hover outlines, in the units of the current transform (scale: screen pixels per unit). */
 export function drawOutlines(ctx, elements, selected, hovered, selectColor, scale) {
+  const strands = new Map();
+  if (selected.size > 1) for (const e of elements) {
+    if (!e.group || !selected.has(e.id) || !(e.play?.phys?.link != null || e.play?.hinge?.links)) continue;
+    if (!strands.has(e.group)) strands.set(e.group, []);
+    strands.get(e.group).push(e);
+  }
   for (const e of elements) {
     if (!selected.has(e.id) && hovered !== e.id) continue;
+    const marks = selected.has(e.id) && strands.get(e.group);
+    if (marks && marks[0] !== e) continue;
     ctx.save();
     ctx.strokeStyle = selectColor; ctx.globalAlpha = selected.has(e.id) ? 1 : 0.5;
     ctx.lineWidth = 1.5 / scale;
     ctx.setLineDash([4 / scale, 3 / scale]);
-    const pts = e.role === 'note' ? noteCorners(e) : e.points;
-    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-    const pad = 6 / scale;
-    if (xs.length) ctx.strokeRect(Math.min(...xs) - pad, Math.min(...ys) - pad, Math.max(...xs) - Math.min(...xs) + pad * 2, Math.max(...ys) - Math.min(...ys) + pad * 2);
+    const angle = frameAngle(e), b = frameBounds(marks || [e], angle);
+    const pad = 5 / scale;
+    if (angle) ctx.rotate(angle);
+    if (b) ctx.strokeRect(b.x0 - pad, b.y0 - pad, b.x1 - b.x0 + pad * 2, b.y1 - b.y0 + pad * 2);
     ctx.restore();
   }
 }

@@ -180,7 +180,7 @@ export class DockManager {
       b.dataset.guide = `tab:${t.id}`;
       b.innerHTML = `${icon(t.icon)}${t.id === active ? `<span>${t.title}</span>` : ''}`;
       b.title = t.title;
-      this.bindHandle(b, t.id, () => { this.state.active[dock] = t.id; this.save(); this.render(); });
+      this.bindHandle(b, t.id, () => { this.state.active[dock] = t.id; this.save(); this.render(); t.onActivate?.(); });
       bar.appendChild(b);
     }
     const holder = document.createElement('div');

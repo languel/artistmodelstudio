@@ -11,7 +11,7 @@
 import { boardsOf, boardById, boardDoc, boardAt, markBoard, newBoardId, nextBoardPlace, MAIN, BLACKBOARD } from './boards.js';
 import { normalizeDocument, newId } from './document.js';
 
-const BOARD_KEYS = ['rate', 'locked', 'hidden', 'hideLabel', 'hideBorder', 'perf', 'mask', 'codeMin', 'maskWith', 'fx', 'sourceFx', 'code', 'pseudo', 'text', 'follow', 'source', 'sourceOpacity', 'sourceFit', 'sourceBlend', 'kind', 'of', 'codeFile', 'circuit', 'arduinoId', 'live', 'paused', 'codeFontSize'];
+const BOARD_KEYS = ['rate', 'locked', 'hidden', 'hideLabel', 'hideBorder', 'perf', 'mask', 'codeMin', 'maskWith', 'fx', 'sourceFx', 'code', 'pseudo', 'text', 'follow', 'source', 'sourceOpacity', 'sourceFit', 'sourceBlend', 'kind', 'of', 'codeFile', 'circuit', 'arduinoId', 'arduinoPart', 'live', 'paused', 'codeFontSize'];
 
 export function scenePart(doc) {
   return { ...structuredClone(doc), meta: { ...(doc.meta || {}), part: 'scene' } };
@@ -116,7 +116,7 @@ export function importPart(doc, raw, { at = null } = {}) {
         }
         board.arduinoId = target;
       }
-      else delete board.arduinoId;
+      else { delete board.arduinoId; delete board.arduinoPart; }
     }
     if (board.of && importedIds.has(board.of)) board.of = importedIds.get(board.of);
     else if (board.codeFile) { delete board.of; delete board.codeFile; }

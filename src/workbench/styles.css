@@ -125,7 +125,7 @@ input, select, textarea { font: inherit; color: var(--wb-text); }
 .wb-zoom { position: absolute; left: 10px; bottom: 10px; z-index: 10; }
 .wb-zoom:empty { display: none; }
 .wb-zoom span { min-width: 44px; text-align: center; color: var(--wb-muted); font: var(--ui-small) var(--font-mono); }
-.wb-flash { position: absolute; left: 50%; top: 60px; transform: translateX(-50%); z-index: 20; background: var(--wb-panel); border: 1px solid var(--wb-line); padding: 6px 10px; border-radius: 6px; box-shadow: var(--wb-shadow); }
+.wb-flash { pointer-events: none; position: absolute; left: 50%; top: 60px; transform: translateX(-50%); z-index: 20; background: var(--wb-panel); border: 1px solid var(--wb-line); padding: 6px 10px; border-radius: 6px; box-shadow: var(--wb-shadow); }
 .wb-note-input { position: absolute; z-index: 20; box-sizing: border-box; border: 1px dashed rgba(120, 110, 95, 0.55); border-radius: 2px; outline: none; resize: horizontal; overflow: hidden; }
 .wb-note-input::placeholder { color: rgba(90, 80, 70, 0.45); }
 .wb-reference-img { position: absolute; pointer-events: none; transform-origin: 0 0; }
@@ -1578,7 +1578,6 @@ input[type="search"]::-webkit-search-cancel-button:hover { background: var(--wb-
 .wb-board-resize.se { bottom: -8px; right: -8px; cursor: nwse-resize; }
 
 /* PComp shares the floating controls and drag behavior of Physics. */
-.wb-pcomp .pc-tool-label { width:auto; padding:0 6px; font-size:var(--ui-small); white-space:nowrap; }
 
 /* File → Examples */
 .wb-examples { width:min(296px, calc(100vw - 28px)); display:flex; flex-direction:column; min-height:0; gap:4px; font-size:12.5px; }

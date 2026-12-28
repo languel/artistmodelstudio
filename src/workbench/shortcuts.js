@@ -11,6 +11,11 @@ const cmd = (id, category, label, keys, run, opts = {}) => ({ id, category, labe
 export function defaultCommands(app) {
   const sel = () => [...app.canvas.selected];
   return [
+    ...(app.pcompToolbar ? [
+      cmd('tool.pcompAdd', 'Tools', 'PComp · Add a part', ['a'], () => app.pcompToolbar?.add()),
+      cmd('tool.pcompWire', 'Tools', 'PComp · Wire', ['w'], () => app.pcompToolbar?.wire()),
+    ] : []),
+    cmd('tool.repeatPhysics', 'Tools', 'Lock or release the last physics tool', ['q'], () => app.physicsToolbar?.placement.toggleLock()),
     cmd('tool.select', 'Tools', 'Select', ['v'], () => app.setTool('select')),
     cmd('tool.direct', 'Tools', 'Direct selection (edit points)', [], () => app.setTool('direct')),
     cmd('tool.erase', 'Tools', 'Erase (under Select): rub out what you pass over. Held while drawing, the pen erases until you let go', ['e'], () => app.setTool('erase')),
@@ -19,7 +24,7 @@ export function defaultCommands(app) {
     cmd('tool.cycle.brush', 'Tools', 'Cycle brushes', ['shift+b'], () => app.cycleStack('brush')),
     cmd('tool.cycle.sculpt', 'Tools', 'Cycle sculpt tools', ['shift+s'], () => app.cycleStack('sculpt')),
     cmd('tool.hand', 'Tools', 'Pan', ['h'], () => app.setTool('hand')),
-    cmd('tool.cycle.pan', 'Tools', 'Cycle pan and laser pointer (K picks the laser directly)', ['shift+h'], () => app.cycleStack('pan')),
+    cmd('tool.cycle.pan', 'Tools', 'Cycle pan, manipulate and laser pointer (K picks the laser directly)', ['shift+h'], () => app.cycleStack('pan')),
     cmd('paint.pick', 'Tools', 'Stroke and fill picker at the pointer (also Ctrl+right-click; the toolbar swatches open it too)', ['c'], () => app.openPaintPicker()),
     cmd('view.gridmenu', 'View', 'The grid (and mark points) at the pointer (also Ctrl+Shift+right-click, and the grid button\'s right-click)', ['g'], () => app.openGridMenu?.()),
     cmd('view.canvasmenu', 'View', 'Canvas settings at the pointer: paper and workspace colours, names, scores, drawing (also the gear button)', [], () => app.openCanvasMenu?.()),
@@ -56,7 +61,11 @@ export function defaultCommands(app) {
     cmd('edit.selectAll', 'Edit', 'Select all', ['mod+a'], () => app.canvas.select(app.store.doc.elements.filter(el => app.canvas.editable(el)).map(el => el.id))),
     cmd('edit.delete', 'Edit', 'Delete selection', ['delete', 'backspace'], () => { if (sel().length) app.store.removeElements(sel()); }),
     cmd('edit.duplicate', 'Edit', 'Duplicate the selection (a little to the side; Alt-drag drags a copy). Over the Timeline: the picked clips', ['shift+d'], () => { if (!sel().length) return; const z = app.canvas.cam.z; app.canvas.select(app.store.duplicate(sel(), 20 / z, 20 / z)); }),
-    cmd('edit.deselect', 'Edit', 'Deselect and select tool (also leaves a take being reviewed)', ['escape'], () => { app.canvas.select([]); app.setTool('select'); }),
+    cmd('edit.deselect', 'Edit', 'Deselect and select tool (also leaves a take being reviewed)', ['escape'], () => {
+      if (app.physical?.selection) app.physical.select(null);
+      app.canvas.select([]);
+      app.setTool('select');
+    }),
     cmd('edit.group', 'Edit', 'Group', ['mod+g'], () => app.groupSelection()),
     cmd('edit.ungroup', 'Edit', 'Ungroup', ['mod+shift+g'], () => app.ungroupSelection()),
     cmd('edit.eyedropper', 'Edit', 'Eyedropper', ['i'], () => import('./colorPicker.js').then(m => m.eyedropToTarget(app))),
@@ -196,6 +205,9 @@ export class Shortcuts {
     const typing = e.target.closest?.('input, textarea, select, [contenteditable], .cm-editor');
     const c = this.find(combo);
     if (!c) return;
+    if (c.id === 'tool.repeatPhysics' && (e.repeat || e.defaultPrevented || this.app.presenting || document.querySelector('dialog[open],.wb-menu'))) return;
+    if (c.id.startsWith('tool.pcomp') && (!this.app.pcompToolbar?.shown || this.app.presenting || e.repeat ||
+      e.defaultPrevented || document.querySelector('dialog[open],.wb-menu'))) return;
     if (e.defaultPrevented && (c.id === 'view.zoomIn' || c.id === 'view.zoomOut')) return;
     if (typing && !c.global && !(c.code && e.target.closest?.('.cm-editor'))) return;   // (code: works in a code editor too, for live coding)
     e.preventDefault();

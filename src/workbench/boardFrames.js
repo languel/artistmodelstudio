@@ -326,12 +326,13 @@ export class BoardFrames {
       this.physicalScene = this.app.scenes?.current;
       for (const [id, f] of this.frames) if (f.kind === 'arduino' || f.link || f.tk === 'arduino') this.release(id, f);
     }
+    const monitorTargets = new Set((doc.boards || []).filter(b => b.kind === 'serial' && !b.hidden).map(b => b.of));
     const sig = boardsOf(doc).map(b => b.title).join('\u0001');
     if (sig !== this.titles) { this.titles = sig; this.relink(); }
     for (const b of boardsOf(doc)) {
       // A PComp layer leaves the drawing board and its Studio code intact.
       const kind = b.circuit?.layer && boardKind(b) === 'drawing' ? 'arduino' : boardKind(b);
-      if (kind === 'drawing' || kind === 'frame' || b.hidden || !(this.canvas.boardOnScreen(b, 0.05) || (kind === 'arduino' && this.frames.has(b.id)) || (b.arduinoId && this.app.physical.mounted.get(b.arduinoId)?.connected) || (!b.paused && (kind === 'walzer' || (kind === 'html' && usesWalzer(b.code)))) || this.app.outputs?.wants(b.id) || this.renderWants?.has(b.id))) continue;   // (a board sent to an output runs off screen too)
+      if (kind === 'drawing' || kind === 'frame' || b.hidden || !(this.canvas.boardOnScreen(b, 0.05) || (kind === 'arduino' && (this.frames.has(b.id) || b.circuit?.layer || monitorTargets.has(b.id))) || (b.arduinoId && this.app.physical.mounted.get(b.arduinoId)?.connected) || (!b.paused && (kind === 'walzer' || (kind === 'html' && usesWalzer(b.code)))) || this.app.outputs?.wants(b.id) || this.renderWants?.has(b.id))) continue;   // (a board sent to an output runs off screen too)
       seen.add(b.id);
       let f = this.frames.get(b.id);
       if (f && f.kind !== kind) { this.release(b.id, f); f = null; }
@@ -340,8 +341,9 @@ export class BoardFrames {
       // The board's zoom changed enough to matter: the sketch draws at the new pixel ratio.
       if (f.iframe && f.running) { const want = this.pixelRatioFor(), had = f.scaleSent || 1; if (Math.abs(want - had) / had > 0.15) { f.scaleSent = want; try { f.iframe.contentWindow?.postMessage({ amsFrame: f.token, type: 'scale', value: want }, '*'); } catch { /* gone */ } } }
       const [sx, sy] = this.canvas.toScreen(b.x, b.y);
+      if (kind === 'arduino') f.el.style.setProperty('--studio-z', String(z));
       f.el.style.width = `${b.width}px`; f.el.style.height = `${b.height}px`;
-      if (!this.canvas.boardOnScreen(b, 0.05)) {
+      if (!b.circuit?.layer && !this.canvas.boardOnScreen(b, 0.05)) {
         // Sent to an output but off screen: a browser stops painting a frame that is out of view, so it is kept in view
         // (tiny, in a corner, invisible and untouchable) and keeps running.
         f.el.style.transform = 'translate(0px, 0px) scale(0.02)'; f.el.style.opacity = '0.01'; f.el.style.pointerEvents = 'none';   // (not 0: a browser throttles a frame that is fully transparent to a couple of frames a second)
@@ -471,6 +473,7 @@ export class BoardFrames {
     // p5 and three: values of controls the code declares are changed in the running sketch, so only the rest of the code starts it again.
     const inst = f.kind === 'p5' || f.kind === 'three' ? instrument(raw) : { code: raw, sig: raw, values: {} };
     const code = inst.code;
+    if (f.kind === 'serial') return this.app.physical.mountMonitor(f, b);
     if (f.kind === 'arduino') { this.app.physical.mount(f, b); return; }
     if (f.kind === 'player') { this.refreshPlayer(f, b); return; }
     if (f.kind === 'playlist') { this.refreshPlaylist(f, b); return; }
@@ -526,7 +529,7 @@ export class BoardFrames {
       if (!f.threeMods) return;
     }
     // The files it loads by name, from the sources (read once, kept as data URLs).
-    const link = ['p5', 'three', 'html'].includes(f.kind) && b.arduinoId;
+    const link = ['p5', 'three', 'html'].includes(f.kind) && this.app.physical.linkedId(b);
     const circuit = link && this.app.physical.board(link)?.circuit;
     const physical = link && this.app.physical.mounted.get(link);
     const serial = link ? { initial: { names: receiveNames(b.code || ''), connected: !!physical?.connected, mode: physical?.mode || 'simulation' }, workbench: circuit?.workbench } : null;
@@ -593,7 +596,11 @@ export class BoardFrames {
    * sketch changes as you type), and what changes that board's code from elsewhere (a slider, the Code panel) shows here.
    */
   refreshCode(f, b) {
-    const target = f.kind === 'walzer' ? b : b.of ? boardById(this.app.store.doc, b.of) : null;
+    const controller = b.arduinoPart && this.app.physical.controller(b.of);
+    const target = f.kind === 'walzer' ? b : b.arduinoPart
+      ? (controller?.id === b.arduinoPart ? this.app.physical.circuitBoard(b.of) : null)
+      : b.of ? boardById(this.app.store.doc, b.of) : null;
+    f.arduinoPart = b.arduinoPart;
     const tk = target ? boardKind(target) : null;
     f.file = b.codeFile;
     const lang = f.file ? this.app.physical.fileLanguage(f.file) : { arduino: 'arduino', walzer: 'walzer', three: 'three', p5: 'p5', html: 'html', markdown: 'markdown', drawing: 'ams' }[tk] || 'p5';
@@ -701,7 +708,9 @@ export class BoardFrames {
   pushCode(f) {
     const t = f.of ? boardById(this.app.store.doc, f.of) : null;
     f.dirty = false;
+    if (f.arduinoPart && this.app.physical.controller(f.of)?.id !== f.arduinoPart) return;
     if (f.file) { this.app.physical.saveFile(f.of, f.file, f.editor.value); return; }
+    if (t?.kind === 'arduino' || f.tk === 'arduino') return this.app.physical.saveSketch(t?.id, this.app.physical.controller(t?.id)?.id, f.editor.value);
     if (t?.kind === 'walzer') {
       if ((t.walzerDraft ?? t.code ?? '') !== f.editor.value) this.app.store.updateBoard(t.id, { walzerDraft: f.editor.value });
       return;

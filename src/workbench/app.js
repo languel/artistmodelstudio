@@ -123,8 +123,8 @@ const TOOLS = [
 ];
 /** Select and direct selection (points) share a button. */
 const SELECTS = [['select', 'Select and move', 'V'], ['direct', 'Direct: edit points (click a mark, drag its points; double-click a segment adds one; Ctrl snaps)', '⇧V'], ['erase', 'Erase: rub out what you pass over (lines are cut where you cross them, points go; only the selection if there is one; [ ] size). Hold E while drawing to erase', 'E']];
-/** Pan and the laser pointer share a button (H; Shift+H cycles; K picks the laser). */
-const PANS = [['hand', 'Pan', 'H'], ['laser', 'Laser pointer: a trail in the stroke color that fades out and leaves no mark', 'K']];
+/** Pan, manipulation and the laser pointer share a button (H; Shift+H cycles; K picks the laser). */
+const PANS = [['hand', 'Pan', 'H'], ['manipulate', 'Manipulate: drag a physics body to pose it or push it during playback', ''], ['laser', 'Laser pointer: a trail in the stroke color that fades out and leaves no mark', 'K']];
 /**
  * Line, gesture and guide share a button (1; Shift+1 cycles). A gesture and a guide are construction: they show
  * in the process view, not in the picture.
@@ -493,11 +493,11 @@ export class Workbench {
     return icon(id);
   }
 
-  /** Pan and laser pointer on one button: the one in use, Shift+H to cycle, click again for the list. */
+  /** Hand tools on one button: the one in use, Shift+H to cycle, click again for the list. */
   panStackButton() {
     const cur = PANS.find(c => c[0] === this.tool) || PANS.find(c => c[0] === this.panTool) || PANS[0], inStack = PANS.some(c => c[0] === this.tool);
     const menu = (x, y) => showMenu([{ label: 'Pan and point' }, ...PANS.map(([id, tip, k]) => ({ icon: icon(id), active: id === cur[0], label: tip.split(':')[0], hint: tip, keys: k, run: () => this.setTool(id) }))], x, y);
-    const btn = h('button', { class: `wb-tool wb-tool-stack${inStack ? ' on' : ''}`, 'data-guide': `tool:${cur[0]}`, title: `${cur[1]} (${cur[2]}; Shift+H cycles pan and laser, K picks the laser). Click again for the list`, html: `${icon(cur[0])}<kbd>${cur[2]}</kbd><span class="wb-tool-caret"></span>` });
+    const btn = h('button', { class: `wb-tool wb-tool-stack${inStack ? ' on' : ''}`, 'data-guide': `tool:${cur[0]}`, title: `${cur[1]} (${cur[2] ? cur[2] + '; ' : ''}Shift+H cycles hand tools). Click again for the list`, html: `${icon(cur[0])}<kbd>${cur[2]}</kbd><span class="wb-tool-caret"></span>` });
     btn.addEventListener('click', () => { if (inStack) { const r = btn.getBoundingClientRect(); menu(r.left, r.bottom + 4); } else this.setTool(cur[0]); });
     btn.addEventListener('contextmenu', ev => { ev.preventDefault(); menu(ev.clientX, ev.clientY); });
     return btn;
@@ -507,6 +507,8 @@ export class Workbench {
 
   setTool(t) {
     this.pcompToolbar?.leaveEdit();
+    this.physicsToolbar?.placement.cancel();
+    if (t === 'manipulate' && this.canvas) this.canvas.placeOnce = null;
     // (a take that is open stays open when a tool is chosen: you pick a tool to overdub onto it; the × in the Timeline is how you go back to your drawing)
     if (LINES.some(c => c[0] === t)) this.lineTool = t;
     if (SELECTS.some(c => c[0] === t)) this.selectTool = t;
@@ -785,6 +787,14 @@ export class Workbench {
 
   // ---- boards ----------------------------------------------------------------------
   /** Go to a board: it becomes active and fills the view. */
+  activateDrawing(id) {
+    this.activeBoard = id;
+    this.selectedAsset = null;
+    this.syncInk();
+    this.emit('board');
+    this.canvas.invalidate();
+  }
+
   goToBoard(id, { fit = true, animate = this.presenting } = {}) {
     const b = boardById(this.store.doc, id);
     if (!b) return;
@@ -1479,7 +1489,7 @@ export class Workbench {
     };
     this.activeBoard = MAIN;
     this.canvas.onViewOnly = () => { const tk = this.player?.take; if (tk && this._viewOnlyHint !== tk) { this._viewOnlyHint = tk; this.log('This take is view-only: press record to draw onto it (overdub), or the × in the Timeline to go back to your drawing.'); } };
-    this.canvas.onBoardSelect = id => { this.activeBoard = id; this.selectedAsset = null; this.syncInk(); this.emit('board'); };
+    this.canvas.onBoardSelect = id => this.activateDrawing(id);
     // A click on a sketch makes it live to the pointer and keys (see CanvasView): said the first few times.
     this.canvas.onBoardActivate = id => {
       if (this.activeBoard === id) return;
@@ -1658,7 +1668,13 @@ export class Workbench {
     reg('sources', 'Sources', 'source', 'left', mountSources);
     reg('gestures', 'Gestures', 'hand', 'left', mountGestures);
     if (!this.embed) reg('properties', 'Properties', 'properties', 'right', mountProperties);
-    reg('script', 'Code', 'script', 'right', mountCode);
+    reg('script', 'Code', 'script', 'right', mountCode, { onActivate: () => {
+      const selected = this.physical?.selection;
+      if (selected?.partId && this.physical.controller(selected.host.id)?.id === selected.partId) {
+        this.codeMode('board');
+        this.boardCode.open(selected.host.id);
+      }
+    } });
     reg('process', 'Process', 'process', 'right', mountProcess);
     reg('assistant', 'Assistant', 'chat', 'right', mountAssist);   // Chat, Generate and Decide are its modes (panels/assist.js)
     reg('settings', 'Settings', 'gear', 'right', mountSettings);
