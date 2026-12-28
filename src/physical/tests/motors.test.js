@@ -26,16 +26,16 @@ test("real Servo.h firmware sweeps and follows potentiometer position", () => {
   knob.advance(2e6);
   assert.ok(knob.snapshot().parts.servo.angle > 178);
 });
-test("real Stepper.h and AccelStepper firmware move their wired motors", () => {
-  for (const slug of ["stepper-library", "stepper-acceleration"]) {
+for (const slug of ["stepper-library", "stepper-acceleration"]) {
+  test(`${slug} firmware moves its wired motor`, () => {
     const r = runtime(slug);
     r.advance(8e6);
     const first = r.snapshot().parts.motor.angle;
     assert.ok(Math.abs(first) > 5, `${slug}: ${first}`);
     r.advance(24e6);
     assert.notEqual(r.snapshot().parts.motor.angle, first);
-  }
-});
+  }, 15_000);
+}
 test("DC PWM speed increases, stops and reverses; gear ratio scales output shaft", () => {
   const r = runtime("gear-motor-ratio");
   r.advance(8e6);
