@@ -27,13 +27,21 @@ export function createCore(R, scene, { beforeStep } = {}) {
   const queue = new R.EventQueue(true);
   const handleOf = new Map(), idOfCollider = new Map(), jointHandle = new Map();
   const moving = [], restOf = new Map(), angleOf = new Map();
-  let grab = null;
+  let grab = null, adjusted = false;
+  const release = () => {
+    if (!grab) return;
+    grab.preview?.free();
+    world.removeRigidBody(grab.pin);
+    grab = null;
+  };
 
   // A fixed body at the origin: the world, for joints with one end.
   const ground = world.createRigidBody(R.RigidBodyDesc.fixed());
 
   for (const b of scene.bodies) {
     const desc = b.type === 'dynamic' ? R.RigidBodyDesc.dynamic() : b.type === 'kinematic' ? R.RigidBodyDesc.kinematicPositionBased() : R.RigidBodyDesc.fixed();
+    // Give long runs of light links more constraint passes, local to their island.
+    if (b.link != null) desc.setAdditionalSolverIterations(Math.max(0, 24 - world.numSolverIterations));
     desc.setTranslation(m(b.c[0]), m(b.c[1]));
     if (b.rotation) desc.setRotation(b.rotation);
     angleOf.set(b.id, b.rotation || 0);
@@ -50,6 +58,7 @@ export function createCore(R, scene, { beforeStep } = {}) {
       const cd = colliderOf(R, s, m);
       if (!cd) continue;
       cd.setDensity(b.density ?? 1).setFriction(b.friction ?? 0.5).setRestitution(b.bounce ?? 0.2).setSensor(Boolean(b.sensor));
+      if (b.mounts) cd.setActiveHooks(R.ActiveHooks.FILTER_CONTACT_PAIRS);
       if (b.groups != null) cd.setCollisionGroups(b.groups);
       cd.setActiveEvents(R.ActiveEvents.COLLISION_EVENTS);
       const col = world.createCollider(cd, body);
@@ -57,8 +66,15 @@ export function createCore(R, scene, { beforeStep } = {}) {
     }
   }
 
+  const mounts = new Map();
+  for (const b of scene.bodies) if (b.mounts) mounts.set(handleOf.get(b.id), b.mounts.map(id => handleOf.get(id)));
+  const hooks = mounts.size ? {
+    filterContactPair: (_, __, a, b) => mounts.get(a)?.includes(b) || mounts.get(b)?.includes(a) ? null : R.SolverFlags.COMPUTE_IMPULSE,
+    filterIntersectionPair: () => true
+  } : undefined;
+
   // The board's floor and sides (no ceiling), just outside it.
-  if (W.walls !== false && scene.board?.width) {
+  if (W.walls && scene.board?.width) {
     const { x, y, width: bw, height: bh } = scene.board, t = 40;
     const wall = world.createRigidBody(R.RigidBodyDesc.fixed());
     for (const [cx, cy, hx, hy] of [[x + bw / 2, y + bh + t / 2, bw / 2 + t, t / 2], [x - t / 2, y + bh / 2, t / 2, bh / 2 + t], [x + bw + t / 2, y + bh / 2, t / 2, bh / 2 + t]]) {
@@ -101,6 +117,12 @@ export function createCore(R, scene, { beforeStep } = {}) {
     if (j.a && j.b) joint.setContactsEnabled?.(false);
   }
 
+  for (const { a, b, pa, pb, length } of scene.strandLimits || []) {
+    const [ax, ay] = local(a, pa), [bx, by] = local(b, pb);
+    const data = R.JointData.rope(m(length), { x: ax, y: ay }, { x: bx, y: by });
+    world.createImpulseJoint(data, bodyOf(a), bodyOf(b), true).setContactsEnabled(true);
+  }
+
   // Travelers made physical: kinematic bodies that follow their path, timed as the score times them
   // ({ pts: [[x, y]…] along the path, spec: { start, dur, rate, loop } }), worked out at every step so a seek replays them.
   const followers = scene.bodies.filter(b => b.follow?.pts?.length > 1 && handleOf.has(b.id));
@@ -128,7 +150,7 @@ export function createCore(R, scene, { beforeStep } = {}) {
     for (const b of followers) { const [x, y] = followAt(b.follow, (n + 1) * DT); world.getRigidBody(handleOf.get(b.id))?.setNextKinematicTranslation({ x: m(x), y: m(y) }); }
     before = events ? new Map(moving.map(id => [id, world.getRigidBody(handleOf.get(id))?.linvel()])) : null;
     beforeStep?.(bodyOf, ppm, DT);
-    world.step(queue);
+    world.step(queue, hooks);
     n++;
     queue.drainCollisionEvents((h1, h2, started) => {
       if (!events) return;
@@ -146,7 +168,8 @@ export function createCore(R, scene, { beforeStep } = {}) {
 
   function restore(k) {
     const snap = checkpoints.get(k);
-    grab = null;
+    release();
+    adjusted = false;
     world.free();
     world = R.World.restoreSnapshot(snap);
     n = k;
@@ -166,6 +189,10 @@ export function createCore(R, scene, { beforeStep } = {}) {
   return {
     moving,
     get n() { return n; },
+    reset() {
+      restore(0);
+      for (const key of checkpoints.keys()) if (key) checkpoints.delete(key);
+    },
     /** Bring the world to time t (seconds). Contacts on the way are reported unless it was a seek. */
     to(t) {
       const target = Math.max(0, Math.round(t / DT));
@@ -177,7 +204,7 @@ export function createCore(R, scene, { beforeStep } = {}) {
         if (target < n || k > n) restore(k);
         while (n < target) stepOnce(null);
       } else while (n < target) stepOnce(events);
-      return { n, t: n * DT, poses: poses(), events };
+      return { n, t: n * DT, poses: poses(), events, adjusted };
     },
     /** A hinge's motor, now (degrees a second). Not deterministic unless the caller replays it at the same time. */
     motor(id, speed, torque = 1000) {
@@ -202,12 +229,14 @@ export function createCore(R, scene, { beforeStep } = {}) {
     },
     /** Temporary spring for direct manipulation during a run. */
     grab(id, point) {
-      if (grab && (!point || id !== grab.id)) { world.removeRigidBody(grab.pin); grab = null; }
+      if (grab && (!point || id !== grab.id)) release();
       if (!point || !handleOf.has(id)) return;
       const body = bodyOf(id);
       if (!body?.isDynamic()) return;
       const x = m(point[0]), y = m(point[1]);
       if (!grab) {
+        // A new force branches the simulation from the current frame.
+        for (const key of checkpoints.keys()) if (key > n) checkpoints.delete(key);
         const pin = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y));
         const p = body.translation(), a = body.rotation(), c = Math.cos(a), s = Math.sin(a);
         const anchor = { x: (x - p.x) * c + (y - p.y) * s, y: (y - p.y) * c - (x - p.x) * s };
@@ -217,9 +246,45 @@ export function createCore(R, scene, { beforeStep } = {}) {
       grab.pin.setNextKinematicTranslation({ x, y });
       body.wakeUp();
     },
+    // Pose a paused assembly in a scratch world. Keep the clock, other bodies,
+    // motor settings and contact events in the running world untouched.
+    adjust(point, settle = false) {
+      if (!grab) return;
+      if (!grab.preview) {
+        const preview = grab.preview = R.World.restoreSnapshot(world.takeSnapshot());
+        preview.gravity = { x: 0, y: 0 };
+        const assembly = grab.assembly = new Set([grab.id]);
+        for (const id of assembly) for (const j of scene.joints) {
+          if (j.a !== id && j.b !== id) continue;
+          const other = j.a === id ? j.b : j.a;
+          if (other && handleOf.has(other) && bodyOf(other)?.isDynamic()) assembly.add(other);
+        }
+        for (const id of moving) if (!assembly.has(id)) {
+          preview.getRigidBody(handleOf.get(id)).setBodyType(R.RigidBodyType.Fixed, true);
+        }
+        for (const j of scene.joints) if (j.motor) {
+          preview.getImpulseJoint(jointHandle.get(j.id))?.configureMotorVelocity(0, 0);
+        }
+      }
+      const preview = grab.preview;
+      const target = { x: m(point[0]), y: m(point[1]) };
+      const pin = preview.getRigidBody(grab.pin.handle);
+      pin.setTranslation(target, true);
+      pin.setNextKinematicTranslation(target);
+      preview.getRigidBody(handleOf.get(grab.id)).wakeUp();
+      for (let i = 0; i < (settle ? 24 : 6); i++) preview.step(queue, hooks);
+      for (const id of grab.assembly) {
+        const src = preview.getRigidBody(handleOf.get(id)), dest = bodyOf(id);
+        dest.setTranslation(src.translation(), true);
+        dest.setRotation(src.rotation(), true);
+        dest.setLinvel({ x: 0, y: 0 }, true);
+        dest.setAngvel(0, true);
+      }
+      adjusted = true;
+    },
     /** A kick: a change of speed (pixels a second), whatever the body weighs. */
     impulse(id, [x, y]) { const b = world.getRigidBody(handleOf.get(id)); if (!b) return false; const v = b.linvel(); b.setLinvel({ x: v.x + m(x), y: v.y + m(y) }, true); return true; },
-    free() { world.free(); queue.free?.(); checkpoints.clear(); }
+    free() { release(); world.free(); queue.free?.(); checkpoints.clear(); }
   };
 }
 

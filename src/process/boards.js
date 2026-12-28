@@ -20,7 +20,7 @@ export const BLACKBOARD = '_';
  * document), 'html' (a page), 'p5' (a sketch), 'three' (a three.js sketch), 'code' (an editor on another board's code: `of` is that board's id), or 'frame': a slide, an area that holds the boards
  * whose centres lie inside it (they move with it, present together and export side by side).
  */
-export const BOARD_KINDS = ['drawing', 'markdown', 'html', 'p5', 'three', 'arduino', 'walzer', 'code', 'frame', 'player', 'playlist', 'stopmotion'];
+export const BOARD_KINDS = ['drawing', 'markdown', 'html', 'p5', 'three', 'arduino', 'serial', 'walzer', 'code', 'frame', 'player', 'playlist', 'stopmotion'];
 export const boardKind = b => (BOARD_KINDS.includes(b?.kind) ? b.kind : 'drawing');
 export const isFrame = b => b?.kind === 'frame';
 /** A player: controls (play, scrub, step, speed) for the source it names (board.source). */
@@ -84,6 +84,7 @@ const copy = v => JSON.parse(JSON.stringify(v));
 const physicalFields = b => ({
   ...(b?.circuit && typeof b.circuit === 'object' ? { circuit: b.circuit } : {}),
   ...(typeof b?.codeFile === 'string' ? { codeFile: b.codeFile } : {}),
+  ...(typeof b?.arduinoPart === 'string' ? { arduinoPart: b.arduinoPart } : {}),
   ...(typeof b?.arduinoId === 'string' ? { arduinoId: b.arduinoId } : {})
 });
 const fxFields = b => ({

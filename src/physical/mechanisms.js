@@ -1,3 +1,4 @@
+import { layerControl } from '../physics/layerControl.js';
 import { h } from '../workbench/ui.js';
 import { colorField } from '../workbench/colorPicker.js';
 import { showMenu } from '../workbench/menu.js';
@@ -244,6 +245,7 @@ export class Mechanisms {
     const change = patch => { Object.assign(b, patch); this.edit(); };
     const out = h('div', { class: 'pc-rows' }, h('strong', {}, b.label || b.id),
       row('Body', select(['dynamic', 'static', 'kinematic', 'sensor'].map(t => [t, t]), b.type, type => change({ type }))),
+      layerControl([b], next => { change({ collisionMask: next(b) }); this.inspect(id); }),
       row('Material', select([['', 'Custom'], ...Object.entries(MATERIAL_PRESETS).map(([k, v]) => [k, v.label])], '', key => {
         if (!key) return;
         const { label, ...attrs } = MATERIAL_PRESETS[key]; change(attrs); this.inspect(id);
@@ -320,7 +322,7 @@ export class Mechanisms {
     if (drag.live) this.host.session.worker?.postMessage({ type: 'grab', id: drag.id, point: null });
     else if (drag.moved) this.edit();
     if (drag.sensor) this.sensor(drag.sensor);
-    else if (!drag.moved) this.inspect(drag.id);
+    else if (!drag.moved && this.host.app.tool !== 'manipulate') this.inspect(drag.id);
   }
   render() {
     const scene = this.scene;

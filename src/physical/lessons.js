@@ -19,7 +19,7 @@ export class CircuitLessons {
     this.host = host;
     this.recorder = new TakeRecorder();
     this.badge = h('button', { class: 'pc-button pc-record', hidden: true, onclick: () => this.finish() }, '● Finish take');
-    host.toolbar.append(this.badge);
+    host.el.append(this.badge);
     this.review = h('div', { class: 'pc-bar pc-review', hidden: true });
     this.caption = h('span', { class: 'pc-space' });
     this.review.append(h('button', { class: 'pc-button', onclick: () => this.host.app.player.toggle() }, 'Play / pause'),
@@ -96,7 +96,7 @@ export class CircuitLessons {
         text: c.text, label: c.label || c.file || c.track })) };
     this.original = host.data;
     this.review.hidden = false;
-    host.toolbar.hidden = host.body.inert = host.bottom.inert = true;
+    host.body.inert = true;
     host.monitor.close(); host.closePanel();
     const projection = host.studio.replay = { circuit: host.id, sketch: sketch?.id, files: {}, image: '' };
     player.load(program);
@@ -138,7 +138,7 @@ export class CircuitLessons {
     this.original = null; this.started = false;
     host.studio.replay = null;
     this.review.hidden = true;
-    host.toolbar.hidden = host.body.inert = host.bottom.inert = false;
+    host.body.inert = false;
     if (!host.disposed) { host.render(); host.canvas.fit(); host.status('Ready'); host.app.canvas.invalidate(); }
   }
   destroy() {

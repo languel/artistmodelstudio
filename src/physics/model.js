@@ -16,10 +16,11 @@
  * world), anchor (hinge, weld) or pa, pb (spring) in board pixels, motor, limits, stiffness, damping, rest }.
  */
 import { boardsOf, MAIN } from '../process/boards.js';
+import { collisionGroupForBody } from './layers.js';
 import { outlineOf } from '../score/geometry.js';
 
 /** What a board's world is unless it says otherwise. gravity in m/s² (y down, as the drawing), ppm: pixels a metre. */
-export const WORLD_DEFAULTS = Object.freeze({ gravity: [0, 9.8], ppm: 50, speed: 1, clock: 'transport', walls: true, iterations: 4 });
+export const WORLD_DEFAULTS = Object.freeze({ gravity: [0, 9.8], ppm: 50, speed: 1, clock: 'transport', walls: false, iterations: 4 });
 /** A material unless a mark says otherwise. */
 export const MATERIAL = Object.freeze({ density: 1, friction: 0.5, bounce: 0.2, damping: 0.05, angularDamping: 0.05 });
 export const BODY_TYPES = ['dynamic', 'static', 'kinematic', 'sensor', 'none'];
@@ -198,22 +199,28 @@ export function physicsScene(doc) {
   for (const board of physicsBoards(doc)) {
     const world = physicsOf(board);
     const marks = (doc.elements || []).filter(e => (e.board || MAIN) === board.id);
-    const bodies = [];
+    const bodies = [], strands = new Map();
     for (const e of marks) {
       const role = roleOf(e);
       if (!role) continue;
       const ph = e.play?.phys || {};
       const { c, shapes } = shapesOf(e, ph.shape || role.shape);
       if (!shapes.length) continue;
+      if (e.group && Number.isInteger(ph.link)) {
+        if (!strands.has(e.group)) strands.set(e.group, new Map());
+        strands.get(e.group).set(ph.link, e.id);
+      }
       bodies.push({
         id: e.id, type: role.type === 'sensor' ? 'static' : role.type, sensor: role.type === 'sensor', c, shapes,
+        ...(Number.isInteger(ph.link) ? { link: ph.link } : {}),
+        groups: collisionGroupForBody(ph),
         density: ph.density ?? MATERIAL.density, friction: ph.friction ?? MATERIAL.friction, bounce: ph.bounce ?? MATERIAL.bounce,
         damping: ph.damping ?? MATERIAL.damping, angularDamping: ph.angularDamping ?? MATERIAL.angularDamping,
         v: Array.isArray(ph.v) ? ph.v : null, spin: Number(ph.spin) || 0, trigger: Boolean(e.play?.trigger),
         ...(e.play?.travel ? { traveler: true } : {})   // (its motion: the studio adds `follow`, its path and timing, from the score)
       });
     }
-    const ids = new Set(bodies.map(b => b.id)), joints = [];
+    const ids = new Set(bodies.map(b => b.id)), joints = [], pivots = new Map();
     for (const e of marks) {
       const kind = jointKind(e);
       if (!kind || !e.points?.length) continue;
@@ -225,12 +232,52 @@ export function physicsScene(doc) {
         joints.push({ id: e.id, kind, a, b, pa, pb, rest: j.rest ?? Math.hypot(pb[0] - pa[0], pb[1] - pa[1]), stiffness: j.stiffness ?? 40, damping: j.damping ?? 1.5 });
       } else {
         const anchor = (e.points.length === 1 ? e.points[0] : centreOf(e.points)).slice(0, 2);
-        const [a, b] = ends(j, bodies, ids, anchor);
+        // Inside a rope or chain, use the two neighbours even at a crossing.
+        // At an endpoint, only a body outside the strand may be the second attachment.
+        const strand = Array.isArray(j.links) && strands.get(e.group);
+        let a, b;
+        if (strand) {
+          a = strand.get(j.links[0]);
+          b = j.links.length > 1 ? strand.get(j.links[1])
+            : bodiesAt(bodies, ...anchor).find(body => ![...strand.values()].includes(body.id))?.id ?? null;
+          if (!a || b === undefined) continue;
+          if (!pivots.has(strand)) pivots.set(strand, new Array(strand.size + 1));
+          const index = j.links[1] ?? (j.links[0] === 0 ? 0 : strand.size);
+          if (index <= strand.size) pivots.get(strand)[index] = { anchor, b };
+        } else [a, b] = ends(j, bodies, ids, anchor);
         if (a == null && b == null) continue;
         joints.push({ id: e.id, kind, a, b, anchor, motor: kind === 'hinge' && j.motor?.on !== false && j.motor ? { speed: Number(j.motor.speed) || 0, torque: j.motor.torque ?? 1000 } : null, limits: Array.isArray(j.limits) ? j.limits : null });
       }
     }
+    // A taut strand can transmit the load directly between its endpoints.
+    // Sum the spans so a folded strand retains its full length after Apply pose.
+    const limits = [], byId = new Map(bodies.map(b => [b.id, b]));
+    // An attachment can be several links inside a solid. Exclude only the
+    // contiguous embedded section from contacts with its own mount.
+    function attach(strand, index, step, id, pins) {
+      const mount = byId.get(id);
+      if (!mount) return;
+      for (let i = index + step; strand.has(i); i += step) {
+        const pivot = pins[step > 0 ? i : i + 1];
+        if (!pivot || !bodyContains(mount, ...pivot.anchor, 7)) break;
+        (byId.get(strand.get(i)).mounts ||= []).push(id);
+      }
+    }
+    for (const [strand, pins] of pivots) {
+      if (pins[0]) attach(strand, 0, 1, pins[0].b, pins);
+      if (pins[strand.size]) attach(strand, strand.size - 1, -1, pins[strand.size].b, pins);
+      if (pins.includes(undefined)) continue;
+      const { b: a, anchor: pa } = pins[0], { b, anchor: pb } = pins.at(-1);
+      if (a === b || ![a, b].some(id => byId.get(id)?.type === 'dynamic')) continue;
+      let length = 0;
+      for (let i = 1; i < pins.length; i++) {
+        const [x, y] = pins[i - 1].anchor;
+        length += Math.hypot(pins[i].anchor[0] - x, pins[i].anchor[1] - y);
+      }
+      limits.push({ a, b, pa, pb, length });
+    }
     const scene = { board: { id: board.id, x: board.x, y: board.y, width: board.width, height: board.height }, world, bodies, joints };
+    if (limits.length) scene.strandLimits = limits;
     scene.key = JSON.stringify(scene);
     out.push(scene);
   }

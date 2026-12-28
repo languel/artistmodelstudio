@@ -71,6 +71,14 @@ export function section(title, open = true, ...children) {
   return d;
 }
 
+export function whyField(value, onChange, placeholder = 'Why is this here?') {
+  const ta = h('textarea', { class: 'wb-why', rows: 3, placeholder });
+  ta.value = value || '';
+  ta.addEventListener('change', () => onChange(ta.value.trim()));
+  ta.addEventListener('keydown', e => e.stopPropagation());
+  return ta;
+}
+
 export function download(data, name, type) {
   const blob = data instanceof Blob ? data : new Blob([data], { type });
   const url = URL.createObjectURL(blob);

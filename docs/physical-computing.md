@@ -4,16 +4,16 @@
 
 ## Build directly on a drawing
 
-Open **Menu → Physical computing → PComp toolbar** and click **+ Uno**. Use **Parts** and **Wire** to build, **Code** to edit the Arduino sketch, and ▶ to simulate. Open **Connect** to send the same serial data to a Studio drawing, p5, HTML or Three.js. See [Arduino circuits and connections](arduino-circuits.md) for a first circuit and a servo wiring exercise.
+Click the **chip** in the main toolbar, then **Add a part** (A). Drag an Uno onto the drawing and release. Select it and open **Code** in the sidebar to edit its sketch and run the simulation. **Connect** links the selected controller to a Studio drawing, p5, HTML or Three.js. See [Arduino circuits and connections](arduino-circuits.md) for a first circuit and a servo wiring exercise.
 
 ## Try a feedback loop
 
-1. Choose **Menu → Physical computing → Mechanisms → Ball to servo · sensor feedback**.
-2. Click ▶ on the circuit. Drag the green ball toward the sensor, then away. Its distance drives the A0 input. The Arduino sketch reads A0, writes a servo angle and prints both numbers. The linkage moves and p5 plots the serial readings.
-3. Open **Serial** or **Plot** on the circuit to compare the messages with the graph. Pause to inspect the assembly. Stop to edit its wiring.
-4. Click inside the Arduino code board to change the mapping. Run again with **⌘/Ctrl+Enter**. The first compile of changed code downloads the browser compiler. **Verify** compiles without starting the simulation.
+1. Choose **Menu → Examples → Physical computing → Mechanisms → Ball to servo · sensor feedback**.
+2. Select the Arduino, open **Code** and click ▶. Drag the green ball toward the sensor, then away. Its distance drives the A0 input. The Arduino sketch reads A0, writes a servo angle and prints both numbers. The linkage moves and p5 plots the serial readings.
+3. Open **Serial** and switch between **Serial** and **Plot** to compare the messages with the graph. Pause to inspect the assembly. Stop to edit its wiring.
+4. Select the Arduino and open **Code** to change the mapping. Run again with **⌘/Ctrl+Enter**. The first compile of changed code downloads the browser compiler. **Verify** compiles without starting the simulation.
 
-For a first electronics lesson, choose **HelloLED**. For an empty workspace, choose **New circuit** and a target. **Analog only** runs without an AVR. Each project is a slide of Studio boards. Move or resize them separately. The circuit owns the Arduino source and the p5 board owns its sketch. The code boards and the Code panel edit those same sources.
+For a first electronics lesson, search **Menu → Examples** for **HelloLED**. The Arduino and p5 board each have their own code. Select the one you want to edit before opening **Code**.
 
 ## Arduino circuits and connections
 
@@ -21,7 +21,7 @@ Follow the [pin-by-pin wiring and connection guide](arduino-circuits.md) to read
 
 ## Build a circuit
 
-Use **Parts** to search the catalog. Select a part for properties, or open **Inputs** for buttons, sliders and live readings. Start a wire at a terminal and click the destination terminal. Escape cancels. Breadboards connect rows and rails by terminal position. The circuit menu at the right end of the toolbar includes routing, grid and label settings.
+Use **Add a part** to search the catalog. In **Properties**, click **Type** to open the component definition. Open **PComp settings → Inputs** for live controls. Choose **Wire** (W) and click two terminals to connect them. Escape cancels. Right-click Wire for routing options. Breadboards connect rows and rails by terminal position.
 
 The simulation executes compiled AVR instructions for Uno R3, classic Nano (ATmega328P) and Mega 2560. It combines digital pins, analog inputs, UART, selected device models and an educational circuit solver. Of the 87 base catalog entries, 84 have simulation models. The ESP32 DevKit, Nano RP2040 Connect and Franzininho are available for layout only. A model may cover just part of a device's behavior. Sensor levels, current, light and motor models are teaching approximations. Check the real circuit independently before connecting hardware.
 
@@ -35,14 +35,14 @@ The DHT22 responds to a start pulse, the HX711 supplies a raw signed 24-bit samp
 
 ## Connect mechanics and drawings
 
-- Choose **Mechanisms → Attach to** on a circuit with a servo or motor. Choose a linkage, then run the sketch. **Free mechanism** adds one without an electrical driver.
+- Select a servo or motor and choose **Properties → Settings → Attach mechanism**. The Physics toolbar also offers **Mechanisms and sensors** on a circuit. Choose a linkage, then run the sketch. **Free mechanism** adds one without an electrical driver.
 - Use **Bodies**, **Joints** and **World settings** to tune a mechanism. Add a proximity, beam, collision or vision sensor and bind it to a circuit input. The simulation passes readings back to the electronics as it advances. Drag moving bodies during playback.
-- Draw on a Studio artboard. **Mechanisms → From a drawing board** converts the marks to bodies or a curve. For a visual servo arm, choose **Attachment → Copy** in the servo properties. The PNG is a snapshot. Adjust its pivot and length there.
-- Use **Input links** in the circuit menu to drive controls from Studio sources. Telemetry can come from a ForgeRing broadcast or a WebSocket you explicitly connect. The document stores mappings. Live connections must be reopened.
+- Draw on a Studio artboard. **Mechanisms and sensors → From a drawing board** converts the marks to bodies or a curve. For a visual servo arm, choose **Attachment → Copy** in the servo properties. The PNG is a snapshot. Adjust its pivot and length there.
+- Use **Input links** in PComp settings to drive controls from Studio sources. Telemetry can come from a ForgeRing broadcast or a WebSocket you explicitly connect. The document stores mappings. Live connections must be reopened.
 
 ## Write a p5 sketch
 
-**Connect boards** associates another Studio p5 board with the circuit. A linked sketch can use the same serial API in simulation and over USB. For instance, with the default Arduino sketch printing `led 1` or `led 0` on each line:
+**Connect** associates another Studio p5 board with the circuit. A linked sketch can use the same serial API in simulation and over USB. For instance, with the default Arduino sketch printing `led 1` or `led 0` on each line:
 
 ```js
 function setup() {
@@ -62,12 +62,12 @@ function mousePressed() {
 
 Use `ams.serial.onLine(fn)` for whole lines. The return value unsubscribes the listener. For numeric CSV add a comment such as `// @receive pot angle` so values appear in `ams.serial.signals`. The API also exposes `connected`, `mode`, `write(bytes)` and simulated `sensors`. Serial writes go to the active connection, including real hardware when connected. Review imported sketches before connecting.
 
-The circuit menu includes **p5 serial library** for p5comp communications code and p5.js version, **Sketch files** for helpers, and **Project assets** for images and other files. JavaScript and CSS helpers load inside the p5 frame. Studio owns the frame document. Custom index.html is retained for export. Use **Firmata** from the main Physical computing menu for paired StandardFirmata and p5 examples.
+On paired examples, **PComp settings** includes **p5 serial library** for p5comp communications code and p5.js version, **Sketch files** for helpers, and **Project assets** for images and other files. JavaScript and CSS helpers load inside the p5 frame. Studio owns the frame document. Custom index.html is retained for export. Use **Firmata** under **Examples → Physical computing → Boards** for paired StandardFirmata and p5 examples.
 
 ## Use a physical board
 
 1. Open Studio on localhost or HTTPS in desktop Chrome or Edge. Close other serial monitors for that port. Check that the circuit target matches the board.
-2. Verify your sketch. Set **USB → Baud rate** in the circuit menu to the rate used by Serial.begin. Click **USB** on the toolbar and select the device to monitor existing firmware.
+2. Verify your sketch. Set **Properties → Arduino → Baud rate** to the rate used by Serial.begin. Choose **Connect → Connect USB…** and select the device to monitor existing firmware.
 3. **Upload** replaces the device firmware. It compiles the current source, releases the monitor, programs the board, checks flash readback and reconnects an existing monitor. Uno and current classic Nano use STK500v1 at 115200. Mega uses STK500v2. Old Nano bootloaders at 57600 are unsupported.
 4. Check the serial output and the actual board. Stop to release the port.
 
@@ -75,7 +75,7 @@ The circuit menu includes **p5 serial library** for p5comp communications code a
 
 ## Save, migrate and replay
 
-Save the Studio scene to retain all boards, their layout, drawings and links. For an existing project choose **Import p5comp or .ino…** or drop a p5comp JSON, a ZIP containing p5comp.json, or a single .ino. A lone sketch starts on an Uno. The import leaves the original file in place. Legacy notes and single-board drawings with marks appear as editable Studio boards beside the slide. Jump to them from **Drawings and notes** in the circuit menu. Other legacy reference media and multi-board drawing data are kept in the project for round trips.
+Save the Studio scene to retain all boards, their layout, drawings and links. For an existing project choose **Import p5comp or .ino…** or drop a p5comp JSON, a ZIP containing p5comp.json, or a single .ino. A lone sketch starts on an Uno. The import leaves the original file in place. Legacy notes and single-board drawings with marks appear as editable Studio boards beside the slide. Jump to them from **Drawings and notes** in PComp settings. Other legacy reference media and multi-board drawing data are kept in the project for round trips.
 
 **Export** captures the current circuit and mechanism pose as PNG or SVG. It also offers the current .ino, p5comp JSON or a ZIP with the project, circuit diagram, Arduino folder and p5 folder. Project export uses the first linked p5 board. Keep a Studio scene for additional linked boards. The standalone p5 page uses a real device for serial communication. Serve the p5 folder on localhost. Studio sources, the circuit simulation and physics require Studio. Reimport reads p5comp.json, so changes made separately to extracted files need to be copied back into the project.
 

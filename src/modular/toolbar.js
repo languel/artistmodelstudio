@@ -66,6 +66,7 @@ export function mountModularToolbar(app) {
   const place = kind => {
     const sel = [...cv().selected].map(id => app.store.doc.elements.find(e => e.id === id)).filter(isModule);
     const from = sel.length === 1 ? sel[0].id : null;
+    app.physicsToolbar?.placement.cancel();
     cv().placeOnce = (x, y) => {
       const [w, hgt] = SIZES[kind] || [120, 70];
       let made = null;
@@ -83,6 +84,7 @@ export function mountModularToolbar(app) {
 
   /** Cable: click a module (from), then the one it goes to (the slot nearest the click). */
   const cable = () => {
+    app.physicsToolbar?.placement.cancel();
     cv().placeOnce = (x0, y0) => {
       const a = moduleAt(app.store.doc, x0, y0, 8);
       if (!a) { cv().flash('Click on a module first (where the sound or notes come from)'); return; }

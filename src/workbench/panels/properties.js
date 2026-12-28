@@ -1,10 +1,11 @@
+import { arduinoSelect } from '../../physical/connectionSelect.js';
 /**
  * Properties: the selected element(s), or the current tool's defaults when nothing is selected.
  * Every field is part of the record: role, stage, brush and its parameters, color,
  * the reason ("why"), and who made it.
  */
 import { codeView } from '../codeView.js';
-import { h, row, numberField, selectField, section, esc } from '../ui.js';
+import { h, row, numberField, selectField, section, whyField, esc } from '../ui.js';
 import { withDot } from '../keyframeDot.js';
 import { camerasOf } from '../camera.js';
 import { icon } from '../icons.js';
@@ -41,6 +42,11 @@ export function mountProperties(el, app, { compact = false } = {}) {
     if (!alive) return;
     COMPACT = compact;
     el.innerHTML = '';
+    const component = app.physical?.selection;
+    if (!compact && component?.panel && !component.host.disposed) {
+      el.append(component.panel);
+      return;
+    }
     if (app.selectedClip && app.player?.take?.clips.includes(app.selectedClip)) return renderClip(app.selectedClip);
     const sel = app.selectedElements();
     if (!sel.length && app.selectedAsset) { renderAsset(app.selectedAsset); return; }
@@ -207,8 +213,10 @@ export function mountProperties(el, app, { compact = false } = {}) {
       flag('mask', b.mask, 'mask', 'maskOff', b.mask ? 'Crop to board is on: marks past the board’s edge are hidden (click to let them spill)' : 'Crop to board: hide marks that go past the board’s edge (a mask the size of the board)'),
       flag('perf', b.perf, 'gauge', 'gaugeOff', b.perf ? 'Performance is shown under the board (click to hide it: hidden, it is not measured)' : 'Performance: show under the board how fast it runs (frames a second of a sketch, code time, source fps)'));
     el.append(h('div', { class: 'wb-panel-title' }, 'Board', h('span', { class: 'wb-muted' }, b.main ? ' · main' : ''), h('span', { style: { flex: 1 } }), flags));
+    const connection = arduinoSelect(app, b);
     el.append(section('Board', true,
       row('Title', title),
+      connection ? row('Arduino', connection) : null,
       row('Width', numberField({ value: b.width, min: 40, max: 10000, step: 10, def: 1000, address: `board:${b.id}.width`, onChange: (v, { final }) => { if (final) app.store.updateBoard(b.id, { width: Math.round(v) }); } })),
       row('Height', numberField({ value: b.height, min: 40, max: 10000, step: 10, def: 1000, address: `board:${b.id}.height`, onChange: (v, { final }) => { if (final) app.store.updateBoard(b.id, { height: Math.round(v) }); } })),
       row('Redraw', numberField({ value: rateOf(b), min: 0, max: 60, step: 1, def: 0, title: 'Runs a second for a board that follows a source (each with fresh randomness); 0: once per new frame of the source', onChange: (v, { final }) => { if (final) app.store.updateBoard(b.id, { rate: Math.round(v) }); } })),
@@ -409,6 +417,7 @@ export function mountProperties(el, app, { compact = false } = {}) {
   let media = null;
   app.sources.on(name => { if (alive && media && (!name || name === media.name)) media.update(); });
   offs.push(app.store.subscribe(render));
+  on('component', render);
   on('clip-select', render);
   on('selection', () => { if (app.canvas?.selected.size) app.selectedClip = null; render(); });
   on('tool', render);
@@ -457,14 +466,6 @@ function brushSection(role, realize, onChange, doc, { title = 'Brush', label = '
     }), s.doc));
   }
   return box;
-}
-
-function whyField(value, onChange, placeholder = 'Why is this here?') {
-  const ta = h('textarea', { class: 'wb-why', rows: 3, placeholder });
-  ta.value = value || '';
-  ta.addEventListener('change', () => onChange(ta.value.trim()));
-  ta.addEventListener('keydown', e => e.stopPropagation());
-  return ta;
 }
 
 function noteText(e, onChange) {

@@ -1,3 +1,4 @@
+import { resizeCursor } from '../../workbench/icons.js';
 import {attachmentBounds} from "./servoAttachments.js";
 import {copyCircuitSelection, pasteCircuitSelection} from "./selectionClipboard.js";
 import {deleteCircuitSelection} from "./selectionDeletion.js";
@@ -9,6 +10,7 @@ import {
   CONNECTION_DOT_RADIUS,
   usesOriginalColors,
   rotationFromDrag,
+  scaleFromDrag,
 } from "./partGeometry.js";
 import { openPicker, parseColor, formatColor } from "../../workbench/colorPicker.js";
 import { terminalColors } from "./elements.js";
@@ -82,7 +84,6 @@ export class CircuitCanvas {
       ? Number(saved.gridMultiplier)
       : 1;
     this.labels = saved.labels !== false;
-    this.selectMode = false;
     this.selectedParts = new Set();
     this.selectedWires = new Set();
     this.snap = saved.snap !== false;
@@ -117,42 +118,6 @@ export class CircuitCanvas {
     stage.addEventListener("pointercancel", (e) => this.cancelDrag(e));
     stage.addEventListener("dblclick", (e) => this.doubleClick(e));
     stage.addEventListener("contextmenu", (e) => this.context(e));
-    // Keep the circuit point under the fingers fixed, even on a scaled Studio board.
-    const zoomHere = (e, factor) => {
-      const rect = stage.getBoundingClientRect(), scale = this.scale();
-      this.zoomAt(factor, {
-        x: (e.clientX - rect.left) / scale,
-        y: (e.clientY - rect.top) / scale,
-      });
-    };
-    // WebKit reports cumulative magnification. Chromium sends Ctrl+wheel instead.
-    let pinchScale = 1;
-    for (const type of ["gesturestart", "gesturechange", "gestureend"]) {
-      stage.addEventListener(type, (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const scale = Number.isFinite(e.scale) && e.scale > 0 ? e.scale : 1;
-        if (type === "gesturechange") zoomHere(e, scale / pinchScale);
-        pinchScale = type === "gestureend" ? 1 : scale;
-      }, { capture: true, passive: false });
-    }
-    stage.addEventListener(
-      "wheel",
-      (e) => {
-        const pinch = e.ctrlKey || e.metaKey;
-        if (!pinch && stage.closest(".pc-layer")) return;
-        e.stopPropagation();
-        e.preventDefault();
-        if (pinch || e.altKey)
-          zoomHere(e, Math.exp(-e.deltaY * (pinch ? 0.01 : 0.006)));
-        else {
-          this.camera.x -= e.shiftKey ? e.deltaY : e.deltaX;
-          this.camera.y -= e.shiftKey ? e.deltaX : e.deltaY;
-          this.view();
-        }
-      },
-      { capture: true, passive: false },
-    );
     stage.addEventListener("keydown", (e) => this.key(e));
     stage.addEventListener("keyup", (e) => {
       if (e.code === "Space") {
@@ -351,10 +316,22 @@ export class CircuitCanvas {
       if (action === "rotate") p.rotate = ((p.rotate || 0) + 45) % 360;
       else p[action] = !p[action];
     }
+    this.updateTransform(this.selectedParts, before);
+  }
+  updateTransform(ids, before) {
+    for (const p of this.diagram.parts) {
+      if (!ids.has(p.id)) continue;
+      const wrapper = this.elements.get(p.id)?.closest(".part");
+      if (wrapper) {
+        wrapper.style.left = p.left + "px";
+        wrapper.style.top = p.top + "px";
+      }
+    }
     this.applyTints();
+    if (!before) return this.render();
     this.refreshPins();
     this.diagram.connections.forEach((c, i) => {
-      if (c.slice(0, 2).some((e) => this.selectedParts.has(e.split(":")[0])))
+      if (c.slice(0, 2).some((e) => ids.has(e.split(":")[0])))
         this.route(i);
     });
     this.commit(before);
@@ -395,17 +372,6 @@ export class CircuitCanvas {
       minY * this.camera.zoom;
     this.view();
   }
-  zoomAt(
-    factor,
-    p = { x: this.stage.clientWidth / 2, y: this.stage.clientHeight / 2 },
-  ) {
-    const old = this.camera.zoom,
-      next = Math.max(0.15, Math.min(4, old * factor));
-    this.camera.x = p.x - ((p.x - this.camera.x) * next) / old;
-    this.camera.y = p.y - ((p.y - this.camera.y) * next) / old;
-    this.camera.zoom = next;
-    this.view();
-  }
   view() {
     const { x, y, zoom } = this.camera;
     this.world.style.transform = `translate(${x}px,${y}px) scale(${zoom})`;
@@ -428,7 +394,7 @@ export class CircuitCanvas {
     for (const p of this.diagram.parts) {
       const body = this.elements.get(p.id)?.parentElement;
       if (!body) continue;
-      body.style.transform = `rotate(${p.rotate || 0}deg) scale(${p.flipX ? -1 : 1},${p.flipY ? -1 : 1})`;
+      body.style.transform = `rotate(${p.rotate || 0}deg) scale(${(p.flipX ? -1 : 1) * (p.scaleX ?? 1)},${(p.flipY ? -1 : 1) * (p.scaleY ?? 1)})`;
       body.dataset.original = String(usesOriginalColors(p));
       body.dataset.tinted = String(!!p.attrs?.tint);
       body.style.filter = p.attrs?.tint ? `url(#${this.scope}-tint-${p.id})` : "";
@@ -645,21 +611,7 @@ export class CircuitCanvas {
     if (e.button === 2) return;
     this.menu.hidden = true;
     const target = e.target;
-    if (target.closest(".part-doc-help")) return;
-    if (this.selectMode && !this.space && e.button === 0) {
-      e.preventDefault();
-      if (!e.shiftKey) this.clearSelection();
-      this.drag = {
-        kind: "box",
-        additive: !!e.shiftKey,
-        start: this.toWorld(e),
-        current: this.toWorld(e),
-      };
-      if (e.isTrusted) this.stage.setPointerCapture(e.pointerId);
-      this.stage.focus({ preventScroll: true });
-      return;
-    }
-    const rotationHandle = target.closest(".part-rotate");
+    const rotationHandle = target.closest(".part-rotate,.part-scale");
     if (rotationHandle && e.button === 0) {
       e.preventDefault();
       const id = rotationHandle.closest(".part").dataset.id;
@@ -669,7 +621,9 @@ export class CircuitCanvas {
       const center = { x: part.left + size.w / 2, y: part.top + size.h / 2 },
         point = this.toWorld(e);
       this.drag = {
-        kind: "rotate",
+        kind: rotationHandle.dataset.edge ? "scale" : "rotate",
+        edge: rotationHandle.dataset.edge,
+        original: { ...part }, size,
         id,
         center,
         startPoint: point,
@@ -688,7 +642,7 @@ export class CircuitCanvas {
         kind: "pan",
         x: e.clientX,
         y: e.clientY,
-        camera: { ...this.camera },
+        camera: { ...this.app.canvas.cam },
       };
       if (e.isTrusted) this.stage.setPointerCapture(e.pointerId);
       return;
@@ -856,7 +810,7 @@ export class CircuitCanvas {
     // Match the drawing editor: primary drag on empty space selects a box.
     // Space-drag and middle-button drag are handled above as explicit panning.
     e.preventDefault();
-    if (!e.shiftKey) this.clearSelection();
+    if (!e.shiftKey) { this.clearSelection(); this.onSelectPart?.(null); }
     this.drag = {
       kind: "box",
       additive: !!e.shiftKey,
@@ -877,10 +831,10 @@ export class CircuitCanvas {
         dx = q.x - p.left - size.w / 2,
         dy = q.y - p.top - size.h / 2,
         x =
-          (dx * Math.cos(a) - dy * Math.sin(a)) * (p.flipX ? -1 : 1) +
+          (dx * Math.cos(a) - dy * Math.sin(a)) / ((p.flipX ? -1 : 1) * (p.scaleX ?? 1)) +
           size.w / 2,
         y =
-          (dx * Math.sin(a) + dy * Math.cos(a)) * (p.flipY ? -1 : 1) +
+          (dx * Math.sin(a) + dy * Math.cos(a)) / ((p.flipY ? -1 : 1) * (p.scaleY ?? 1)) +
           size.h / 2;
       // Wokwi's pot SVG uses a 20 by 20 viewBox; the dial includes its top decoration.
       return (
@@ -967,21 +921,33 @@ export class CircuitCanvas {
       }
       return;
     }
+    if (d.kind === "scale") {
+      const part = this.diagram.parts.find(p => p.id === d.id);
+      Object.assign(part, scaleFromDrag(d.original, d.size, d.edge,
+        p.x - d.startPoint.x, p.y - d.startPoint.y, e.altKey, e.shiftKey));
+      const wrapper = this.elements.get(part.id).closest(".part");
+      wrapper.style.left = part.left + "px";
+      wrapper.style.top = part.top + "px";
+      this.applyTints();
+      this.render();
+      return;
+    }
     if (d.kind === "rotate") {
       const part = this.diagram.parts.find((part) => part.id === d.id);
       part.rotate = rotationFromDrag(
         d.rotation,
         d.angle,
-        Math.atan2(p.y - d.center.y, p.x - d.center.x),
+        Math.atan2(p.y - d.center.y, p.x - d.center.x), e.shiftKey,
       );
       this.applyTints();
       this.render();
       return;
     }
     if (d.kind === "pan") {
-      this.camera.x = d.camera.x + (e.clientX - d.x) / this.scale();
-      this.camera.y = d.camera.y + (e.clientY - d.y) / this.scale();
-      this.view();
+      const canvas = this.app.canvas;
+      canvas.cam.x = d.camera.x + e.clientX - d.x;
+      canvas.cam.y = d.camera.y + e.clientY - d.y;
+      canvas.invalidate();
       return;
     }
     if (d.kind === "new-wire") {
@@ -1100,22 +1066,12 @@ export class CircuitCanvas {
       this.render();
       return;
     }
-    if (d.kind === "group" || d.kind === "rotate") {
+    if (d.kind === "group" || d.kind === "rotate" || d.kind === "scale") {
       this.refreshPins();
       syncSeating(this.diagram,this.pins);
     }
-    if (d.kind === "rotate") {
-      const point = this.toWorld(e);
-      if (
-        Math.hypot(point.x - d.startPoint.x, point.y - d.startPoint.y) *
-          this.camera.zoom <
-        4
-      ) {
-        this.diagram.parts.find((p) => p.id === d.id).rotate =
-          (d.rotation + 45) % 360;
-        this.applyTints();
-        this.refreshPins();
-      }
+    if (d.kind === "rotate" || d.kind === "scale") {
+      if (this.checkpoint() === d.before) return;
       this.diagram.connections.forEach((c, i) => {
         if (c.slice(0, 2).some((end) => end.split(":")[0] === d.id))
           this.route(i);
@@ -1159,7 +1115,7 @@ export class CircuitCanvas {
         this.onSelectPart?.(null);
         this.onSelectWire?.(-1);
       }
-      this.onViewChange?.(this.getState());
+      this.app.canvas.saveCam();
     }
     this.render();
   }
@@ -1198,7 +1154,7 @@ export class CircuitCanvas {
     if (
       part &&
       !hit.closest(
-        ".part-doc-help,.part-rotate,.part-label-input,.part-value-editor",
+        ".part-rotate,.part-scale,.part-label-input,.part-value-editor",
       )
     ) {
       e.preventDefault();
@@ -1403,7 +1359,6 @@ export class CircuitCanvas {
     }
     if (e.key === "?" && this.selectedPart) this.onDocs?.(this.selectedPart);
     if (e.key === "Escape") {
-      this.selectMode = false;
       this.draft = null;
       this.wireMode = false;
       this.menu.hidden = true;
@@ -1417,19 +1372,17 @@ export class CircuitCanvas {
       e.preventDefault();
       this.redo();
     }
-    if (e.key === "f" || e.key === "0") {
+    if (["+", "=", "-"].includes(e.key) && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
-      this.fit();
+      const canvas = this.app.canvas;
+      canvas.zoomAt(canvas.w / 2, canvas.h / 2, e.key === "-" ? 1 / 1.2 : 1.2);
     }
-    if (e.key === "+" || e.key === "=") this.zoomAt(1.2);
-    if (e.key === "-") this.zoomAt(1 / 1.2);
     if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
       this.selectedBend > 0 ? this.removeBend() : this.deleteSelection();
     }
   }
   render() {
-    this.stage.classList.toggle('box-select-mode',this.selectMode);
     this.syncTools?.();
     if (!this.diagram) return;
     this.refreshPins();
@@ -1440,23 +1393,22 @@ export class CircuitCanvas {
       const wrapper = this.elements.get(part.id)?.closest(".part");
       if (!wrapper) continue;
       const size = this.size(part);
-      const position = (element, q) => {
-        const point = partPoint(part, q, size);
-        element.style.left = point.x - part.left + "px";
-        element.style.top = point.y - part.top + "px";
-      };
-      position(wrapper.querySelector(".part-doc-help"), {
-        x: size.w - 7 / z,
-        y: 7 / z,
-      });
-      for (const handle of wrapper.querySelectorAll(".part-rotate")) {
-        const corner = handle.dataset.rotateCorner,
-          inset = 5 + 8 / z;
-        position(handle, {
-          x: corner.endsWith("w") ? -inset : size.w + inset,
-          y: corner.startsWith("n") ? -inset : size.h + inset,
-        });
+      const frame = wrapper.querySelector(".part-frame");
+      const w = size.w * (part.scaleX ?? 1), h = size.h * (part.scaleY ?? 1);
+      if (frame.dataset.angle !== String(part.rotate || 0)) {
+        frame.dataset.angle = String(part.rotate || 0);
+        for (const handle of frame.querySelectorAll('.part-scale')) {
+          const edge = handle.dataset.edge;
+          const hx = edge.includes('w') ? -1 : edge.includes('e') ? 1 : 0;
+          const hy = edge.includes('n') ? -1 : edge.includes('s') ? 1 : 0;
+          handle.style.cursor = resizeCursor(hx, hy, (part.rotate || 0) * Math.PI / 180);
+        }
       }
+      Object.assign(frame.style, {
+        width: w + "px", height: h + "px",
+        left: (size.w - w) / 2 + "px", top: (size.h - h) / 2 + "px",
+        transform: "rotate(" + (part.rotate || 0) + "deg)",
+      });
     }
     this.wires.replaceChildren();
     const connectedColors = terminalColors(

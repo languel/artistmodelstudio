@@ -157,3 +157,25 @@ test('a drawing layer compiles and exports only its Arduino sketch and survives 
   expect(receiver.arduinoId).toBe(layer.id);
   expect(receiver.code).toBe("source('pcomp_" + layer.id + "').signal('led')");
 });
+
+test('component source, receiver and serial monitor stay together across save and scene copy', () => {
+  const store = new ProcessStore();
+  const { circuit } = splitProject(blankProject('uno'));
+  const controller = circuit.diagram.parts[0];
+  controller.sketch = 'void setup() {}\nvoid loop() {}';
+  store.updateBoard('main', { code: '// Studio', circuit: { ...circuit, layer: true, sketch: '// legacy' } });
+  const reader = store.addBoard({ title: 'Receiver' });
+  store.updateBoard(reader.id, { kind: 'p5', arduinoId: 'main', arduinoPart: controller.id });
+  const monitor = store.addBoard({ title: 'Monitor' });
+  store.updateBoard(monitor.id, { kind: 'serial', of: 'main', arduinoPart: controller.id });
+  const doc = normalizeDocument(JSON.parse(JSON.stringify(store.doc)));
+  const ids = importPart(doc, scenePart(doc)).boards;
+  const [layer, receiver, serial] = ids.map(id => boardById(doc, id));
+  expect(layer.code).toBe('// Studio');
+  expect(buildInput(layer).source).toBe(controller.sketch);
+  const portable = exportProject(doc, layer);
+  expect(portable.arduino).toBe(controller.sketch);
+  expect(portable.diagram.parts[0].sketch).toBeUndefined();
+  expect(receiver).toMatchObject({ arduinoId: layer.id, arduinoPart: controller.id });
+  expect(serial).toMatchObject({ kind: 'serial', of: layer.id, arduinoPart: controller.id });
+});

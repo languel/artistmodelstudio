@@ -1,12 +1,13 @@
+import { icon } from '../workbench/icons.js';
 import { baudRates } from './baud.js';
 import { drawingReceiver, p5Receiver, htmlReceiver, threeReceiver, commsReceiver } from './receivers.js';
-import { h } from '../workbench/ui.js';
+import { h, row, section, numberField, selectField, whyField } from '../workbench/ui.js';
 import { askText } from '../workbench/dialog.js';
 import { colorField } from '../workbench/colorPicker.js';
 import { drawingAsset, drawingBoards, imageAttachment } from './assets.js';
 import { boardsOf } from '../process/boards.js';
 import { elementByType } from './sim/elements.js';
-import { partPins } from './sim/circuit.js';
+import { isAVRBoard, partPins } from './sim/circuit.js';
 import { isBreadboard } from './sim/breadboard.js';
 import { isPot } from './sim/inputModels.js';
 import { servoVariants } from './sim/servoCatalog.js';
@@ -15,7 +16,6 @@ import { projectArchive } from './sim/projectArchive.js';
 import { basePath } from './shared/basePath.js';
 
 const option = (value, text, active) => h('option', { value, selected: active }, text);
-const field = (label, child) => h('label', { class: 'pc-field' }, h('span', {}, label), child);
 const btn = (text, action, title) => h('button', { class: 'wb-btn', onclick: action, title: title || text }, text);
 const defaults = {
   'wokwi-mpu6050': { temperature: 25 },
@@ -37,11 +37,83 @@ const defaults = {
   'wokwi-stepper-motor': { stepsPerRevolution: 200 }
 };
 
-export function inspector(host, p) {
+const actions = (...buttons) => h('div', { class: 'wb-row wb-row-actions' }, ...buttons);
+const field = (key, input) => {
+  const label = key === 'maxResistance' ? 'Max Ω' : key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
+  if (input.tagName === 'SELECT') input.className = 'wb-select';
+  return row(label, input, key);
+};
+
+function transformSection(canvas, part) {
+  const group = section('Transform');
+  const fields = [];
+  let before;
+  function parameter(label, key, scale = false) {
+    const read = () => scale ? (part[key] ?? 1) * 100 : part[key] ?? 0;
+    const input = numberField({
+      value: +read().toFixed(2), title: label, step: 1,
+      ...(scale ? { min: 5, max: 2000, def: 100 } : { min: -1e9, max: 1e9, def: 0 }),
+      onChange(value, { final }) {
+        before ??= canvas.checkpoint();
+        part[key] = scale ? value / 100 : value;
+        canvas.updateTransform(new Set([part.id]), final && before);
+        if (final) before = null;
+      }
+    });
+    fields.push(() => {
+      if (document.activeElement !== input && !before) input._setValue(+read().toFixed(2));
+    });
+    group.append(row(label, input));
+  }
+  parameter('X', 'left');
+  parameter('Y', 'top');
+  parameter('Angle °', 'rotate');
+  parameter('Scale X %', 'scaleX', true);
+  parameter('Scale Y %', 'scaleY', true);
+  group.refresh = () => fields.forEach(sync => sync());
+  return group;
+}
+
+export function inspector(host, p, inputRow) {
   const info = elementByType.get(p.type);
-  const out = h('div', { class: 'pc-rows' }, h('strong', {}, info.name), btn(p.label || p.id, () => host.rename(p.id), 'Rename part'));
-  if (!info.modeled) out.append(h('small', {}, 'Visual only'));
-  if (info.modelDescription) out.append(h('small', {}, info.modelDescription));
+  const pins = partPins(p);
+  const heading = h('span', {}, p.label || p.id);
+  const name = h('input', { class: 'wb-inline', value: p.label || '', placeholder: p.id, maxlength: 100,
+    onkeydown: e => {
+      e.stopPropagation();
+      if (e.key === 'Escape') name.value = p.label || '';
+      if (e.key === 'Enter' || e.key === 'Escape') name.blur();
+    },
+    onchange: () => { host.setPartLabel(p, name.value); name.value = p.label; heading.textContent = p.label || p.id; }
+  });
+  const type = h('button', { class: 'wb-btn pc-type', title: 'Open component definition · ' + p.type,
+    onclick: () => host.openPartDocs(p.id) }, h('span', {}, info.name), h('span', { html: icon('book') }));
+  const transform = transformSection(host.canvas, p);
+  const out = h('div', { class: 'pc-part-properties' },
+    h('div', { class: 'wb-panel-title', title: info.modelDescription }, heading,
+      h('span', { class: 'wb-muted' }, ' · ' + pins.length + (pins.length === 1 ? ' terminal' : ' terminals') + (info.modeled ? '' : ' · Visual only'))),
+    section('Element', true, row('Type', type), row('Name', name), row('Board', h('span', {}, host.board().title))));
+  out.refresh = transform.refresh;
+  if (isAVRBoard(p.type)) {
+    const baud = selectField(baudRates(host.baud).map(n => [n, String(n)]), host.baud, n => host.setBaud(+n), 'Serial baud rate');
+    const action = (glyph, title, label, onclick) => h('button', {
+      class: 'wb-icon-btn', title, 'aria-label': label, html: icon(glyph), onclick
+    });
+    const connect = action('usb', 'Connect', 'Arduino connections', e => host.connectionMenu(e));
+    out.append(section('Arduino', true, row('Baud rate', baud),
+      actions(action('script', 'Code', 'Edit Arduino sketch', () => host.editSketch()), connect,
+        action('comms', 'Serial', 'Open serial monitor', () => host.monitor.show('Serial')))));
+    out.refresh = () => {
+      transform.refresh();
+      baud.disabled = host.session.busy;
+      const connected = host.mode === 'usb';
+      connect.classList.toggle('on', connected);
+      connect.title = connected ? 'USB connected' : 'Connect';
+      connect.setAttribute('aria-label', connected ? 'Arduino connections, USB connected' : 'Arduino connections');
+    };
+    out.refresh();
+  }
+  const settings = section('Settings');
   const attrs = { ...info.attrs, ...defaults[p.type], ...(isPot(p.type) ? { maxResistance: 10000 } : {}),
     ...(isBreadboard(p.type) ? { color: '#eeefea' } : {}), ...p.attrs };
   if (p.type.startsWith('wokwi-lcd') && attrs.pins === 'i2c') attrs.i2cAddress ??= '0x27';
@@ -54,17 +126,21 @@ export function inspector(host, p) {
     if (typeof value === 'boolean') input = h('input', { type: 'checkbox', checked: value, onchange: e => change(e.target.checked) });
     else if (key === 'common') input = h('select', { onchange: e => change(e.target.value) }, ...['anode', 'cathode'].map(v => option(v, v, value === v)));
     else if (/^#[\da-f]{6}/i.test(value)) input = colorField(value, change, { app: host.app });
-    else input = h('input', { type: typeof value === 'number' && p.type !== 'wokwi-resistor' ? 'number' : 'text', step: 'any', value: String(value),
-      'aria-label': p.id + ' ' + key, onchange: e => change(e.target.type === 'number' ? +e.target.value : e.target.value) });
-    out.append(field(key, input));
+    else if (typeof value === 'number' && p.type !== 'wokwi-resistor') {
+      input = numberField({ value, step: ['columns', 'rows', 'cols', 'pixels', 'stepsPerRevolution', 'maxResistance', 'beta'].includes(key) ? 1 : .01,
+        def: defaults[p.type]?.[key] ?? info.attrs?.[key] ?? value,
+        onChange: (v, { final }) => { if (final) change(v); } });
+    } else input = h('input', { class: 'wb-inline', value: String(value), onchange: e => change(e.target.value) });
+    input.setAttribute('aria-label', p.id + ' ' + key);
+    settings.append(field(key, input));
   }
   if (p.type === 'wokwi-servo') {
     const a = attrs.servoAttachment;
     const drawings = drawingBoards(host.app.store.doc);
     const images = Object.entries(host.workbench.assets || {}).filter(([, asset]) => asset.src?.startsWith('data:image/'));
-    out.append(field('Model', h('select', { onchange: e => edit({ continuous: false, ...servoVariants[e.target.value].attrs }) },
+    settings.append(field('Model', h('select', { onchange: e => edit({ continuous: false, ...servoVariants[e.target.value].attrs }) },
       ...servoVariants.map((v, i) => option(i, v.name, v.attrs.servoModel === attrs.servoModel)))));
-    out.append(field('Attachment', h('select', { onchange: e => {
+    settings.append(field('Attachment', h('select', { onchange: e => {
       const kind = e.target.value;
       if (kind.startsWith('image:') || kind.startsWith('board:')) {
         const name = kind.startsWith('board:') ? drawingAsset(host, drawings[Number(kind.slice(6))]) : kind.slice(6);
@@ -75,14 +151,21 @@ export function inspector(host, p) {
     } }, ...['', 'arm', 'arc', 'pen'].map(k => option(k, k || 'None', k === (a?.kind || ''))), ...images.map(([name]) => option('image:' + name, name, a?.asset === name)),
       ...drawings.map((b, i) => option('board:' + i, 'Copy · ' + b.title, false)))));
     if (a) {
-      for (const key of ['length', 'offset', ...(a.kind === 'drawing' ? ['pivotX', 'pivotY', 'aspect'] : [])]) out.append(field(key, h('input', { type: 'number', step: 'any', value: String(a[key] ?? (key === 'pivotY' ? .5 : key === 'aspect' ? 1 : 0)),
-        onchange: e => edit({ servoAttachment: { ...a, [key]: Number(e.target.value) } }) })));
-      out.append(field('Trace', h('input', { type: 'checkbox', checked: a.trace, onchange: e => edit({ servoAttachment: { ...a, trace: e.target.checked } }) })));
+      for (const key of ['length', 'offset', ...(a.kind === 'drawing' ? ['pivotX', 'pivotY', 'aspect'] : [])]) {
+        const value = a[key] ?? (key === 'pivotY' ? .5 : key === 'aspect' ? 1 : 0);
+        settings.append(field(key, numberField({ value, step: key === 'length' ? 1 : .01,
+          onChange: (v, { final }) => { if (final) edit({ servoAttachment: { ...a, [key]: v } }); } })));
+      }
+      settings.append(field('Trace', h('input', { type: 'checkbox', checked: a.trace, onchange: e => edit({ servoAttachment: { ...a, trace: e.target.checked } }) })));
     }
   }
-  if (host.mechanisms.pivots().has(p.id)) out.append(btn('Attach mechanism…', e => host.mechanisms.menu(e, p.id)));
-  const pins = partPins(p);
-  out.append(h('details', {}, h('summary', {}, pins.length + ' terminals'), h('small', {}, pins.join(' · '))),
+  if (host.mechanisms.pivots().has(p.id)) settings.append(btn('Attach mechanism…', e => host.mechanisms.menu(e, p.id)));
+  if (settings.childElementCount > 1) out.append(settings);
+  if (inputRow) out.append(section('Input', true, inputRow));
+  out.append(transform);
+  if (pins.length) out.append(section('Terminals', false, h('div', { class: 'wb-muted' }, pins.join(' · '))));
+  out.append(section('Reason', true, whyField(p.why, value => { p.why = value; host.commit(); })));
+  out.append(section('Part', false, actions(
     btn('Save part preset…', async () => {
       const name = await askText('Part preset name', p.label || info.name);
       if (!name?.trim()) return;
@@ -98,7 +181,7 @@ export function inspector(host, p) {
         edit({ ...Object.fromEntries(Object.keys(p.attrs || {}).map(key => [key, null])), ...obj });
       } catch (e) { host.status(e.message, true); }
     }),
-    btn('Delete part', () => { host.canvas.selectPart(p.id); host.canvas.deleteSelection(); host.closePanel(); }));
+    btn('Delete part', () => { host.canvas.selectPart(p.id); host.canvas.deleteSelection(); host.closePanel(); }))));
   return out;
 }
 
@@ -149,13 +232,7 @@ export function exportItems(host) {
 
 export function fileItems(host) {
   const { app, id, workbench: w } = host;
-  const open = name => {
-    if (host.data.layer) return host.editSketch(name);
-    const existing = boardsOf(app.store.doc).find(b => b.of === id && b.codeFile === name);
-    if (existing) return app.goToBoard(existing.id);
-    const b = app.store.addBoard({ title: name, width: 640, height: 440, ground: '#1e1e1e', adopt: false });
-    app.store.updateBoard(b.id, { kind: 'code', of: id, codeFile: name }); app.goToBoard(b.id);
-  };
+  const open = name => host.editSketch(name);
   return [
     { label: w.arduinoName || 'sketch.ino', run: () => host.editSketch() },
     ...Object.keys(w.files || {}).map(name => ({ label: name, run: () => open(name) })),
@@ -179,7 +256,7 @@ export function fileItems(host) {
     } })) }] : []
   ];
 }
-export function linkItems(host, focus) {
+export function linkItems(host) {
   const { app, id } = host;
   function create(kind, label, code) {
     host.flush();
@@ -187,7 +264,7 @@ export function linkItems(host, focus) {
     let b;
     try {
       b = app.store.addBoard({ title: 'Serial · ' + label, width: 480, height: 360, ground: '#222426', adopt: false });
-      app.store.updateBoard(b.id, { kind, code, arduinoId: id });
+      app.store.updateBoard(b.id, { kind, code, arduinoId: id, arduinoPart: app.physical.controller(id)?.id });
       app.setBoardLive(b.id, true);
       if (kind === 'drawing') app.setBoardFollow(b.id, true);
     } finally { app.store.endStep(); }
@@ -210,17 +287,12 @@ export function linkItems(host, focus) {
         catch { app.log(expr); }
       }
     })) },
-    { label: 'Input links', run: () => { focus?.(); host.links.show(); } },
+    { label: 'Input links', run: () => { host.links.show(); } },
     ...(existing.length ? ['-'] : []),
     ...existing.map(b => ({
-      label: b.title, hint: b.kind, active: b.arduinoId === id, run: () => {
-        const link = b.arduinoId !== id;
-        app.store.beginStep();
-        try {
-          app.store.updateBoard(b.id, { arduinoId: link ? id : null });
-          if (link) app.setBoardLive(b.id, true);
-        } finally { app.store.endStep(); }
-        app.frames.restart(b.id);
+      label: b.title, hint: b.kind, active: app.physical.linkedId(b) === id, run: () => {
+        app.physical.link(b.id, app.physical.linkedId(b) === id ? null : id);
+
       }
     }))
   ];
@@ -231,7 +303,8 @@ export class SerialPanel {
   constructor(host) {
     this.host = host;
     this.buffers = { Serial: [], Build: [], Plot: [] };
-    this.tabs = ['Serial', 'Plot', 'Build'].map(label => btn(label, () => this.show(label)));
+    this.tabs = ['Serial', 'Plot', 'Build'].map(label => btn(label, () => this.display(label),
+      label === 'Build' ? 'Compiler and upload log' : label));
     this.baud = h('select', { title: 'Baud rate', 'aria-label': 'Baud rate', onchange: e => host.setBaud(+e.target.value) },
       ...baudRates(host.baud).map(n => option(n, n, n === host.baud)));
     this.text = h('pre', { class: 'pc-log', tabindex: 0 });
@@ -248,14 +321,13 @@ export class SerialPanel {
     this.hold = btn('Freeze', () => { this.frozen = !this.frozen; this.hold.classList.toggle('on', this.frozen); if (!this.frozen) this.draw(); });
     this.el = h('section', { class: 'pc-monitor', hidden: true },
       h('div', { class: 'pc-bar' }, ...this.tabs, h('span', { class: 'pc-space' }), this.baud, this.hold,
-        btn('Clear', () => { this.buffers[this.tab] = []; this.draw(); }), btn('×', () => this.close(), 'Close monitor')),
+        btn('Clear', () => { this.buffers[this.tab] = []; this.draw(); }), btn('Code', () => host.editSketch(), 'Open controller code')),
       this.text, this.graph, this.form);
     this.tab = 'Serial';
   }
   sync() { this.submit.disabled = !this.host.connected; this.baud.disabled = this.host.session.busy; this.baud.value = String(this.host.baud); }
-  toggle() { if (this.el.hidden) this.show('Serial'); else this.close(); }
-  close() { this.el.hidden = true; }
-  show(tab) {
+  show(tab) { this.host.studio.openMonitor(this.host, tab); }
+  display(tab) {
     this.tab = tab;
     this.el.hidden = false;
     this.form.hidden = tab !== 'Serial';
@@ -275,7 +347,7 @@ export class SerialPanel {
       this.buffers.Plot.push(values);
       if (this.buffers.Plot.length > 300) this.buffers.Plot.shift();
     }
-    if (!this.el.hidden && !this.frozen && !this.scheduled) {
+    if (this.el.isConnected && !this.el.hidden && !this.frozen && !this.scheduled) {
       this.scheduled = requestAnimationFrame(() => { this.scheduled = null; this.draw(); });
     }
   }

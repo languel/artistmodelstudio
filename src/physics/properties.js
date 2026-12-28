@@ -4,12 +4,20 @@
  * Everything is kept on the mark, under play.phys / play.hinge / play.weld / play.spring (one undo step each).
  */
 import { h, row, numberField, selectField, section } from '../workbench/ui.js';
+import { layerControl } from './layerControl.js';
 import { editPlay } from '../workbench/panels/playSection.js';
 import { boardById, MAIN } from '../process/boards.js';
 import { physicsOf, roleOf, jointKind, canBePhysical, MATERIAL, SHAPES } from './model.js';
 
 const TYPE_LABELS = [['', 'Not physical'], ['auto', 'Physical, automatic (closed falls, open is ground)'], ['dynamic', 'Falls (dynamic)'], ['static', 'Ground (static)'], ['kinematic', 'Moves as told (kinematic)'], ['sensor', 'Sensor (felt, not solid)']];
 const SHAPE_LABELS = { auto: 'Follow the outline', circle: 'Circle', box: 'Box', hull: 'Convex', chain: 'Outline (hollow)' };
+
+function layers(app, marks) {
+  const ids = new Set(marks.map(e => e.id));
+  return layerControl(marks.map(e => e.play.phys), next => app.store.change('collision layers', doc => {
+    for (const e of doc.elements) if (ids.has(e.id)) e.play.phys.collisionMask = next(e.play.phys);
+  }));
+}
 
 export function physicsSection(app, e) {
   const board = boardById(app.store.doc, e.board || MAIN);
@@ -49,6 +57,7 @@ export function physicsSection(app, e) {
   }, label);
   return section('Physics', true,
     row('Is', selectField(TYPE_LABELS, ph.type === 'none' ? '' : ph.type || '', v => setPh('type', v), role ? `${role.type === 'dynamic' ? 'It falls' : role.type === 'static' ? 'It is ground' : role.type}` : 'Not in the physics world until you make it physical')),
+    role ? layers(app, [e]) : null,
     role ? row('Shape', selectField(SHAPES.map(s => [s, SHAPE_LABELS[s]]), ph.shape || 'auto', v => setPh('shape', v === 'auto' ? '' : v), 'The shape it collides with: it follows the outline (round marks are circles, closed ones convex, open ones their stroke), or one of these')) : null,
     role && role.type !== 'static' ? num('Density', ph.density ?? MATERIAL.density, v => setPh('density', v), { step: 0.1, title: 'How heavy for its size' }) : null,
     role ? num('Friction', ph.friction ?? MATERIAL.friction, v => setPh('friction', v), { max: 5, title: '0: ice; 1: rubber' }) : null,
@@ -88,6 +97,7 @@ export function physicsMultiSection(app, sel) {
   const shape = val(phys, e => e.play?.phys?.shape || 'auto');
   return section(`Physics${els.length > 1 ? ` · ${els.length} marks` : ''}`, true,
     select('Is', TYPE_LABELS, type, 'type', els, 'Nothing is physical until you make it so'),
+    showMaterial ? layers(app, phys) : null,
     showMaterial ? select('Shape', SHAPES.map(x => [x === 'auto' ? 'auto-shape' : x, SHAPE_LABELS[x]]), { mixed: shape.mixed, value: shape.value === 'auto' ? 'auto-shape' : shape.value }, 'shape', phys, 'The shape they collide with') : null,
     showMaterial && anyMoves ? number('Density', 'density', MATERIAL.density, { step: 0.1, title: 'How heavy for its size' }) : null,
     showMaterial ? number('Friction', 'friction', MATERIAL.friction, { max: 5, title: '0: ice; 1: rubber' }) : null,

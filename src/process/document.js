@@ -55,7 +55,7 @@ export const DEFAULT_REALIZE = Object.freeze({
 });
 
 // The paper a new drawing starts on, by theme: warm paper in the light theme, a deep neutral in the dark one.
-export const LIGHT_GROUND = '#f3efe6', DARK_GROUND = '#1b1c1f';
+export const LIGHT_GROUND = '#f3efe6', DARK_GROUND = '#222222';
 export const themeGround = () => (typeof document !== 'undefined' && document.documentElement?.dataset?.theme === 'dark' ? DARK_GROUND : LIGHT_GROUND);
 
 /** The pen that reads on a paper: null (the brush's own dark ink) on a light ground, a bright ink on a dark one. */
@@ -149,6 +149,7 @@ export function normalizeElement(e, stage) {
     created: e.created || Date.now(),
     ...(e.label ? { label: String(e.label) } : {}),
     ...(e.group ? { group: String(e.group) } : {}),
+    ...(Number.isFinite(e.frameAngle) && e.frameAngle ? { frameAngle: e.frameAngle } : {}),
     ...(e.board && e.board !== MAIN ? { board: String(e.board) } : {}),
     ...(e.hidden ? { hidden: true } : {}),
     ...(e.locked ? { locked: true } : {}),
@@ -509,7 +510,7 @@ export class ProcessStore {
           else board.codeTheme = theme;
         }
       }
-      for (const key of ['circuit', 'arduinoId', 'codeFile']) if (key in patch) {
+      for (const key of ['circuit', 'arduinoId', 'arduinoPart', 'codeFile']) if (key in patch) {
         const board = id === MAIN ? d.artboard : d.boards.find(b => b.id === id);
         if (board && patch[key]) board[key] = patch[key];
         else if (board) delete board[key];
@@ -557,7 +558,7 @@ export class ProcessStore {
       else for (const e of d.elements) if (e.board === id) e.board = BLACKBOARD;
       if (d.train === id) delete d.train;
       for (const board of [d.artboard, ...d.boards]) {
-        if (board.arduinoId === id) delete board.arduinoId;
+        if (board.arduinoId === id) { delete board.arduinoId; delete board.arduinoPart; }
         if (board.circuit?.materials?.some(link => link.id === id))
           board.circuit = { ...board.circuit, materials: board.circuit.materials.filter(link => link.id !== id) };
       }

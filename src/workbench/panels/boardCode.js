@@ -1,3 +1,4 @@
+import { arduinoSelect } from '../../physical/connectionSelect.js';
 /**
  * Board code: the active board's own source, in the language of its kind.
  *   drawing   the studio's score: it runs with the board as its artboard (fractions of the board),
@@ -21,7 +22,7 @@ const LANGUAGE = { arduino: 'arduino', drawing: 'ams', walzer: 'walzer', markdow
 const KIND_LABELS = [['drawing', 'Drawing (studio code)'], ['markdown', 'Markdown'], ['html', 'HTML'], ['p5', 'p5.js'], ['arduino', 'Arduino circuit'], ['three', 'three.js'], ['walzer', 'Walzer'], ['playlist', 'Playlist'], ['stopmotion', 'Stop motion'], ['frame', 'Frame (a slide)']];
 
 export function mountBoardCode(root, app) {
-  let file, viewId;
+  let file, viewId, partId;
   let id = null, timer = 0, loading = false;
   const head = h('div', { class: 'wb-row wb-row-actions' });
   const host = h('div', { class: 'wb-code-host' });
@@ -30,9 +31,10 @@ export function mountBoardCode(root, app) {
   root.append(head, strip, host, out);
   let live = (() => { try { return localStorage.getItem('ams_board_live') !== '0'; } catch { return true; } })();
 
-  const kindOf = () => boardKind(id && boardById(app.store.doc, id));
+  const current = () => partId ? app.physical.circuitBoard(id) : id && boardById(app.store.doc, id);
+  const kindOf = () => boardKind(current());
   // Documents (markdown, html, p5) are the board's code itself: kept as you type, shown at once.
-  const save = () => { clearTimeout(timer); timer = 0; if (!id) return; if (file) return app.physical.saveFile(id, file, editor.value); const b = boardById(app.store.doc, id); if (b?.kind === 'walzer') { if ((b.walzerDraft ?? b.code ?? '') !== editor.value) app.store.updateBoard(id, { walzerDraft: editor.value }); } else if (b && (b.code || '') !== editor.value) app.store.updateBoard(id, { code: editor.value }); out.textContent = ''; out.classList.remove('error'); };
+  const save = () => { clearTimeout(timer); timer = 0; if (!id) return; if (file) return app.physical.saveFile(id, file, editor.value); if (partId) return app.physical.saveSketch(id, partId, editor.value); const b = boardById(app.store.doc, id); if (b?.kind === 'walzer') { if ((b.walzerDraft ?? b.code ?? '') !== editor.value) app.store.updateBoard(id, { walzerDraft: editor.value }); } else if (b && (b.code || '') !== editor.value) app.store.updateBoard(id, { code: editor.value }); out.textContent = ''; out.classList.remove('error'); };
   const run = () => {
     if (!id) return;
     if (kindOf() === 'arduino') { clearTimeout(timer); save(); app.physical.run(id); return; }
@@ -78,8 +80,35 @@ export function mountBoardCode(root, app) {
     return sel;
   };
 
+  const link = h('div', { class: 'wb-row pc-code-link' });
+  head.after(link);
   const drawHead = () => {
-    const b = id && boardById(app.store.doc, id);
+    const b = current();
+    link.hidden = true;
+    if (partId) {
+      const view = app.physical.mounted.get(id);
+      head.replaceChildren(h('span', { class: 'wb-small wb-board-name', title: app.physical.label(id) }, app.physical.label(id)));
+      if (!view) return;
+      head.append(h('button', { class: 'wb-btn', title: 'Sketch files', onclick: e => showMenu(view.files(), e.clientX, e.clientY) }, (file || view.workbench.arduinoName || 'sketch.ino') + ' ▾'));
+      if (!file) head.append(snippetSelect(b));
+      link.hidden = false;
+      const command = (glyph, title, onclick) => h('button', {
+        class: 'wb-btn pc-button', title, 'aria-label': title, onclick, html: icon(glyph)
+      });
+      link.replaceChildren(view.playButton, view.pauseButton, view.stopButton, view.checkButton, view.uploadButton,
+        h('div', { class: 'pc-code-ports' },
+          command('usb', view.mode === 'usb' ? 'USB connected' : 'Connect', e => view.connectionMenu(e)),
+          command('comms', 'Serial', () => view.monitor.show('Serial'))));
+      out.replaceChildren(view.message);
+      return;
+    }
+    if (['p5', 'three', 'html'].includes(boardKind(b)) && app.physical) {
+      const selector = arduinoSelect(app, b, save);
+      if (selector) {
+        link.hidden = false;
+        link.replaceChildren(h('span', { class: 'wb-muted wb-small' }, 'Arduino'), selector);
+      }
+    }
     if (file) {
       head.replaceChildren(h('button', { class: 'wb-icon-btn', title: 'Run circuit', html: icon('play'), onclick: run }),
         h('span', { class: 'wb-board-name' }, file));
@@ -108,17 +137,28 @@ export function mountBoardCode(root, app) {
     load(id, true);
   };
 
-  const load = (next, force = false) => {
+  const load = (next, force = false, requestedFile) => {
     // A code board has no code of its own: the panel shows the code it is on.
     const on = next && boardById(app.store.doc, next);
-    if (on && boardKind(on) === 'code' && on.of) next = on.of;
-    const nextFile = on?.kind === 'code' ? on.codeFile : undefined;
-    if (!force && next === id && nextFile === file) return;
-    if (timer && (next !== id || nextFile !== file) && kindOf() !== 'drawing') save();
+    if (on && ['code', 'serial'].includes(boardKind(on)) && on.of) next = on.of;
+    const nextFile = requestedFile ?? (on?.kind === 'code' ? on.codeFile : undefined);
+    const selected = app.physical?.selection;
+    const controller = next && app.physical?.controller(next);
+    const selectedController = selected?.host.id === next && selected?.partId === controller?.id;
+    const linkedController = on?.of && on.arduinoPart === controller?.id;
+    const nextPart = selectedController || linkedController || boardById(app.store.doc, next)?.kind === 'arduino'
+      ? controller?.id : undefined;
+    if (timer && (force || next !== id || nextFile !== file || nextPart !== partId)) {
+      if (kindOf() === 'drawing') { clearTimeout(timer); timer = 0; run(); }
+      else save();
+    }
+    if (!force && next === id && nextFile === file && nextPart === partId) return;
+    partId = nextPart;
+    link.hidden = true;
     clearTimeout(timer); timer = 0;
     file = nextFile; viewId = on?.id;
     id = next;
-    const b = id && boardById(app.store.doc, id);
+    const b = current();
     const kind = boardKind(b);
     // A frame has no code: it holds boards (listed here, each a link to it).
     host.style.display = strip.style.display = kind === 'frame' || kind === 'player' ? 'none' : '';
@@ -145,12 +185,18 @@ export function mountBoardCode(root, app) {
     drawHead();
   };
 
+  app.on('component', selection => load(selection?.host.id || app.activeBoard || MAIN));
+  app.on('pcomp-state', view => { if (partId && id === view.id) drawHead(); });
+  app.on('pcomp-error', (bid, error, name) => {
+    if (partId && bid === id) editor.markError(error && name === file ? error.line || 1 : null, error?.message);
+  });
   app.on('board', () => load(app.canvas.selectedBoard || app.activeBoard || MAIN));
   app.on('document', reason => {
+    if (['p5', 'html', 'three'].includes(kindOf()) && ['board', 'undo', 'redo'].includes(reason)) drawHead();
     if ((kindOf() === 'arduino' || boardById(app.store.doc, id)?.arduinoId) && ['board', 'board code', 'undo', 'redo'].includes(reason)) {
-      const b = boardById(app.store.doc, id);
+      const b = current();
       const value = file ? b?.circuit?.workbench?.files?.[file] : b?.code;
-      if (!timer && (value || '') !== editor.value && !editor.view.hasFocus) load(viewId, true);
+      if (!timer && (value || '') !== editor.value && !editor.view.hasFocus) load(viewId, true, file);
     } else if (kindOf() === 'walzer' && ['board', 'undo', 'redo'].includes(reason)) {
       const b = boardById(app.store.doc, id);
       editor.setBoardStyle(b);
@@ -158,8 +204,8 @@ export function mountBoardCode(root, app) {
     } else if (/follow/.test(reason || '')) drawHead();
     else if ((reason === 'board code' || reason === 'undo' || reason === 'redo') && id) { const b = boardById(app.store.doc, id); if (b && (b.code || '') !== editor.value && (b.code || kindOf() === 'drawing')) load(id, true); }
   });
-  app.on('frame-error', (bid, d) => { if (bid === id) { out.textContent = d.line ? `Line ${d.line}: ${d.message}` : d.message; out.classList.add('error'); } });
-  app.boardCode = { flushArduino(bid) {
+  app.on('frame-error', (bid, d) => { if (bid === id && !partId) { out.textContent = d.line ? `Line ${d.line}: ${d.message}` : d.message; out.classList.add('error'); } });
+  app.boardCode = { editor, openFile: (bid, name) => load(bid, true, name), flushArduino(bid) {
     if (timer && (bid === id || boardById(app.store.doc, id)?.arduinoId === bid)) save();
   }, open: bid => load(bid, true), run, sounding(bid, source, spans) { if (id === bid) editor.setSounding(source, spans); } };
   load(app.activeBoard || MAIN);

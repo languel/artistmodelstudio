@@ -2,11 +2,13 @@
 
 ## Start on a drawing
 
-1. Open a drawing and click the chip icon in the drawing toolbar, or choose **Menu → Physical computing → PComp toolbar**. The name beside **PComp** tells you which drawing you’re editing.
-2. Click **+ Uno**. You’ll see one Arduino on the drawing. **Other** offers a Nano, Mega or an empty circuit. The drawing keeps its own marks and Studio code.
-3. Click ▶ and open **Serial**. The built-in LED blinks and the monitor alternates between **led 1** and **led 0**. This works without USB or a p5 sketch.
-4. Click **Edit** to switch between moving parts and drawing on the same paper. Closing the toolbar also returns to drawing. The simulation keeps running until you pause or stop it.
-5. Use **Code** for the Arduino sketch and **Motion** for mechanisms and sensors. The PComp menu at the left switches between drawings and circuits.
+1. On a drawing, click the **chip** in the main toolbar to show PComp. Its three tools are **Add a part**, **Wire** and **Settings**. Hover over a glyph to see its name.
+2. Choose **Add a part** (A), search for **Uno**, then drag the Uno onto the drawing and release. Use the main **Select** and **Hand** tools just as you would with a line or plane. Drag a corner to scale a part or hover just outside a corner to rotate it.
+3. Select the Uno and open **Code** in the sidebar. The Board tab edits that Arduino’s sketch. Click ▶ to simulate it, then **Serial** to see the default sketch print **led 1** and **led 0**. No USB device or p5 sketch is required.
+4. The monitor opens separately. **Serial** shows messages and lets you send a line back. **Plot** graphs numeric readings. **Build** shows compiler output, including errors from **Verify**.
+5. Select a component and open **Properties**. Click **Element → Type** for its definition and terminals. Use **Name** to change its canvas label. On an Arduino, the **Arduino** section also has baud rate, Code, Connect and Serial controls.
+
+To try a finished project, open **Menu → Examples → Physical computing → Getting started → HelloLED**. You can also search Examples for **HelloLED**.
 
 ## Use one circuit in several boards
 
@@ -14,13 +16,13 @@ With the Uno running, choose **Connect → New linked drawing**. A stroke grows 
 
 **Connect** can also create p5, HTML and Three.js examples. The p5 comms templates include editable Web Serial and p5.webserial code. Choose an existing p5, HTML or Three.js board by name to link it without changing its code. Choose it again to unlink it. Linked boards share the circuit’s port and can read `ams.serial.signals.led` or listen with `ams.serial.onLine(fn)`.
 
-Save the Studio scene to keep the whole setup. The original paired templates are still under **Menu → Physical computing**. Try **HelloLED** to see a circuit and a p5 sketch side by side.
+Save the Studio scene to keep the boards, their sketches and their connections together.
 
 ## Wire a potentiometer to a servo
 
-Open **Physical computing → Motors → Servo · potentiometer position** to see the working circuit. To wire it yourself, start with **PComp → + Uno** and add a potentiometer and a positional servo from **Parts**.
+Open **Menu → Examples → Physical computing → Motors → Servo · potentiometer position** to see the working circuit. To build it yourself, start with an Uno and use **Add a part** twice to place a potentiometer and a positional servo.
 
-Stop the simulation while wiring. Click a terminal, then its destination. Press Escape to cancel a wire. Select a part and open **Properties** from the circuit menu to check its terminals.
+Stop the simulation. Choose **Wire** (W), click the first terminal and then its destination. Repeat for each row below. **Escape** cancels an unfinished wire. To deselect a finished wire, press Escape or click empty space. Right-click **Wire** for routing and cleanup options.
 
 | Uno terminal | Simulated component terminal | Purpose |
 | --- | --- | --- |
@@ -35,7 +37,7 @@ This is a simulation wiring exercise. For a physical servo, check its power requ
 
 ## Run the Arduino sketch
 
-Click **Code** on the PComp toolbar and replace the blink sketch with this code. The prepared example already contains the sketch.
+Select the Uno, open **Code** in the sidebar and replace the blink sketch with this code. The prepared example already contains the sketch.
 
 ```cpp
 #include <Servo.h>
@@ -57,11 +59,11 @@ void loop() {
 }
 ```
 
-Click **Verify** to compile, then ▶ to run. Move the knob in **Inputs**. Look in **Serial** for a pair such as **512,90**. The first number is the A0 reading and the second is the angle in degrees. **Plot** shows both over time.
+Click **Verify** to compile, then ▶ to run. Move the knob in **PComp settings → Inputs**. Look in **Serial** for a pair such as **512,90**. The first number is the A0 reading and the second is the angle in degrees. **Plot** shows both over time.
 
 ## Connect a p5 board
 
-Choose **Connect → New linked p5 board** or select an existing p5 board. On a template circuit, use **Connect boards** in its menu. Put this code in the linked p5 editor. The first line names the two incoming columns in order.
+Choose **Connect → New linked p5 board** or select an existing p5 board. Open **Connect** from the selected Arduino’s Properties or Code panel. Put this code in the linked p5 editor. The first line names the two incoming columns in order.
 
 ```js
 // @receive pot angle
@@ -83,9 +85,9 @@ Use **ams.serial.onLine(fn)** to handle complete lines yourself. To send a line 
 ## Connect and upload over USB
 
 1. Open Studio on localhost or HTTPS in desktop Chrome or Edge. Close other monitors using the port. Choose a matching circuit target for Uno R3, classic Nano or Mega 2560.
-2. Review the code. Set **Circuit menu → USB → Baud rate** to the value in **Serial.begin**. This sketch uses 9600.
-3. Click **USB** and choose the port. This connects to the firmware already on the board. **Verify** compiles without writing to it.
-4. Click **Upload** only when you want to replace the board's firmware. Studio compiles the sketch, releases the monitor, writes and verifies the firmware, then reconnects. Click **Stop** to release the port.
+2. Review the code. Set **Properties → Arduino → Baud rate** to the value in **Serial.begin**. This sketch uses 9600.
+3. Choose **Connect → Connect USB…** and select the port. This connects to the firmware already on the board. **Verify** compiles without writing to it.
+4. In **Code**, click **Upload** only when you want to replace the board's firmware. Studio compiles the sketch, releases the monitor, writes and verifies the firmware, then reconnects. Click **Stop** to release the port.
 
 ## Check a connection
 

@@ -16,11 +16,16 @@ export function handle(R, cores, msg, post) {
     const core = createCore(R, msg.scene);
     cores.set(board, { core, key: msg.scene.key });
     post({ type: 'loaded', board, key: msg.scene.key, moving: core.moving });
+  } else if (msg.type === 'grab') {
+    cores.get(board)?.core.grab(msg.id, msg.point);
+  } else if (msg.type === 'reset') {
+    cores.get(board)?.core.reset();
   } else if (msg.type === 'to') {
     const c = cores.get(board);
     if (!c) return;
+    if (msg.adjust) c.core.adjust(msg.adjust, msg.settle);
     const f = c.core.to(msg.t);
-    post({ type: 'frame', board, seq: msg.seq, key: c.key, n: f.n, t: f.t, poses: f.poses, events: f.events }, [f.poses.buffer]);
+    post({ type: 'frame', board, seq: msg.seq, key: c.key, n: f.n, t: f.t, poses: f.poses, events: f.events, adjusted: f.adjusted }, [f.poses.buffer]);
   } else if (msg.type === 'motor') cores.get(board)?.core.motor(msg.id, msg.speed, msg.torque);
   else if (msg.type === 'impulse') cores.get(board)?.core.impulse(msg.id, msg.v);
   else if (msg.type === 'drop') { cores.get(board)?.core.free(); cores.delete(board); }
@@ -34,9 +39,10 @@ export function createPhysicsHost({ onFrame = () => {}, onLoaded = () => {}, onE
     if (msg.type === 'loaded') onLoaded(msg.board, msg);
     else if (msg.type === 'error') onError(msg.message);
     else if (msg.type === 'frame') {
+      if (busy.get(msg.board) !== msg.seq) return;
       busy.delete(msg.board);
+      if (waiting.has(msg.board)) dispatch(waiting.get(msg.board));
       onFrame(msg.board, msg);
-      if (waiting.has(msg.board)) { const t = waiting.get(msg.board); waiting.delete(msg.board); send({ type: 'to', board: msg.board, t, seq: ++seq }); busy.set(msg.board, true); }
     }
   };
 
@@ -71,14 +77,23 @@ export function createPhysicsHost({ onFrame = () => {}, onLoaded = () => {}, onE
     if (worker) worker.postMessage(msg); else inPage().post(msg);
   };
 
+  const dispatch = msg => {
+    waiting.delete(msg.board);
+    busy.set(msg.board, msg.seq);
+    send(msg);
+  };
+
   return {
     get inWorker() { return Boolean(worker); },
     load(board, scene) { scenes.set(board, scene); busy.delete(board); waiting.delete(board); send({ type: 'load', board, scene }); },
-    to(board, t) {
-      if (busy.get(board)) { waiting.set(board, t); return; }
-      busy.set(board, true);
-      send({ type: 'to', board, t, seq: ++seq });
+    to(board, t, adjust, settle) {
+      const next = { type: 'to', board, t, seq: ++seq, adjust, settle };
+      // A final pose must reach the solver before the pointer spring is removed.
+      if (!settle && busy.has(board)) waiting.set(board, next);
+      else dispatch(next);
     },
+    grab(board, id, point) { send({ type: 'grab', board, id, point }); },
+    reset(board) { busy.delete(board); waiting.delete(board); send({ type: 'reset', board }); },
     motor(board, id, speed, torque) { send({ type: 'motor', board, id, speed, torque }); },
     impulse(board, id, v) { send({ type: 'impulse', board, id, v }); },
     drop(board) { scenes.delete(board); busy.delete(board); waiting.delete(board); send({ type: 'drop', board }); }

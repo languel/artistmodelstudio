@@ -1,4 +1,5 @@
-/** The editable sketches live on their respective Studio boards. The circuit carries the
+import { controllerOf, sketchOf as arduinoSource } from './controller.js';
+/** The Arduino holds its firmware source and linked boards keep their own code. The circuit carries the
  * remaining p5comp data so a return trip also preserves helper files, assets and takes. */
 import { BLINK } from './blink.js';
 import { importPart, isPart } from '../process/parts.js';
@@ -15,7 +16,6 @@ export const targetOf = diagram => {
   return targets.length ? avrKind(targets[0].type) : null;
 };
 // A drawing has its own executable Studio code. Never feed it to the AVR compiler.
-const arduinoSource = board => (board.circuit.layer ? board.circuit.sketch : board.code) || '';
 export function buildInput(board) {
   const { diagram, workbench } = board.circuit;
   const target = targetOf(diagram);
@@ -95,7 +95,10 @@ export function exportProject(doc, board) {
   const { diagram, controls, p5, api, canvas, artifact } = board.circuit;
   const workbench = exportWorkbench(doc, board.circuit);
   const sketch = boardsOf(doc).find(b => b.kind === 'p5' && b.arduinoId === board.id);
-  const data = { version: 2, diagram, controls, workbench, canvas, api, arduino: arduinoSource(board), p5: { ...p5, [api]: sketch?.code || '' } };
+  const portable = structuredClone(diagram);
+  const controller = controllerOf({ diagram: portable });
+  if (controller) delete controller.sketch;
+  const data = { version: 2, diagram: portable, controls, workbench, canvas, api, arduino: arduinoSource(board), p5: { ...p5, [api]: sketch?.code || '' } };
   try { if (matchingFirmware(artifact, buildInput(board))) data.artifact = artifact; }
   catch { /* Preserve unfinished work with no stale firmware. */ }
   return data;
@@ -120,9 +123,12 @@ export function addProject(store, data, title) {
       return board;
     };
     const frame = add('frame', name, 0, 0, width, height, { ground: 'transparent' });
+    const controller = controllerOf(circuit);
+    if (controller) controller.sketch = code;
+    const arduinoPart = controller?.id;
     const arduino = add('arduino', name + ' · circuit', 30, 56, cw, ch, { code, circuit });
-    const p5 = add('p5', name + ' · p5', cw + 70 + (right - pw) / 2, 56, pw, ph, { arduinoId: arduino.id, code: sketch, live: true });
-    add('code', circuit.workbench.arduinoName || 'sketch.ino', 30, ch + 108, cw, 330, { of: arduino.id, codeFontSize: 16 });
+    const p5 = add('p5', name + ' · p5', cw + 70 + (right - pw) / 2, 56, pw, ph, { arduinoId: arduino.id, arduinoPart, code: sketch, live: true });
+    add('code', circuit.workbench.arduinoName || 'sketch.ino', 30, ch + 108, cw, 330, { of: arduino.id, arduinoPart, codeFontSize: 16 });
     add('code', circuit.workbench.p5Name || 'sketch.js', cw + 70, ph + 108, right, ch - ph + 330, { of: p5.id, codeFontSize: 16 });
     materialBoards(doc, circuit);
     return { frame, arduino, p5 };
