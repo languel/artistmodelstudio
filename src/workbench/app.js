@@ -1545,23 +1545,23 @@ export class Workbench {
     this.topbar = h('div', { class: 'wb-topbar' });
     this.zoomIsland = h('div', { class: 'wb-island wb-zoom' });
     this.stageArea.append(this.topbar, this.zoomIsland);
-    if (!this.embed || this.embed.full) {
-      this.toolbarStack = h('div', { class: 'wb-toolbar-stack' });
-      this.stageArea.append(this.toolbarStack);
-      mountPhysicsToolbar(this);
-      mountPcompToolbar(this);
-      mountModularToolbar(this);
-      this.toolbarResize = new ResizeObserver(() => {
-        this.toolbarStack.style.paddingTop = Math.max(60, this.topbar.offsetHeight + 18) + 'px';
-        const { clientWidth, clientHeight } = this.stageArea;
-        for (const bar of this.toolbarStack.children) {
-          if (!bar.offsetWidth || !bar.classList.contains('wb-floating-island')) continue;
-          bar.style.left = Math.max(0, Math.min(bar.offsetLeft, clientWidth - bar.offsetWidth)) + 'px';
-          bar.style.top = Math.max(0, Math.min(bar.offsetTop, clientHeight - bar.offsetHeight)) + 'px';
-        }
-      });
-      for (const el of [this.topbar, this.stageArea, ...this.toolbarStack.children]) this.toolbarResize.observe(el);
-    }
+    this.toolbarStack = h('div', { class: 'wb-toolbar-stack' });
+    this.stageArea.append(this.toolbarStack);
+    mountPhysicsToolbar(this);
+    mountPcompToolbar(this);
+    mountModularToolbar(this);
+    this.toolbarResize = new ResizeObserver(() => {
+      const left = document.documentElement.classList.contains('dock-left');
+      this.toolbarStack.style.paddingTop = left ? '10px' : Math.max(60, this.topbar.offsetHeight + 18) + 'px';
+      this.toolbarStack.style.paddingLeft = left ? (this.topbar.offsetWidth + 16) + 'px' : '';
+      const { clientWidth, clientHeight } = this.stageArea;
+      for (const bar of this.toolbarStack.children) {
+        if (!bar.offsetWidth || !bar.classList.contains('wb-floating-island')) continue;
+        bar.style.left = Math.max(0, Math.min(bar.offsetLeft, clientWidth - bar.offsetWidth)) + 'px';
+        bar.style.top = Math.max(0, Math.min(bar.offsetTop, clientHeight - bar.offsetHeight)) + 'px';
+      }
+    });
+    for (const el of [this.topbar, this.stageArea, ...this.toolbarStack.children]) this.toolbarResize.observe(el);
 
     this.guide = new Guide(this);
     try { if (localStorage.getItem('ams_guide_enabled') === '0') this.guide.enabled = false; } catch { /* ignore */ }

@@ -18,7 +18,7 @@ document.documentElement.classList.add('ams-embed');
 
 // The panels a drawing tool needs: layers (the outliner), properties and boards. `features=a,b` (ids) adds more, if
 // the build has them (the chunky build, AMS_EMBED_FULL=1, has them all).
-const LEAN = ['boards', 'outliner', 'properties'];
+const LEAN = ['boards', 'outliner', 'properties', 'script', 'patch'];
 // The chunky build (AMS_EMBED_FULL=1 npm run build:embed:full) carries every panel and registers them all.
 const FULL = typeof __AMS_EMBED_FULL__ !== 'undefined' && __AMS_EMBED_FULL__;
 const panels = FULL ? null : [...LEAN, ...(q.get('features') || '').split(',').filter(Boolean)];

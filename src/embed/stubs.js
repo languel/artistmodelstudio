@@ -1,7 +1,7 @@
 /**
  * Stands in for the studio's subsystems in the lean embed build (vite.embed.config.js lists which modules map here).
- * The lean editor never uses them: scenes, recording and takes, walkthroughs, sources, gestures, playlists, document
- * and program boards, the assistant's artists, Markdown pages, and the panels for all of these. The classes are inert
+ * The lean editor never uses them: scenes, walkthroughs, sources, gestures, playlists, examples,
+ * the assistant's artists, Markdown pages, and the panels for all of these. The classes are inert
  * objects (every method is a no-op), so the places in the core that mention them keep working.
  */
 
@@ -14,7 +14,7 @@ const nothing = () => {};
 // panels
 export const mountScenes = nothing, mountAssistant = nothing, mountGenerate = nothing, mountDecide = nothing,
   mountDocs = nothing, mountTimeline = nothing, mountSources = nothing, mountGestures = nothing, mountScript = nothing,
-  mountProcess = nothing, mountStages = nothing, mountSettings = nothing, mountShortcuts = nothing, mountCode = nothing,
+  mountProcess = nothing, mountStages = nothing, mountSettings = nothing, mountShortcuts = nothing,
   mountHistory = nothing, mountLog = nothing;
 export const docsTopicList = () => [];
 export class AssetPanel { constructor() { throw new Error('The Assets panel is not part of the lean editor'); } }
@@ -30,7 +30,6 @@ export class Sources { constructor() { return inert({ list: [], entries: () => [
 export class Gestures { constructor() { return inert({ map: new Map(), recent: () => [] }); } }
 export const DEFAULT_GESTURES = [];
 export class Playlists { constructor() { return inert(); } }
-export class BoardFrames { constructor() { return inert({ get: () => undefined, perf: () => '' }); } }
 export const filesOf = () => [];
 export const startDiagnostics = () => () => '';
 export const SOURCE_DEMOS = [];
@@ -58,3 +57,4 @@ export const DOC_SECTIONS = [];
 export const docTopics = () => [];
 export const STREAM_SAMPLES = [];
 export const playerScript = '', takeToHTML = nothing, downloadHTML = nothing, downloadJSON = nothing, downloadProject = nothing, downloadVideo = nothing, videoBlob = nothing;
+export const examplesMenu = nothing;
