@@ -8,7 +8,7 @@
 export const ASSISTANT_ENGINE_KEY = 'ams_assistant_engine';
 const FAV_KEY = 'ams_model_favorites';
 const SETTINGS_KEY = 'ams_assistant_settings';
-export const ENGINE_NAMES = { ollama: 'Ollama', lfm3: 'LFM3-Omni', webgpu: 'In-browser', openrouter: 'OpenRouter', openai: 'OpenAI-compatible', pratt: 'Pratt Institute', gemini: 'Google Gemini', nim: 'NVIDIA NIM', github: 'GitHub Models', agent: 'Agent (MCP)' };
+export const ENGINE_NAMES = { ollama: 'Ollama', pi: 'Pi · LFM3', lfm3: 'LFM3-Omni', webgpu: 'In-browser', openrouter: 'OpenRouter', openai: 'OpenAI-compatible', pratt: 'Pratt Institute', gemini: 'Google Gemini', nim: 'NVIDIA NIM', github: 'GitHub Models', agent: 'Agent (MCP)' };
 
 /** What each engine needs to connect: [label, localStorage key, input type, placeholder]. */
 export const ENGINE_FIELDS = {
@@ -20,6 +20,7 @@ export const ENGINE_FIELDS = {
   nim: [['API key', 'ams_nim_key', 'password', 'nvapi-… (empty: the dev server uses NVIDIA_NIM_API_KEY)']],
   github: [['Token', 'ams_github_key', 'password', 'GitHub token with models:read (empty: the dev server uses GITHUB_TOKEN or gh)']],
   webgpu: [],
+  pi: [],
   lfm3: [],
   agent: []
 };

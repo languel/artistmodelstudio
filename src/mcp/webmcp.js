@@ -6,6 +6,7 @@
  * (MCP) tool schemas for in-browser autonomous agents.
  */
 
+import { registerWebTools } from '../workbench/webTools.js';
 import { evaluateReward } from '../rewards/combine.js';
 import { STUDIO_TOOLS, STUDIO_TOOL_MAP } from './studioTools.js';
 import { normalizeProgram } from '../language/normalize.js';
@@ -946,12 +947,7 @@ export function initWebMCP(studioApp) {
 
   // WebMCP (navigator.modelContext) where the browser supports it.
   try {
-    const mc = navigator.modelContext;
-    if (mc?.provideContext) {
-      mc.provideContext({
-        tools: bridge.listTools().map(t => ({ ...t, execute: async (args) => ({ content: [{ type: 'text', text: JSON.stringify(await bridge.callTool(t.name, args)) }] }) }))
-      });
-    }
+    registerWebTools(navigator.modelContext, bridge.listTools(), (name, args) => bridge.callTool(name, args));
   } catch (err) { console.warn('WebMCP registration failed', err); }
 
   // Dev relay: external MCP clients (src/mcp/mcpServer.js) reach this tab through the

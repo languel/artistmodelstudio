@@ -129,6 +129,7 @@ export function mountSettings(root, app) {
       soundSection(app),
       gridSection(app),
       section('Guide', true,
+        row('Agent controls', check(app.agentControls, v => { app.agentControls = v; }, 'Allow trusted agents to inspect fields and operate controls in this tab, including actions that may use a paid model. Resets on reload.', true)),
         row('Show agents', check(app.guide.enabled, v => { app.guide.enabled = v; ls('ams_guide_enabled', v ? '1' : '0'); }, 'Move a cursor and narrate when an agent or walkthrough acts')),
         row('Pace', selectField([['0', 'Instant'], ['0.5', 'Fast'], ['1', 'Normal'], ['2', 'Slow']], String(app.guide.pace), v => { app.guide.pace = Number(v); ls('ams_guide_pace', v); })),
         row('On playback', selectField([['show', 'Follow the drawing'], ['hide', 'No pointer']], ls('ams_guide_playback') || 'show', v => ls('ams_guide_playback', v)), 'When a take plays: the pointer follows what was done (clicks, strokes as they are drawn), or is left out (to watch the drawing alone, as for a video)'),
@@ -150,8 +151,9 @@ export function mountSettings(root, app) {
   render();
 }
 
-function check(on, onChange, title) {
+function check(on, onChange, title, agentPrivate = false) {
   const c = h('input', { type: 'checkbox', checked: on, title });
+  if (agentPrivate) c.dataset.agentPrivate = '';
   c.addEventListener('change', () => onChange(c.checked));
   return c;
 }

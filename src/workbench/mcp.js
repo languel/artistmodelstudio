@@ -4,6 +4,9 @@
  * (/__ams/*) that src/mcp/mcpServer.js proxies for Claude Code and other clients.
  * Every mutating call is written to the Log in purple.
  */
+import { currentEngine, assistantSettings } from './modelStore.js';
+import { agentTools } from './agentControls.js';
+import { registerWebTools } from './webTools.js';
 import { runScript, runScoreInto, SCRIPT_REFERENCE } from '../process/script.js';
 import { EXERCISES } from '../process/exercises.js';
 import { ROLES, STAGE_KINDS, normalizeElement } from '../process/document.js';
@@ -39,6 +42,20 @@ export function workbenchTools(app) {
   const brushSchema = Object.fromEntries(Object.entries(BRUSHES).map(([id, b]) => [id, { roles: b.roles, doc: b.doc, params: b.params.map(p => ({ key: p.key, min: p.min, max: p.max, default: p.default, doc: p.doc })) }]));
   const png = c => c.toDataURL('image/png');
   return [
+    ...agentTools(app),
+    { name: 'ams_pi', description: 'Delegate a checklist to the local Pi browser agent. Select Pi in Assistant with Studio tools on and enable Agent controls first. Start returns immediately. Poll status or stop.',
+      inputSchema: S({ action: { type: 'string', enum: ['status', 'start', 'stop'] }, tasks: { type: 'array', items: str('One concrete task'), maxItems: 12 } }),
+      run: ({ action = 'status', tasks }) => {
+        const status = () => !app.piRun ? { status: 'idle' } : app.agentControls
+          ? structuredClone(app.piRun) : { status: app.piRun.status, index: app.piRun.index };
+        if (action === 'status') return status();
+        if (action === 'stop') { app.stopPi?.(); return status(); }
+        if (action !== 'start' || !Array.isArray(tasks) || !tasks.length || tasks.length > 12 ||
+          tasks.some(t => typeof t !== 'string' || !t.trim() || /[\r\n]/.test(t) || t.trim().startsWith('!'))) throw Error('Supply 1–12 single-line tasks');
+        if (!app.agentControls || currentEngine() !== 'pi' || !assistantSettings().tools || !app.startPi) throw Error('Enable Agent controls and select Pi with Studio tools in Assistant');
+        app.startPi(tasks.length === 1 ? tasks[0] : tasks.map((t, i) => (i + 1) + '. ' + t).join('\n'));
+        return status();
+      } },
     { name: 'ams_wb_state', description: 'Workbench state: title, artboard, stages (with element counts), active stage, tool, view, selection, reference underlay, shape settings, each tool\'s path.', inputSchema: S(), run: () => ({
       title: doc().title, artboard: doc().artboard,
       boards: boardsOf(doc()).map((b, i) => ({ index: i, id: b.id, title: b.title, x: b.x, y: b.y, width: b.width, height: b.height, marks: marksOf(doc(), b.id).length, main: b.main })),
@@ -73,7 +90,7 @@ export function workbenchTools(app) {
       return f === 'svg' ? { svg: toSVG(one) } : f === 'excalidraw' ? toExcalidraw(one) : f === 'p5' ? { sketch: toP5(one) } : a.board ? one : doc();
     } },
     { name: 'ams_set', description: 'Replace the process document (JSON).', inputSchema: S({ doc: { type: 'object' } }, ['doc']), run: (a) => { app.loadDocument(a.doc, 'agent set'); return { ok: true }; } },
-    { name: 'ams_add', description: 'Add one element: role (point|line|plane|guide|gesture|note; point = a dot, line = an open stroke, plane = a closed shape you can fill; synonyms like dot, stroke, segment, shape, polygon, area, roof, trunk are understood; for a polygon give its corner points in order, or a shape triangle|diamond|pentagon|hexagon with a box), points [[x,y],...], stage id or name (default: active), brush, params, color (stroke), fill, why, text (notes), path (smooth: a curve through the points, round; straight: segments with sharp corners; with 8 or fewer points the default is straight, with more it is smooth). Or a shape instead of points: shape circle | rect | triangle | diamond | pentagon | hexagon | polygon (with sides) with box [x0, y0, x1, y1] (a plane mark; a circle has sides points, 3–64, default 12, round when smooth and a polygon when path is straight; a rectangle has round 0–1, 1 a pill, and is always straight). With board (id or title), points are relative to that board\'s top-left and the mark joins it; without, points are world units and the mark joins the board it lands on (the blackboard outside boards).', inputSchema: S({ role: str('Role'), board: str('Board id or title'), points: { type: 'array' }, stage: str('Stage id or name'), brush: str('Brush id'), params: { type: 'object' }, color: str('Color'), why: str('Reason'), text: str('Note text'), path: str('smooth | straight'), shape: str('circle | rect'), box: { type: 'array' }, repeat: { type: 'object', description: '{count, dx, dy}: add count copies, each moved by dx, dy from the last (a row: dx 300; a column: dy 300)' }, sides: num('Circle sides (default 12)'), round: num('Rectangle roundness 0–1 (default 0)'), by: { type: 'object' } }, []), run: (a) => {
+    { name: 'ams_add', description: 'Add one element: role (point|line|plane|guide|gesture|note; point = a dot, line = an open stroke, plane = a closed shape you can fill; synonyms like dot, stroke, segment, shape, polygon, area, roof, trunk are understood; for a polygon give its corner points in order, or a shape triangle|diamond|pentagon|hexagon with a box), points [[x,y],...], stage id or name (default: active), brush, params, color (stroke), fill, why, text (notes), path (smooth: a curve through the points, round; straight: segments with sharp corners; with 8 or fewer points the default is straight, with more it is smooth). Or a shape instead of points: shape circle | rect | triangle | diamond | pentagon | hexagon | polygon (with sides) with box [x0, y0, x1, y1] (a plane mark; a circle has sides points, 3–64, default 12, round when smooth and a polygon when path is straight; a rectangle has round 0–1, 1 a pill, and is always straight). With board (id or title), points are relative to that board\'s top-left and the mark joins it; without, points are world units and the mark joins the board it lands on (the blackboard outside boards).', inputSchema: S({ role: str('Role'), board: str('Board id or title'), points: { type: 'array' }, stage: str('Stage id or name'), brush: str('Brush id'), params: { type: 'object' }, color: str('Color'), why: str('Reason'), text: str('Note text'), note: { type: 'object', description: 'Note layout: width, size, font, style' }, path: str('smooth | straight'), shape: str('circle | rect'), box: { type: 'array' }, repeat: { type: 'object', description: '{count, dx, dy}: add count copies, each moved by dx, dy from the last (a row: dx 300; a column: dy 300)' }, sides: num('Circle sides (default 12)'), round: num('Rectangle roundness 0–1 (default 0)'), by: { type: 'object' } }, []), run: (a) => {
       const st = doc().stages.find(s => s.id === a.stage || s.name === a.stage) || app.activeStage;
       // Good assumptions beat refusals: a model that says "shape" or leaves the geometry out gets a sensible one (and is told what was assumed).
       let assumed = '';
@@ -105,12 +122,12 @@ export function workbenchTools(app) {
       if (a.points.length < need) throw new Error(`A ${a.role} needs at least ${need} point${need > 1 ? 's' : ''} (you gave ${a.points.length})${a.role === 'line' && a.points.length === 1 ? '. For a single dot use role "point"; for a circle use {shape: "circle", box: [x0, y0, x1, y1]}' : ''}`);
       if (a.points.some(p => !p.slice(0, 2).every(Number.isFinite))) throw new Error('Every point is [x, y] with numbers');
       for (const k of ['color', 'fill']) if (a[k] != null && a[k] !== '') { const hex = toHex(String(a[k])); if (!hex) throw new Error(`${k}: “${a[k]}” is not a color. Use #rrggbb or a name like red, tan, dark blue`); a[k] = hex; }
-      const known = new Set(['role', 'board', 'points', 'stage', 'brush', 'params', 'color', 'why', 'text', 'path', 'shape', 'box', 'sides', 'round', 'by', 'fill', 'narrate', 'repeat', 'point', 'at', 'position']);
+      const known = new Set(['role', 'board', 'points', 'stage', 'brush', 'params', 'color', 'why', 'text', 'note', 'path', 'shape', 'box', 'sides', 'round', 'by', 'fill', 'narrate', 'repeat', 'point', 'at', 'position']);
       const ignored = Object.keys(a).filter(k => !known.has(k));
       const bd = a.board ? findBoard(doc(), a.board) : null;
       if (a.board && !bd) throw new Error(`No board “${a.board}” (ams_board lists them)`);
       const ox = bd?.x || 0, oy = bd?.y || 0;
-      const el = app.store.addElement({ role: a.role, stage: st.id, ...(bd ? { board: bd.main ? undefined : bd.id } : {}), points: a.points.map((p, i) => [p[0] + ox, p[1] + oy, p[2] ?? i * 16, p[3] ?? 0.5]), realize: a.brush ? { brush: a.brush, params: a.params || {} } : undefined, color: a.color, ...(a.fill ? { fill: a.fill } : {}), why: a.why, text: a.text, ...(a.path === 'straight' ? { path: 'straight' } : {}), by: a.by || { kind: 'model', name: 'agent' } }, { by: 'agent' });
+      const el = app.store.addElement({ role: a.role, stage: st.id, ...(bd ? { board: bd.main ? undefined : bd.id } : {}), points: a.points.map((p, i) => [p[0] + ox, p[1] + oy, p[2] ?? i * 16, p[3] ?? 0.5]), realize: a.brush ? { brush: a.brush, params: a.params || {} } : undefined, color: a.color, ...(a.fill ? { fill: a.fill } : {}), why: a.why, text: a.text, ...(a.role === 'note' ? { note: a.note } : {}), ...(a.path === 'straight' ? { path: 'straight' } : {}), by: a.by || { kind: 'model', name: 'agent' } }, { by: 'agent' });
       const ids = [el.id];
       const rep = a.repeat && Number(a.repeat.count) > 1 ? a.repeat : null;
       if (rep) {
@@ -174,7 +191,7 @@ export function workbenchTools(app) {
       const st = doc().stages.find(s => s.id === a.stage || s.name === a.stage) || app.activeStage;
       return app.store.addDecision({ question: a.question, options: a.options || [], chosen: a.chosen, why: a.why || '', stage: st.id, by: { kind: 'model', name: 'agent' } }, { by: 'agent' });
     } },
-    { name: 'ams_view', description: 'View: mode picture|process, upTo stage index (null = all), fit, tool (select | direct | hand | laser | board | point | line | gesture | guide | plane | circle | rect | note | brush | sculpt), cycle (select | line | plane | brush | sculpt: step through that stack, like Shift+V, Shift+1, Shift+2, Shift+B, Shift+S), select ids.', inputSchema: S({ mode: str('picture | process'), upTo: { type: ['number', 'null'] }, fit: { type: 'boolean' }, tool: str(''), cycle: str('select | line | plane | brush | sculpt'), select: { type: 'array', items: { type: 'string' } } }), run: (a) => {
+    { name: 'ams_view', description: 'View: mode picture|process, upTo stage index (null = all), fit, tool (select | direct | hand | manipulate | laser | board | point | line | gesture | guide | plane | circle | rect | note | brush | sculpt), cycle (select | line | plane | brush | sculpt: step through that stack, like Shift+V, Shift+1, Shift+2, Shift+B, Shift+S), select ids.', inputSchema: S({ mode: str('picture | process'), upTo: { type: ['number', 'null'] }, fit: { type: 'boolean' }, tool: str(''), cycle: str('select | line | plane | brush | sculpt'), select: { type: 'array', items: { type: 'string' } } }), run: (a) => {
       if (a.mode) app.setViewMode(a.mode);
       if ('upTo' in a) app.setUpTo(a.upTo === null ? Infinity : a.upTo);
       if (a.fit) app.canvas.fit(60, app.activeBoard);
@@ -317,11 +334,11 @@ export function workbenchTools(app) {
       setTimeout(() => app.startGenerate?.(), 0);
       return { started: true };
     } },
-    { name: 'ams_pending', description: 'If a Generate request is waiting for the Agent engine: the exact system and user prompts a model would get, and the reference image if sent. Answer with ams_answer.', inputSchema: S(), run: () => {
+    { name: 'ams_pending', description: 'Read a pending Assistant, quick command or Generate request. Follow its system format. Reply once with ams_answer using the returned id.', inputSchema: S(), run: () => {
       const a = app.artists.get('agent')?.asking;
-      return a ? { system: a.system, user: a.user, image: a.image || null, waitingSeconds: Math.round((Date.now() - a.t) / 1000) } : null;
+      return a ? { id: a.id, kind: a.kind, expires: a.expires, system: a.system, user: a.user, image: a.image || null, waitingSeconds: Math.round((Date.now() - a.t) / 1000) } : null;
     } },
-    { name: 'ams_answer', description: 'Answer the waiting Generate request with your reply (a score in a ```js block).', inputSchema: S({ text: str('Your reply') }, ['text']), run: (a) => ({ delivered: app.artists.get('agent')?.answer(a.text) || false }) },
+    { name: 'ams_answer', description: 'Reply to ams_pending. Copy its id and supply text in the requested format. Stale or repeated replies are rejected.', inputSchema: S({ id: str('Request id'), text: str('Your reply') }, ['text']), run: a => ({ delivered: app.artists.get('agent')?.answer(a.text, a.id) || false }) },
     { name: 'ams_candidates', description: 'Generated candidates this session (newest first): prompt, engine, model, stages, elements, errors; open one by index.', inputSchema: S({ open: num('Index to open') }), run: (a) => {
       const list = app.candidates || [];
       if (a.open !== undefined && list[a.open]?.doc) app.putScoreDoc(structuredClone(list[a.open].doc), 'open candidate');
@@ -755,16 +772,21 @@ export function initWorkbenchMCP(app) {
     // Names a model is likely to guess, mapped to the real tool (and what they are called with kept as is).
     const COMMANDS = { ams_duplicate: 'edit.duplicate', ams_group: 'edit.group', ams_ungroup: 'edit.ungroup', ams_select_all: 'edit.selectAll', ams_frame: 'view.frameSelection', ams_fit: 'view.fit' };
     const ALIAS = { ams_edit: 'ams_update', ams_modify: 'ams_update', ams_change: 'ams_update', ams_set: 'ams_update', ams_remove: 'ams_delete', ams_create: 'ams_add', ams_draw: 'ams_add', ams_move: 'ams_transform', ams_scale: 'ams_transform', ams_resize: 'ams_transform', ams_rotate: 'ams_transform' };
-    if (!byName[name] && COMMANDS[name]) { args = { id: COMMANDS[name] }; name = 'ams_command'; }
-    else if (!byName[name] && ALIAS[name]) name = ALIAS[name];
-    const t = byName[name];
+    if (!Object.hasOwn(byName, name) && Object.hasOwn(COMMANDS, name)) { args = { id: COMMANDS[name] }; name = 'ams_command'; }
+    else if (!Object.hasOwn(byName, name) && Object.hasOwn(ALIAS, name)) name = ALIAS[name];
+    const t = Object.hasOwn(byName, name) && byName[name];
     if (!t) { const near = Object.keys(byName).filter(n => n.split('_').some(w => w.length > 2 && name.includes(w))).slice(0, 6); throw new Error(`Unknown tool ${name}.${near.length ? ` Did you mean: ${near.join(', ')}?` : ''} ams_add draws, ams_update changes, ams_transform moves or scales, ams_delete removes, ams_command runs things like edit.duplicate`); }
     const { narrate, ...rest } = args || {};
     const g = app.guide;
     app.emit('tool-call', name, rest, { replay, quiet, summary: summarize(name, rest) });
-    const visible = !READ_ONLY.test(name) || rest.open;
+    const inspection = (name === 'ams_physics' && (!rest.action || rest.action === 'state')) ||
+      (name === 'ams_toolbar' && rest.shown === undefined) || (name === 'ams_circuit' && (!rest.action || ['list','inspect'].includes(rest.action))) ||
+      (name === 'ams_body' && !['type','shape','collisionMask'].some(k => k in rest));
+    const visible = !inspection && (!READ_ONLY.test(name) || rest.open);
+    const direct = name === 'ams_act' || name === 'ams_answer' || name === 'ams_pi';
     const tabsBefore = { ...app.docks.state.active };
-    if (visible) {
+    if (name === 'ams_act' && app.agentControls) app.log('Agent → ' + rest.action + ' ' + (rest.id || 'canvas'), 'agent');
+    if (visible && !direct) {
       const brief = JSON.stringify(rest, (k, v) => (typeof v === 'string' && v.length > 60 ? v.slice(0, 57) + '…' : Array.isArray(v) && v.length > 4 ? `[${v.length}]` : v));
       app.log(`Agent → ${name.replace(/^ams_/, '')} ${brief === '{}' ? '' : brief}`, 'agent');
       if (!replay) app.sessions.record(name, args);
@@ -782,7 +804,7 @@ export function initWorkbenchMCP(app) {
     } catch (err) { app.log(`Agent ${name} failed: ${err.message}`, 'error'); throw err; }
     finally {
       // Showing an action may switch dock tabs; keep a conversation (Assistant) in view.
-      for (const [dock, id] of Object.entries(tabsBefore)) if (id === 'assistant' && app.docks.state.active[dock] !== id) { app.docks.state.active[dock] = id; app.docks.render(); }
+      if (!direct) for (const [dock, id] of Object.entries(tabsBefore)) if (id === 'assistant' && app.docks.state.active[dock] !== id) { app.docks.state.active[dock] = id; app.docks.render(); }
     }
   };
   tools.push(
@@ -795,9 +817,13 @@ export function initWorkbenchMCP(app) {
   for (const t of tools.slice(-2)) byName[t.name] = t;
   window.ams = { listTools, callTool, app, diagnostics: minutes => console.log(app.diagnostics?.(minutes)) };
 
-  try {
-    navigator.modelContext?.provideContext?.({ tools: tools.map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema, execute: async a => ({ content: [{ type: 'text', text: JSON.stringify(await callTool(t.name, a)) }] }) })) });
-  } catch { /* WebMCP unavailable */ }
+  window.webmcp = window.ams;
+  window.ams.state = args => callTool('ams_controls', args);
+  window.ams.act = args => callTool('ams_act', args);
+  window.ams.readTurn = () => callTool('ams_pending');
+  window.ams.answerTurn = (id, text) => callTool('ams_answer', { id, text });
+  try { window.ams.webTools = registerWebTools(navigator.modelContext, listTools(), callTool); }
+  catch (error) { console.warn('WebMCP unavailable', error); }
 
   if (!import.meta.env?.DEV) return;
   const tab = Math.random().toString(36).slice(2);

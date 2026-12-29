@@ -173,6 +173,8 @@ export class Workbench {
   constructor(root, opts = {}) {
     this.root = root;
     this.embed = opts.embed || null;
+    this.agentControls = !!(import.meta.env?.DEV && !this.embed &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && new URLSearchParams(location.search).get('agent') === '1');
     this.persist = !this.embed || Boolean(this.embed.persist);
     this.handlers = new Map();
     this.logLines = [];

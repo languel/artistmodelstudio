@@ -963,7 +963,7 @@ export class CanvasView {
       if (e.button === 1 || this.space || (this.getTool() === 'hand' && !this.placeOnce) || (this.previewDoc && !this.overdub)) return this.startPan(e);   // (a take shown is only looked at, unless it is being recorded onto)
       if (e.button !== 0) return;
       if (this.clickPath) { this.clickPathClick(e); return; }
-      c.setPointerCapture(e.pointerId);
+      if (e.isTrusted) c.setPointerCapture(e.pointerId);
       const [sx, sy] = this.local(e);
       const [wx, wy] = this.toWorld(sx, sy);
       // Placing something with one click (a hinge, a weld, a spring's ends: the physics toolbar), whatever the tool.
@@ -1154,7 +1154,7 @@ export class CanvasView {
         target.addEventListener('pointerdown', e => {
           if (e.button !== 0 && e.button !== 1) return;
           e.preventDefault();
-          target.setPointerCapture(e.pointerId);
+          if (e.isTrusted) target.setPointerCapture(e.pointerId);
           if (this.space || e.button === 1) { this.spaceUsed = true; this.startPan(e); return; }
           this.startBoardDrag(e, { ...handle, id: this.selectedBoard });
         });
