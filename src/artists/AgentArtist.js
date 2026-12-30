@@ -66,18 +66,32 @@ export class AgentArtist extends Artist {
    * Workbench: a completion request waits for the agent's answer (ams_pending / ams_answer).
    * The agent sees exactly what a model engine would: system, user, and the image if any.
    */
-  complete({ system, user, image = null, signal } = {}) {
+  complete({ system, user, image = null, signal, kind = 'generate' } = {}) {
+    if (this.asking) return Promise.reject(new Error('An agent request is already waiting. Answer or stop it first.'));
+    if (signal?.aborted) return Promise.reject(new Error('Interrupted while waiting for the agent'));
     return new Promise((resolve, reject) => {
-      this.asking = { system, user, image, resolve, t: Date.now() };
-      signal?.addEventListener('abort', () => { this.asking = null; reject(new Error('Interrupted while waiting for the agent')); });
+      const t = Date.now(), expires = t + 180000;
+      const finish = (fn, outcome) => {
+        if (this.asking !== request) return;
+        this.asking = null;
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', abort);
+        fn(outcome);
+      };
+      const abort = () => finish(reject, new Error('Interrupted while waiting for the agent'));
+      const request = this.asking = { id: crypto.randomUUID(), kind, system, user, image, t, expires,
+        resolve: text => finish(resolve, text) };
+      const timer = setTimeout(() => finish(reject, new Error('The external agent did not answer within three minutes.')), expires - t);
+      signal?.addEventListener('abort', abort, { once: true });
     });
   }
 
-  answer(text) {
-    if (!this.asking) return false;
+  answer(text, id) {
     const a = this.asking;
-    this.asking = null;
-    a.resolve(String(text));
+    if (!a || Date.now() >= a.expires || typeof text !== 'string' || !text.trim()) return false;
+    // Older Generate clients predate request ids.
+    if (a.id !== id && !(id === undefined && a.kind === 'generate')) return false;
+    a.resolve(text);
     return true;
   }
 

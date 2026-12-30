@@ -79,19 +79,20 @@ export function modelSection(app) {
     });
     // LFM3 runs here, so Settings is where it is fetched and tried: load (with the progress), then a test that asks it something and one that has it speak.
     const lfmControls = () => {
+      const pi = engine === 'pi', loadedKey = pi ? 'ams_pi_loaded' : 'ams_lfm3_loaded';
       const bar = h('span', { class: 'wb-lfm-bar' }, h('span', {})), note = h('div', { class: 'wb-small wb-muted wb-lfm-note' });
       const load = h('button', { class: 'wb-btn', type: 'button' }), test = h('button', { class: 'wb-btn', type: 'button', title: 'Ask it one short question and time the answer' }, 'Test'), hear = h('button', { class: 'wb-btn', type: 'button', title: 'Have it say a sentence aloud' }, 'Hear it');
       const fill = f => { bar.firstChild.style.width = `${Math.round((f ?? 0) * 100)}%`; bar.classList.toggle('on', f != null && f < 1); };
       const paint = () => {
-        const ready = artist.ready, was = ls('ams_lfm3_loaded') === '1';
-        load.textContent = ready ? 'Loaded' : was ? 'Load' : 'Download (1.6 GB)'; load.disabled = ready;
-        load.title = ready ? 'The model is loaded in this page' : was ? 'Load the model from this browser\'s copy' : 'Fetch the model once (about 1.6 GB); the browser keeps it';
+        const ready = artist.ready, was = ls(loadedKey) === '1';
+        load.textContent = ready ? 'Loaded' : was ? 'Load' : pi ? 'Download (1.1 GB)' : 'Download (1.6 GB)'; load.disabled = ready;
+        load.title = ready ? 'The model is loaded in this page' : was ? 'Load the model from this browser\'s copy' : 'Fetch the model once for this browser';
         test.disabled = hear.disabled = !ready; fill(ready ? 1 : null);
         note.textContent = ready ? `Ready${artist.deviceInfo?.description ? ` on ${artist.deviceInfo.description}` : ''}.` : was ? 'Not loaded in this page yet.' : 'Not downloaded yet.';
       };
       load.onclick = async () => {
         load.disabled = true; note.className = 'wb-small wb-muted wb-lfm-note';
-        try { await artist.ensureLoaded((text, f) => { note.textContent = text; fill(f); }); ls('ams_lfm3_loaded', '1'); paint(); refresh(); }
+        try { await artist.ensureLoaded((text, f) => { note.textContent = text; fill(f); }); ls(loadedKey, '1'); paint(); refresh(); }
         catch (err) { load.disabled = false; fill(null); note.textContent = err.message; note.classList.add('error'); }
       };
       test.onclick = async () => {
@@ -114,7 +115,7 @@ export function modelSection(app) {
         hear.disabled = false;
       };
       paint();
-      return h('div', { class: 'wb-row wb-lfm' }, h('span', { class: 'wb-row-label' }), h('div', { class: 'wb-lfm-ctl' }, h('div', { class: 'wb-lfm-buttons' }, load, test, hear), bar, note));
+      return h('div', { class: 'wb-row wb-lfm' }, h('span', { class: 'wb-row-label' }), h('div', { class: 'wb-lfm-ctl' }, h('div', { class: 'wb-lfm-buttons' }, load, test, pi ? null : hear), bar, note));
     };
     // The Code model: which engine and model write board code (a program, not a conversation). Bigger is better here: a 9B coder
     // reproduced the lessons 14/14, a 2B model 9/14. Unset, the assistant's own model writes it.
@@ -156,15 +157,15 @@ export function modelSection(app) {
     body.replaceChildren(
       row('Engine', selectField(ENGINES.filter(([id]) => id in ENGINE_NAMES), engine, v => { engine = v; tag = ''; favOnly = false; setEngine(v); build(); }, 'What the assistant talks to')),
       ...fields,
-      engine === 'webgpu' || engine === 'lfm3' ? h('div', { class: 'wb-row wb-small wb-muted wb-model-note' }, 'Runs in this browser on your GPU; the first use downloads the model.') : null,
+      engine === 'webgpu' || engine === 'lfm3' || engine === 'pi' ? h('div', { class: 'wb-row wb-small wb-muted wb-model-note' }, 'Runs in this browser on your GPU; the first use downloads the model.') : null,
       engine === 'agent' ? h('div', { class: 'wb-row wb-small wb-muted wb-model-note' }, 'An external agent answers over MCP (ams_pending → ams_answer); there is no model to pick.') : null,
       engine !== 'agent' ? row('Model', h('span', { class: 'wb-model-ctl' }, h('span', { class: 'wb-combo' }, input, list), star, reload)) : null,
-      engine === 'lfm3' ? lfmControls() : null,
+      engine === 'lfm3' || engine === 'pi' ? lfmControls() : null,
       engine === 'openrouter' ? row('Show', selectField([['', 'All'], ['free', 'Free'], ['image', 'Image input']], tag, v => { tag = v; paint(); }, 'Narrow the OpenRouter list')) : null,
       engine === 'openrouter' ? row('Paid models', (() => { const c = h('input', { type: 'checkbox', checked: allowPaid(), title: 'Off: only free models (:free) are listed and used, and a paid one chosen before waits. On: the paid models appear too, and they cost money' }); c.addEventListener('change', () => { setAllowPaid(c.checked); artist?.fetchModels?.(true).catch(() => {}); refresh(); build(); }); return c; })(), 'Off by default: only free models') : null,
       h('div', { class: 'wb-row wb-model-status' }, h('span', { class: 'wb-row-label' }), status),
       ...codeRows(),
-      h('div', { class: 'wb-sub', title: engine === 'agent' ? 'Not used with an external agent: it chooses how to ask for itself' : 'How the Assistant panel asks the model (the quick / field has its own temperature, below)' }, 'Asking'),
+      h('div', { class: 'wb-sub', title: 'How the Assistant panel asks the model (the quick / field has its own temperature, below)' }, 'Asking'),
       row('Temperature', tempField('temperature', 'chat', 'Lower: steadier. Higher: more varied')),
       row('Steps', numberField({ value: a.rounds, min: 1, max: 12, step: 1, def: 6, title: 'How many times it may act, look at the results and act again for one message', onChange: v => setAssistantSettings({ rounds: Math.round(v) }) })),
       row('Remember', numberField({ value: a.history, min: 2, max: 40, step: 1, def: 12, title: 'How many earlier messages go back to the model each time', onChange: v => setAssistantSettings({ history: Math.round(v) }) })),
@@ -177,8 +178,6 @@ export function modelSection(app) {
       row('Tool details', (() => { const c = h('input', { type: 'checkbox', checked: a.traces, title: 'For debugging: show each tool call and its result under every reply in the Assistant. Off, replies show only the words (the calls are always in the request log)' }); c.addEventListener('change', () => { setAssistantSettings({ traces: c.checked }); }); return c; })()),
       row('Studio tools', (() => { const c = h('input', { type: 'checkbox', checked: a.tools, title: 'Let it draw and change the studio through its tools. Off: it only talks' }); c.addEventListener('change', () => setAssistantSettings({ tools: c.checked })); return c; })())
     );
-    // With an external agent none of these apply (it asks for itself): dimmed, and the controls off.
-    if (engine === 'agent') { const at = [...body.children].findIndex(c => c.classList?.contains('wb-sub') && c.textContent === 'Asking'); [...body.children].slice(at).forEach(c => { c.style.opacity = '0.4'; c.title = 'Not used with an external agent: it chooses how to ask for itself'; c.querySelectorAll('input,select,button').forEach(x => { x.disabled = true; }); }); }
     showCurrent();
     refresh();
   };

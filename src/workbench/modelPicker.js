@@ -9,7 +9,7 @@ import { llmEnv } from '../artists/OpenAICompatibleArtist.js';
 import { favorites, toggleFavorite, isFavorite } from './modelStore.js';
 
 export const ENGINES = [
-  ['ollama', 'Ollama (local)'], ['lfm3', 'LFM3-Omni (this browser)'], ['webgpu', 'In-browser (WebGPU)'], ['openrouter', 'OpenRouter'],
+  ['ollama', 'Ollama (local)'], ['pi', 'Pi · LFM3-1.7B (this browser)'], ['lfm3', 'LFM3-Omni (this browser)'], ['webgpu', 'In-browser (WebGPU)'], ['openrouter', 'OpenRouter'],
   ['openai', 'OpenAI-compatible'], ['pratt', 'Pratt Institute'], ['gemini', 'Google Gemini'], ['nim', 'NVIDIA NIM'], ['github', 'GitHub Models'], ['agent', 'Agent (MCP)']
 ];
 export const MODEL_KEYS = { openrouter: 'ams_openrouter_model', openai: 'ams_openai_model', pratt: 'ams_pratt_model', gemini: 'ams_gemini_model', nim: 'ams_nim_model', github: 'ams_github_model', ollama: 'ams_ollama_model', webgpu: 'ams_webgpu_model', lfm3: 'ams_lfm3_model' };
@@ -48,7 +48,7 @@ async function loadEngineModels(engineId, artist) {
       ]
     };
   }
-  if (engineId === 'lfm3') {
+  if (engineId === 'lfm3' || engineId === 'pi') {
     const gpu = Boolean(navigator.gpu), models = artist.getAvailableModels?.() || [];
     return { ready: gpu, status: !gpu ? 'WebGPU unavailable in this browser' : artist.ready ? 'loaded' : 'not loaded yet: the first use downloads the model (kept by the browser)', groups: [['Models', models.map(m => ({ id: m.id, name: m.name || m.id }))]] };
   }

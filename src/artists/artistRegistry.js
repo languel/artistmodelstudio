@@ -12,6 +12,7 @@ import { OpenAICompatibleArtist } from './OpenAICompatibleArtist.js';
 import { TrainedModelArtist } from './TrainedModelArtist.js';
 import { ReferenceFitterArtist } from './ReferenceFitterArtist.js';
 import { DistilledArtist } from './DistilledArtist.js';
+import { PiArtist } from './PiArtist.js';
 import { AgentArtist } from './AgentArtist.js';
 import { Lfm3WebGPUArtist } from './Lfm3WebGPUArtist.js';
 import { PROVIDERS, providerModels } from './providers.js';
@@ -40,6 +41,7 @@ export class ArtistRegistry {
     this.register(trained);
     this.register(distilled);
     this.register(new AgentArtist());
+    this.register(new PiArtist());
 
     // Default to mock for instant reliability, user or settings can switch
     this.activeId = 'mock';

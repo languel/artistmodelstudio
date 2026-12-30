@@ -1,20 +1,55 @@
 # Driving the studio from an agent (MCP / WebMCP)
 
-Everything a user can do in the studio is also an MCP tool: engines and models, generating, candidate buttons, render options, references, continuous mode, recording, and assets. Agents can drive the app like a user, or act as the engine themselves.
+Artmost exposes the current workbench tool catalog through the browser and a local MCP relay. Call `ams.listTools()` to see the tools available in the open editor.
+
+## Delegate work in Artmost
+
+In the Assistant model menu, select **Engine → Pi · LFM3**. The first use downloads the tuned `languel/LFM3-1.7B-pi-GGUF` weights (about 1.1 GB). Inference runs on WebGPU. Settings → Model also has Download and Test. The text model reads document and tool results. Review slide content and visual composition before presenting.
+
+One message can include several numbered tasks. Use Shift+Enter between lines. A shared introduction applies to every task. Each gets the configured Steps budget, up to 12 tasks per message. Stop cancels further actions and leaves completed edits in place. Use Undo to revise them.
+
+```text
+1. Draw a blue circle at the left and an orange rectangle at the right.
+2. Create a slide titled "Contrast". Explain why warm colors stand out against cool colors in one sentence. Draw a red circle in the center.
+3. Create a slide titled "Balance". Give the learner an exercise in comparing visual weight. Draw a green square on the left and a purple circle on the right.
+```
+
+With **Studio tools** enabled, Pi calls native tools, reads results and can retry errors. It checks board and mark counts between tasks. These counts show what was edited, not whether the result meets the brief. The quick field also supports Pi. To use local weights in development, set `VITE_AMS_PI_URL` to a CORS-enabled folder serving `LFM3-1.7B-pi-Q4_K_M.gguf` before starting Vite.
+
+For an external agent, select **Agent (MCP)** instead. Read `ams_pending` and pass its id and response text to `ams_answer` once. Chat, quick commands and Generate share one active request. Follow the format in the returned system prompt. In tool-enabled Chat, return JSON with say, actions and done. Set done to false to receive results in the next request. Stop and the three-minute timeout invalidate the id. An external client must service the requests.
+
+### Browser controls
+
+Enable **Settings → Guide → Agent controls** for this tab, or open the loopback development URL with `?agent=1`. This option gates generic UI operations and Pi delegation. Existing document and simulation tools remain available. Use a trusted client and a dedicated tab. Fields and actions may expose private text or invoke configured models. Password and file input values are excluded. Browser permissions, OS dialogs, trusted input and controls inside other frames require separate interaction.
+
+- `ams_controls {query, offset, limit}` inspects controls. Call `ams_act {action, id}` with click, hover, context, focus, key or set. Reinspect after UI changes. Use gesture with board-local points to click or drag on the canvas.
+- `ams_toolbar` toggles physics, pcomp and modular. `ams_body` assigns physical roles and collision masks. `ams_physics` exposes simulation settings, joint placement, playback, stepping and worker frame state.
+- `ams_circuit` creates, inspects, edits and simulates projects. Use the returned circuit board id for sketch, run and stop.
+- `ams_pi {action:"start", tasks:[...]}` submits a checklist when Pi and Studio tools are selected. Poll with action status or interrupt with stop. The originating agent should verify the result with `ams_wb_state`, `ams_get` or `ams_snapshot`.
+- Browser shortcuts are `await ams.state({query})`, `await ams.act(args)`, `await ams.readTurn()` and `await ams.answerTurn(id, text)`. WebMCP registers each tool individually where available, falling back to provideContext.
+
+```js
+await ams.callTool('ams_physics', {action:'enable', clock:'free'})
+await ams.callTool('ams_physics', {action:'place', joint:'rope'})
+await ams.act({action:'gesture', points:[[200,200],[350,350],[500,500]]})
+await ams.callTool('ams_physics', {action:'step', frames:10})
+```
+
+Run `node scripts/check-agents.mjs http://127.0.0.1:3017/` against a dedicated local development server to exercise Chrome and stdio MCP. The test uses a disposable profile and a scripted external reply. It does not download Pi.
 
 ## Three ways in
 
 | Where the agent runs | How | Notes |
 |---|---|---|
-| Inside the page (DevTools, an in-page agent, the Claude browser pane) | `await ams.callTool('ams_get_state')`, `ams.listTools()` | `window.ams` / `window.webmcp` |
+| Inside the page (DevTools, an in-page agent, the Claude browser pane) | `await ams.callTool('ams_wb_state')`, `ams.listTools()` | `window.ams` / `window.webmcp` |
 | A browser with WebMCP (`navigator.modelContext`) | registered automatically | same tools |
 | Claude Code or any MCP client | stdio server `src/mcp/mcpServer.js` (`npm run mcp`; `.mcp.json` registers it as `ams`) | relays to the newest open studio tab through the dev server |
 
-The relay is dev-only. `vite.config.js` serves `/__ams/tabs`, `/__ams/tools` and `POST /__ams/call {name, args}`. The page connects over Vite's websocket, so start it with `npm run dev` (port 3017 via `.claude/launch.json`) and keep one tab open. `AMS_STUDIO_URL` points the stdio server elsewhere. With no tab open, only the older offline tools work. `ams_studio_status` shows which tabs are connected.
+The relay is dev-only. `vite.config.js` serves `/__ams/tabs`, `/__ams/tools` and `POST /__ams/call {name, args}`. The page connects by HTTP long polling. Start it with `npm run dev -- --host 127.0.0.1 --port 3017 --strictPort` and keep one tab open. `AMS_STUDIO_URL` points the stdio server elsewhere. With no tab open, only the older offline tools work. `ams_studio_status` shows which tabs are connected.
 
 Image results (data URLs) come back as MCP image content, so an agent can see what it made.
 
-## Tools
+## Classic editor tools
 
 **State and UI**
 - `ams_get_state` returns everything on screen: engine, model, medium, canvas, render options, tab, candidates, continuous mode, reference and assets folder.
@@ -83,7 +118,7 @@ Three tools drive the camera system (details in [films.md](films.md) and [camera
 
 For a recording turned into a shorter film: `ams_timeline {action: "open"}` the take, `{action: "summary"}` for a first cut, then `ams_camera` for shots and a vertical camera, `ams_keys` for curves, `ams_camera {action: "render"}` for the MP4. The slash command `/film <name> [render]` does the same for the films that exist.
 
-## The agent as engine
+## The agent as engine in Classic
 
 Engine **Agent (MCP)** makes the agent the model.
 1. `ams_agent_brief {prompt, parent?, feedback?}` returns what an in-app engine would be told: system prompt, a user prompt per candidate with its variation directive, the medium's coordinate system, and the parent program.
