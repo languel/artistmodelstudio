@@ -106,7 +106,7 @@ export function showCard(L) {
     const choice=L.voice?L.voiceName:'off';
     const voice=pick({...voices,[choice]:r.voiceStatus || voices[choice]},choice,name=>L.chooseVoice(name),'Lesson voice');
     voice.dataset.lessonVoice='';
-    voice.title='Scribe and Delia use Phonon (44 MB for new lines). Kokoro downloads about 90 MB. System uses browser speech.';
+    voice.title='Scribe and Delia use Phonon (44 MB for new lines). Kokoro downloads about 90 MB. System uses on-device English voices only.';
     voice.disabled=!s?.say;
     const back = button('Back','back',{disabled:r.busy || !!r.turn || !r.saved.has(r.i-1)});
     const next = button(r.i + 1 >= r.wt.steps.length ? 'Done' : practice && !r.result?.pass && !s.required ? 'Skip' : 'Next','next',{ disabled:r.busy || !!r.turn,primary:!!r.result?.pass || !!r.waiting && !practice });

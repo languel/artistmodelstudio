@@ -8,7 +8,7 @@ Open **Learn** in the [hosted studio](https://languel.github.io/artistmodelstudi
 
 ## Lesson voices
 
-The voice menu beside the playback controls remembers your choice. Speech starts off. **Scribe** uses Zmaiovo’s Phonon 31M narrator recipe, 60% Hugh and 40% Vyrmathrax the Ancient. The two introductory tours ship with 25 short MP3 clips. Scribe reads other lines locally with Phonon on WebGPU or the CPU. **Delia** uses the same model. The initial model download is about 44 MB. **Kokoro** uses the studio’s configured Kokoro voice (Heart by default, about 90 MB). **System** uses the browser’s speech engine. If a neural voice fails to load, the menu shows the fallback during playback. Instant pace skips speech.
+The voice menu beside the playback controls remembers your choice. Speech starts off. **Scribe** uses Zmaiovo’s Phonon 31M narrator recipe, 60% Hugh and 40% Vyrmathrax the Ancient. The two introductory tours ship with 25 short MP3 clips. Scribe reads other lines locally with Phonon on WebGPU or the CPU. **Delia** uses the same model. The initial model download is about 44 MB. **Kokoro** uses the studio’s configured Kokoro voice (Heart by default, about 90 MB). **System** uses a local English voice reported by the browser. If neural speech fails, the same local-only rule applies. Without a local voice, captions continue silently. Instant pace skips speech.
 
 See the [voice credits and licensing notes](../public/learn-voice/credits.txt) for the bundled clips and optional models.
 

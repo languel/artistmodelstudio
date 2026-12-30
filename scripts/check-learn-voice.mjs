@@ -53,6 +53,25 @@ try {
     await act('restore');
     console.log(id, info.steps, 'clips played');
   }
+  // A browser with only an online voice must stay silent, even on explicit System selection.
+  await page.evaluate(() => {
+    window.onlineCalls = 0;
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: {
+        getVoices: () => [{ name: 'Online English', lang: 'en-US', localService: false }],
+        speak: () => {
+          window.onlineCalls++;
+        },
+        cancel: () => {}
+      }
+    });
+  });
+  await act('start', { id: 'flight', manual: true, mode: 'show', pace: 1 });
+  await page.select('[data-lesson-voice]', 'system');
+  assert.deepEqual(await page.evaluate(() => [window.onlineCalls, !!ams.app.walkthroughs.run.speaking]), [0, false]);
+  await act('stop');
+  await act('restore');
   assert.equal(clips.size, 25);
   assert.deepEqual(models, []);
   assert.deepEqual(errors, []);

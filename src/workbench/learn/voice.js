@@ -92,14 +92,17 @@ export class LessonVoice {
     };
     const system = () => {
       clearTimeout(timer);
-      if (!window.speechSynthesis) {
+      // An unset utterance voice lets the browser pick a remote synthesizer.
+      const local = window.speechSynthesis?.getVoices().filter((v) => v.localService && /^en(-|$)/i.test(v.lang)) || [];
+      const selected = local.find((v) => /Serena|Samantha/.test(v.name)) || local[0];
+      if (!selected) {
+        this.app.log('No on-device English voice available. Choose Scribe or Delia.');
         queueMicrotask(finish);
         return;
       }
       utter = new SpeechSynthesisUtterance(text);
-      const local = speechSynthesis.getVoices().filter((v) => v.localService && v.lang.startsWith('en'));
-      utter.voice = local.find((v) => /Serena|Samantha/.test(v.name)) || local[0] || null;
-      utter.lang = utter.voice?.lang || 'en-US';
+      utter.voice = selected;
+      utter.lang = selected.lang;
       utter.onend = utter.onerror = finish;
       update(utter.voice?.name || 'System');
       speechSynthesis.speak(utter);
