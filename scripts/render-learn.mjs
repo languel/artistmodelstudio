@@ -1,4 +1,4 @@
-// Capture the live lesson viewport. No provider calls or user data. Requires Chrome, macOS say, ffmpeg + ffprobe.
+// Capture the live lesson viewport. No provider calls or user data. Requires Chrome, ffmpeg + ffprobe. Optional AMS_VOICE uses macOS say.
 import {mkdtempSync,mkdirSync,existsSync,writeFileSync,rmSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
@@ -10,7 +10,7 @@ const url=process.env.AMS_STUDIO_URL||'http://127.0.0.1:3187/';
 const ids=process.argv.slice(2);
 const out=resolve(process.env.AMS_REPORT||'exports/learn');
 mkdirSync(out,{recursive:true});
-const voice=process.env.AMS_VOICE||'Serena (Premium)';
+const voice=process.env.AMS_VOICE||'Scribe';
 const ms=path=>Math.round(1000*Number(execFileSync('ffprobe',['-v','error','-show_entries','format=duration','-of','default=nw=1:nk=1',path],{encoding:'utf8'})));
 const timestamp=m=>new Date(Math.max(0,Math.round(m))).toISOString().slice(11,23);
 const chrome=process.env.CHROME||['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome','/usr/bin/google-chrome','/usr/bin/chromium'].find(existsSync);
@@ -27,7 +27,16 @@ try {
     await page.waitForFunction(()=>window.ams?.app.walkthroughs);
     await page.evaluate(async()=>{await ams.app.walkthroughs.ready;await document.fonts.ready;});
     const wt=await act('get',{id});
+    const keys=await page.evaluate(async steps=>{
+      const {lineKey}=await import('/src/workbench/learn/voice.js');
+      return steps.map(s=>lineKey(s.say));
+    },wt.steps);
     const cues=wt.steps.map(({say},i)=>{
+      if(voice==='Scribe'){
+        const path=resolve('public/learn-voice',keys[i]+'.mp3');
+        if(!existsSync(path))throw Error('Generate the Scribe clips with node scripts/render-learn-voice.mjs first.');
+        return {say,path,duration:ms(path)};
+      }
       const path=join(work,'narration-'+i+'.aiff');
       execFileSync('say',['-v',voice,'-r',process.env.AMS_WPM||'158','-o',path,say.replace(/\bAI\b/g,'A I')]);
       return {say,path,duration:ms(path)};

@@ -62,3 +62,4 @@
 .wb-task-example .learn-copy { color:var(--wb-muted); font-size:11px; }
 .wb-task-preset { max-height:110px; overflow:auto; overflow-wrap:anywhere; font-size:11px; }
 .wb-task summary { cursor:pointer; }
+.learn-card [data-lesson-voice] { flex:0 1 auto; width:auto; max-width:110px; font-size:11px; }

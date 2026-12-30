@@ -110,8 +110,8 @@ export class Narrator {
   }
 
   /** The clip for a line: from memory, from Assets, or made now. → { buffer, duration, hash } */
-  async clip(shown, { voice = this.voice, speed = this.speed, folder = 'Narration', onProgress } = {}) {
-    const lfm = this.engine === 'lfm3', modelId = lfm ? 'LFM3-Omni' : KOKORO, vname = lfm ? this.lfmVoice : voice;
+  async clip(shown, { engine = this.engine, voice = this.voice, speed = this.speed, folder = 'Narration', onProgress } = {}) {
+    const lfm = engine === 'lfm3', modelId = lfm ? 'LFM3-Omni' : KOKORO, vname = lfm ? this.lfmVoice : voice;
     // (LFM3 reads plain words: a [word](/ipa/) pronunciation mark keeps the word and drops the sounds)
     const text = lfm ? shown.replace(/\[([^\]]+)\]\(\/[^/]+\/\)/g, '$1') : pronounce(shown), hash = clipHash(modelId, vname, speed, text), ctx = this.audio();
     const mem = this.buffers.get(hash);

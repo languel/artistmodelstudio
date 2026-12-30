@@ -1,3 +1,4 @@
+import { LessonVoice, voices } from './voice.js';
 import { createDocument } from '../../process/document.js';
 import { slidesOf } from '../../process/boards.js';
 import { buildLesson } from '../lessons.js';
@@ -69,6 +70,9 @@ export class LessonSession {
     this.trace = read(TRACE);
     this.roles = { teacher: 'human', student: 'human' };
     this.voice = read('ams.lesson.voice', false);
+    this.voiceName = read('ams.lesson.speaker','scribe');
+    if (!Object.hasOwn(voices,this.voiceName) || this.voiceName==='off') this.voiceName='scribe';
+    this.reader = new LessonVoice(app);
   }
   initialize() {
     this.app.on('command', id => { if (this.run?.attempt) this.run.attempt.commands.push(id); });
@@ -107,7 +111,7 @@ export class LessonSession {
       instruction: s?.say, choices: s?.choices, target: s?.target, check: s?.check?.kind === 'answer' ? { kind: 'answer' } : s?.check,
       feedback: r.message, error: r.error, result: r.result, submission: r.attempt?.submission, review:r.attempt?.review,
       revision: this.app.store.rev, attempt: r.attempt?.id, turn:r.turn, guided:r.mode!=='show',
-      help: r.attempt?.help, pace: this.app.guide.pace, voice: this.voice };
+      help: r.attempt?.help, pace: this.app.guide.pace, voice: this.voice, speaker:this.voiceName, speaking:r.voiceStatus };
   }
   setRoles({ teacher = this.roles.teacher, student = this.roles.student }) {
     if (![teacher, student].every(role => ROLES.includes(role))) throw Error('Choose human or ai.');
@@ -306,28 +310,42 @@ export class LessonSession {
   cancelTimer() {
     if (!this.run) return;
     clearTimeout(this.run.timer);
-    if (this.run.speaking) window.speechSynthesis?.cancel();
-    this.run.speaking = null;
+    this.stopVoice();
+  }
+  stopVoice() {
+    const r=this.run;
+    r.speaking?.stop();
+    r.speaking=null;
+    r.voiceStatus='';
+  }
+  chooseVoice(name) {
+    this.stopVoice();
+    this.voice=name!=='off';
+    if(this.voice)this.voiceName=name;
+    write('ams.lesson.voice',this.voice);
+    write('ams.lesson.speaker',this.voiceName);
+    this.showCard();
+    if(this.voice)this.speak(this.step?.say);
   }
   speak(text) {
-    const r = this.run;
-    if (!this.voice || !text || !this.app.guide.pace || !window.speechSynthesis) return;
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = 'en-US';
-    const voices = speechSynthesis.getVoices().filter(v => v.localService && v.lang.startsWith('en'));
-    if (voices.length) utter.voice = voices.find(v => /Serena|Samantha/.test(v.name)) || voices[0];
-    r.speaking = utter;
-    utter.onend = utter.onerror = () => { if (r.speaking === utter) r.speaking = null; };
-    speechSynthesis.speak(utter);
-    setTimeout(utter.onend, Math.max(12000, text.length * 150));
+    const r=this.run;
+    if(!this.voice || !text || !this.app.guide.pace)return;
+    const update=status=>{
+      r.voiceStatus=status;
+      const el=this.app.guide.controls.querySelector('[data-lesson-voice] option:checked');
+      if(el)el.textContent=status || voices[this.voiceName];
+    };
+    r.speaking=this.reader.play(text,this.voiceName,r.paused,update,()=>{
+      if(this.run===r){r.speaking=null;update('');}
+    });
   }
   pause(on) {
     const r = this.run;
     if (!r || r.finished || r.paused === on) return;
     r.paused = on;
     if (this.app.script.run?.lesson) this.app.script.run.paused = on;
-    if (on) { r.pausedAt=performance.now();clearTimeout(r.timer); if (r.speaking) window.speechSynthesis.pause(); }
-    else { if (r.pausedAt) r.stepStart+=performance.now()-r.pausedAt; if (r.speaking) window.speechSynthesis.resume(); this.tick(); }
+    if (on) { r.pausedAt=performance.now();clearTimeout(r.timer); r.speaking?.pause(true); }
+    else { if (r.pausedAt) r.stepStart+=performance.now()-r.pausedAt; r.speaking?.pause(false); this.tick(); }
     this.note(on ? 'pause' : 'resume');
     this.showCard();
   }

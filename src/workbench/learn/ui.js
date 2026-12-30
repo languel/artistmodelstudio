@@ -1,3 +1,4 @@
+import { voices } from './voice.js';
 import { h } from '../ui.js';
 import { icon } from '../icons.js';
 import { modelChooser } from '../modelChooser.js';
@@ -102,13 +103,11 @@ export function showCard(L) {
       actions.push(btn('Tutor', () => L.open('tutor'), { id:'tutor',title:'Ask for help or give feedback' }));
       nodes.push(row(...actions));
     }
-    const voice = btn(L.voice ? 'Voice on' : 'Voice', () => {
-      L.voice = !L.voice;
-      try { localStorage.setItem('ams.lesson.voice',JSON.stringify(L.voice)); } catch {}
-      if (L.voice) L.speak(s.say);
-      else if (r.speaking) { speechSynthesis.cancel(); r.speaking = null; }
-      L.showCard();
-    }, { title: 'Read steps aloud', disabled: !window.speechSynthesis });
+    const choice=L.voice?L.voiceName:'off';
+    const voice=pick({...voices,[choice]:r.voiceStatus || voices[choice]},choice,name=>L.chooseVoice(name),'Lesson voice');
+    voice.dataset.lessonVoice='';
+    voice.title='Scribe and Delia use Phonon (44 MB for new lines). Kokoro downloads about 90 MB. System uses browser speech.';
+    voice.disabled=!s?.say;
     const back = button('Back','back',{disabled:r.busy || !!r.turn || !r.saved.has(r.i-1)});
     const next = button(r.i + 1 >= r.wt.steps.length ? 'Done' : practice && !r.result?.pass && !s.required ? 'Skip' : 'Next','next',{ disabled:r.busy || !!r.turn,primary:!!r.result?.pass || !!r.waiting && !practice });
     nodes.push(row(back, button('Replay','replay',{disabled:r.busy || !!r.turn || !r.saved.has(r.i)}),

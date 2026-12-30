@@ -117,7 +117,7 @@ const flight = {
   id:'flight',title:'A flock from two lines', paper,
   summary:'About two minutes · Draw two birds, correct a prediction and carry their rhythm into the water.',
   steps:[
-    { say:'What can a machine learn from just two strokes? This shore is made of editable marks. We’ll teach it how a flock recedes into the distance.',run:({app})=>{ shore(app);fitPaper(app); } },
+    { say:'What can a machine learn from just two strokes? This shore is made of editable marks. We’ll teach it how a flock flies into the distance.',run:({app})=>{ shore(app);fitPaper(app); } },
     { say:'Choose Line. We’ll draw both wings without lifting the pen. Where the wings meet, let the line dip.', actions:[{kind:'tool',id:'line'}],check:{kind:'tool',value:'line'},hint:'Press 1 or choose the curved line in the toolbar.' },
     { say:'Draw the first bird in the open sky, to the right of the sun. Leave room on the right for the rest of the flock.', actions:[first],required:true,leave:remember('first'),check:lineCheck,hint:'Drag a shallow letter M in one continuous stroke. Show me will draw one and give the page back.' },
     { say:'Select the bird. Its timing, pressure and brush belong to the stroke. The same path can be drawn many ways.',run:({app,state})=>{ app.selectIds([state.first]); app.docks.open('properties'); fitPaper(app); },target:'panel:properties',click:false },

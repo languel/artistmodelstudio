@@ -6,6 +6,21 @@ Start the full studio with `npm run dev`. Open **Learn** or use the links below 
 - [A flock from two lines](http://127.0.0.1:3187/?learn=flight) fits a spacing and scale rule to two examples. Watch the red prediction, then [try it](http://127.0.0.1:3187/?learn=flight&mode=guide) and choose Accept, Lower or Reject. The same rule transfers to a wave.
 - [Which end is higher?](http://127.0.0.1:3187/?learn=rising-line&mode=guide) is a short paired exercise. The segment check measures endpoints and deviation in board units. A smaller y is higher.
 
+## Lesson voices
+
+The voice menu beside the playback controls remembers your choice. Speech starts off. **Scribe** uses Zmaiovo’s Phonon 31M narrator recipe, 60% Hugh and 40% Vyrmathrax the Ancient. The two introductory tours ship with 25 short MP3 clips. Scribe reads other lines locally with Phonon on WebGPU or the CPU. **Delia** uses the same model. The initial model download is about 44 MB. **Kokoro** uses the studio’s configured Kokoro voice (Heart by default, about 90 MB). **System** uses the browser’s speech engine. If a neural voice fails to load, the menu shows the fallback during playback. Instant pace skips speech.
+
+The Phonon runtime in `public/vendor/phonon` comes from Zmaiovo’s installation of blixt/phonon at 36e7e5eff820733be38e9df19ccf58ae891bd45c, with its speaker blend support, Apache license and NOTICE. Model weights stay outside the repository. The browser fetches them when needed. To change a tour line, edit `learn/tours.js`, then run the following from the repository root with a local development server and ffmpeg available.
+
+```sh
+export AMS_STUDIO_URL=http://127.0.0.1:3187/
+node scripts/render-learn-voice.mjs
+node scripts/check-learn-voice.mjs
+AMS_REPORT=exports/learn/scribe node scripts/render-learn.mjs teach-tour flight
+```
+
+The generator reuses clips keyed by text and voice recipe. Bump the recipe version in `lineKey` when changing the blend, speed or pronunciation. The browser check blocks outside requests and exercises all 25 clips. Use a separate output directory to preserve earlier movies. The optional AMS_VOICE environment variable selects a macOS say voice for comparison.
+
 ## Teaching
 
 **Learn** combines 8 earlier walkthroughs, 10 live courses, 3 performed scripts and 3 new entries. Choose Show me, Guide me or Try it myself. A lesson works in a separate scene. Replay and Back use the last 16 step checkpoints. Exit or Escape offers Restore or Keep. An interrupted lesson offers recovery after reload. Assets, settings, sources and saved brushes are shared across scenes. Restore is not a rollback of those shared resources.
@@ -35,7 +50,7 @@ Inspect `ams.listTools()` for schemas. `ams_learn` and the compatibility name `a
 
 ## Evidence and limits
 
-The local, Git-ignored `exports/learn/` directory contains narrated 1080p videos `teach-tour.mp4` and `flight.mp4`, captions, posters, run reports and `one-unbroken-line.json`. These captures predate the last UI refinements. The checked-in renderer can regenerate them on macOS with Chrome, say and ffmpeg.
+The local, Git-ignored `exports/learn/` directory contains narrated 1080p videos `teach-tour.mp4` and `flight.mp4`, captions, posters, run reports and `one-unbroken-line.json`. These captures predate the last UI refinements. The original movies used Serena Premium. Updated Scribe renders are under `exports/learn/scribe/`.
 
 | Live route | Balance with checks | Typed brief | Running p5 sketch |
 |---|---:|---:|---:|

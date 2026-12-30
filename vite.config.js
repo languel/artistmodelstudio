@@ -310,7 +310,8 @@ export default defineConfig({
     }
   },
   optimizeDeps: {
-    include: ['p5.brush/standalone', 'p5'],
+    // Loading Kokoro for the first time mid-lesson must not trigger a Vite reload.
+    include: ['p5.brush/standalone', 'p5', 'phonemizer', 'kokoro-js'],
     exclude: ['@huggingface/transformers', '@ffmpeg/ffmpeg', '@ffmpeg/util']
   },
   // Workers are modules (the narration worker loads Kokoro with a dynamic import).
