@@ -5,6 +5,7 @@
  * Every mutating call is written to the Log in purple.
  */
 import { currentEngine, assistantSettings } from './modelStore.js';
+import { drawingState } from './drawingSetup.js';
 import { agentTools } from './agentControls.js';
 import { registerWebTools } from './webTools.js';
 import { runScript, runScoreInto, SCRIPT_REFERENCE } from '../process/script.js';
@@ -57,12 +58,12 @@ export function workbenchTools(app) {
         return status();
       } },
     { name: 'ams_wb_state', description: 'Workbench state: title, artboard, stages (with element counts), active stage, tool, view, selection, reference underlay, shape settings, each tool\'s path.', inputSchema: S(), run: () => ({
-      title: doc().title, artboard: doc().artboard,
+      ...drawingState(app), artboard: doc().artboard,
       boards: boardsOf(doc()).map((b, i) => ({ index: i, id: b.id, title: b.title, x: b.x, y: b.y, width: b.width, height: b.height, marks: marksOf(doc(), b.id).length, main: b.main })),
       blackboard: marksOf(doc(), BLACKBOARD).length, activeBoard: app.activeBoard || MAIN, trainBoard: trainBoard(doc()),
       stages: doc().stages.map((s, i) => ({ index: i, ...s, elements: doc().elements.filter(e => e.stage === s.id).length })),
       elements: doc().elements.length, decisions: doc().decisions.length,
-      activeStage: app.activeStage?.id, tool: app.tool, view: app.view.mode === 'process' ? { ...app.view, upTo: Number.isFinite(app.view.upTo) ? app.view.upTo : null } : { ...app.view, upTo: null },
+      activeStage: app.activeStage?.id, view: app.view.mode === 'process' ? { ...app.view, upTo: Number.isFinite(app.view.upTo) ? app.view.upTo : null } : { ...app.view, upTo: null },
       selection: [...app.canvas.selected], reference: app.reference ? { title: app.reference.title, visible: app.reference.visible } : null,
       shapes: structuredClone(app.shapes), paths: pathStates()
     }) },
@@ -208,12 +209,30 @@ export function workbenchTools(app) {
       return { image };
     } },
     { name: 'ams_process_sheet', description: 'PNG process sheet of a board (main unless given): each stage built up, plus decisions.', inputSchema: S({ board: str('Board id or title') }), run: (a) => ({ image: png(processSheet(boardDoc(doc(), (a.board && findBoard(doc(), a.board)?.id) || MAIN))) }) },
-    { name: 'ams_active_brush', description: 'The Brush tool\'s active brush (what B draws with), for drawing and performing alongside a person: get; set {id?, params?} (params are kept per brush); slot {n} picks brush slot n (1–9, also Alt+Shift+n); keep {n} keeps the active brush in slot n; tool {on} switches to the Brush tool.', inputSchema: S({ action: { type: 'string', enum: ['get', 'set', 'slot', 'keep', 'tool'] }, id: str('Brush id'), params: { type: 'object' }, n: num('Slot 1–9') }, ['action']), run: (a) => {
-      if (a.action === 'set') { if (a.id) { if (!BRUSHES[a.id]) throw new Error(`Unknown brush “${a.id}”`); app.setBrush({ id: a.id }); } if (a.params) app.setBrush({ params: a.params }); }
+    { name: 'ams_active_brush', description: 'Get or set the brush for future strokes. Use {action:"set",id:"pen",stroke:"red",activate:true} for a red Pen. Ink is a separate pressure brush. Slot and keep use n (1–9).',
+      inputSchema: S({ action: { type: 'string', enum: ['get', 'set', 'slot', 'keep', 'tool'] }, id: str('Brush id'), params: { type: 'object' },
+        stroke: str('Stroke color name or hex'), activate: bool('Switch to the Brush tool'), n: num('Slot 1–9') }, ['action']), run: (a) => {
+      if (!['get', 'set', 'slot', 'keep', 'tool'].includes(a.action)) throw Error('Unknown brush action. Use get, set, tool, slot or keep.');
+      if (a.action === 'set') {
+        const id = a.id && Object.hasOwn(BRUSHES, a.id) ? a.id : a.id?.toLowerCase();
+        if (id !== undefined && !Object.hasOwn(BRUSHES, id)) throw Error('Unknown brush “' + a.id + '”');
+        const color = a.stroke ?? a.color;
+        const stroke = toHex(color);
+        if (color !== undefined && (typeof stroke !== 'string' || !stroke.startsWith('#'))) throw Error('Unknown stroke color “' + color + '”');
+        if (!id && !a.params && !stroke && !a.activate) throw Error('Specify id, stroke, params or activate.');
+        if (a.params?.color || a.params?.stroke) throw Error('Use stroke at the top level for brush color.');
+        if (id || a.params) app.setBrush({ id, params: a.params });
+        if (a.activate) app.setTool('brush');
+        if (stroke) {
+          app.canvas.select([]);
+          app.setPaint('stroke', stroke);
+          if (app.defaults('brush').color !== stroke) throw Error('Stroke color did not change.');
+        }
+      }
       if (a.action === 'slot') app.useSlot(a.n);
       if (a.action === 'keep') app.keepSlot(a.n);
       if (a.action === 'tool') app.setTool('brush');
-      return { active: app.brush.id, params: app.brush.params[app.brush.id] || {}, slots: app.slots, tool: app.tool };
+      return { ...drawingState(app), active: app.brush.id, params: app.brush.params[app.brush.id] || {}, slots: app.slots };
     } },
     { name: 'ams_shape', description: 'Settings of the shape tools (Circle and Rectangle under Plane; right-click the tool): get; set {tool: circle | rect, sides (circle, 3–48), round (rect, 0 square to 1 a pill)}. They apply to the next shapes drawn by hand; ams_add shape takes its own.', inputSchema: S({ action: { type: 'string', enum: ['get', 'set'] }, tool: str('circle | rect'), sides: num('Circle sides'), round: num('Rectangle roundness 0–1') }, ['action']), run: (a) => {
       if (a.action === 'set') {
@@ -253,10 +272,15 @@ export function workbenchTools(app) {
     } },
     { name: 'ams_scene', description: 'Scenes: a project holds several drawings, each with its boards, undo, History and Timeline (assets and brushes are shared). list; new {title?, doc?} (an empty drawing, or a copy of a process document) and open it; open {id}; duplicate; delete {id} (not the last; its drawing is gone unless saved to Assets); move {id, delta}; get {id} (another scene\'s document without opening it).', inputSchema: S({ action: { type: 'string', enum: ['list', 'new', 'open', 'duplicate', 'delete', 'move', 'get'] }, id: str('Scene id or title'), title: str(''), doc: { type: 'object' }, delta: num('±1') }, ['action']), run: async (a) => {
       const Sc = app.scenes;
+      if (!['list', 'new', 'open', 'duplicate', 'delete', 'move', 'get'].includes(a.action)) throw Error('Unknown scene action. Use new to create a scene.');
       const find = k => Sc.all.find(s => s.id === k || String(s.title).toLowerCase() === String(k || '').toLowerCase());
       const list = () => ({ scenes: Sc.all.map((s, i) => ({ index: i, id: s.id, title: s.title, open: s.id === Sc.list.active })) });
       if (a.action === 'list') return list();
-      if (a.action === 'new') { await Sc.create({ doc: a.doc || null, title: a.title || null }); return list(); }
+      if (a.action === 'new') {
+        const id = await Sc.create({ doc: a.doc || null, title: a.title || null });
+        if (!id || Sc.list.active !== id) throw Error('Could not open a new scene. Another scene change may be in progress.');
+        return { ...list(), id, title: doc().title };
+      }
       if (a.action === 'duplicate') { await Sc.duplicate(); return list(); }
       const s = find(a.id);
       if (!s) throw new Error(`No scene “${a.id}”`);
