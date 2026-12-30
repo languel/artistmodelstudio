@@ -1,0 +1,22 @@
+Artmost lesson narration
+
+The two introductory tours use original narration synthesized with Gradium Phonon 31M.
+The Scribe recipe blends Hugh (60%) and Vyrmathrax the Ancient (40%).
+Delia is a separate catalog voice. New lines are synthesized in the browser.
+
+Gradium model and voice catalog, Apache License 2.0
+https://huggingface.co/gradium/phonon-31m-en
+https://huggingface.co/gradium/phonon-voices
+
+Phonon on WebGPU, Copyright 2026 Blixt
+https://github.com/blixt/phonon
+The vendored runtime includes Zmaiovo's changes for reading and mixing voice latents.
+See ../vendor/phonon/NOTICE and ../vendor/phonon/LICENSE.
+
+Optional Kokoro narration uses Kokoro.js, Kokoro-82M and ONNX model files.
+https://github.com/hexgrad/kokoro
+https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
+Apache License 2.0, reproduced in ../vendor/phonon/LICENSE.
+
+System speech uses voices supplied by your browser or operating system.
+No system voice files are distributed with these tours.

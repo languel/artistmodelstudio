@@ -1,14 +1,16 @@
 # Artmost learning and assistant checkpoint · 30 December 2026
 
-Start the full studio with `npm run dev`. Open **Learn** or use the links below with your server's origin. A new browser also offers a short introduction. No account is needed to watch the tours.
+Open **Learn** in the [hosted studio](https://languel.github.io/artistmodelstudio/?learn) or start a local copy with `npm run dev`. A new browser also offers a short introduction. No account is needed to watch the tours.
 
-- [How to teach here](http://127.0.0.1:3187/?learn=teach-tour) records a real stroke, edits the instruction, shows the learner's options, rehearses feedback and opens Report. The dialogue is scripted. No model is called. Restore the starting scene and open Teach to edit the saved draft.
-- [A flock from two lines](http://127.0.0.1:3187/?learn=flight) fits a spacing and scale rule to two examples. Watch the red prediction, then [try it](http://127.0.0.1:3187/?learn=flight&mode=guide) and choose Accept, Lower or Reject. The same rule transfers to a wave.
-- [Which end is higher?](http://127.0.0.1:3187/?learn=rising-line&mode=guide) is a short paired exercise. The segment check measures endpoints and deviation in board units. A smaller y is higher.
+- [How to teach here](https://languel.github.io/artistmodelstudio/?learn=teach-tour) records a real stroke, edits the instruction, shows the learner's options, rehearses feedback and opens Report. The dialogue is scripted. No model is called. Restore the starting scene and open Teach to edit the saved draft.
+- [A flock from two lines](https://languel.github.io/artistmodelstudio/?learn=flight) fits a spacing and scale rule to two examples. Watch the red prediction, then [try it](https://languel.github.io/artistmodelstudio/?learn=flight&mode=guide) and choose Accept, Lower or Reject. The same rule transfers to a wave.
+- [Which end is higher?](https://languel.github.io/artistmodelstudio/?learn=rising-line&mode=guide) is a short paired exercise. The segment check measures endpoints and deviation in board units. A smaller y is higher.
 
 ## Lesson voices
 
 The voice menu beside the playback controls remembers your choice. Speech starts off. **Scribe** uses Zmaiovo’s Phonon 31M narrator recipe, 60% Hugh and 40% Vyrmathrax the Ancient. The two introductory tours ship with 25 short MP3 clips. Scribe reads other lines locally with Phonon on WebGPU or the CPU. **Delia** uses the same model. The initial model download is about 44 MB. **Kokoro** uses the studio’s configured Kokoro voice (Heart by default, about 90 MB). **System** uses the browser’s speech engine. If a neural voice fails to load, the menu shows the fallback during playback. Instant pace skips speech.
+
+See the [voice credits and licensing notes](../public/learn-voice/credits.txt) for the bundled clips and optional models.
 
 The Phonon runtime in `public/vendor/phonon` comes from Zmaiovo’s installation of blixt/phonon at 36e7e5eff820733be38e9df19ccf58ae891bd45c, with its speaker blend support, Apache license and NOTICE. Model weights stay outside the repository. The browser fetches them when needed. To change a tour line, edit `learn/tours.js`, then run the following from the repository root with a local development server and ffmpeg available.
 
