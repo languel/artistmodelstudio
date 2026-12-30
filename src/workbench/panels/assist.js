@@ -1,5 +1,5 @@
 /**
- * The Assistant panel with three modes, one place to ask: Chat (talk, and have it draw through the tools), Generate (ask a model for
+ * The Assistant panel with four modes, one place to ask: Chat (talk, and have it draw through the tools), Generate (ask a model for
  * scores: candidates fill the panel) and Decide (the process as a sequence of typed decisions). They share a shell already (results above,
  * a composer below) and the model button, so they live here as modes of one panel rather than three tabs. Each keeps its own history and
  * state: switching never loses candidates or a decision session. Chat is built at once (the quick field and /agent use it); the other two
@@ -12,15 +12,17 @@ import { h } from '../ui.js';
 import { icon } from '../icons.js';
 import { mountAssistant } from './assistant.js';
 import { mountGenerate } from './generate.js';
+import { mountTask } from './task.js';
 import { mountDecide } from './decide.js';
 
 const KEY = 'ams_assist_mode';
 export const ASSIST_MODES = [
   ['chat', 'Chat', 'chat', 'Talk, and have it draw and change things through the studio’s tools'],
+  ['task', 'Task', 'exercise', 'Run a brief in steps, check results, pause or resume'],
   ['generate', 'Generate', 'sparkles', 'Ask a model for drawings: each candidate is a recorded process you can open, keep or read'],
   ['decide', 'Decide', 'exercise', 'The process as a sequence of typed decisions: analyze a reference, let a model or rules propose, choose']
 ];
-const MOUNT = { chat: mountAssistant, generate: mountGenerate, decide: mountDecide };
+const MOUNT = { task: mountTask, chat: mountAssistant, generate: mountGenerate, decide: mountDecide };
 
 export function mountAssist(root, app) {
   const host = h('div', { class: 'wb-assist' });

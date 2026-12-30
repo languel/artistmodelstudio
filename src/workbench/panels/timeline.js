@@ -273,7 +273,7 @@ export function mountTimeline(root, app) {
       take?.original
         ? h('button', { class: 'wb-icon-btn', title: 'Back to the take this summary was made from (the summary is discarded unless saved)', onclick: () => { const o = take.original; P().load(o); select(null); fitZoom(); drawBar(); drawLanes(); }, html: icon('undo') })
         : h('button', { class: 'wb-icon-btn', title: 'Summary: a short cut of this take (narration kept, the drawing brisk, analysis and waiting sped through, a hold at the end)', disabled: !take || Boolean(take.summaryOf) || /\(summary\)$/.test(take.title), onclick: makeSummary, html: SUMMARY }),
-      h('button', { class: 'wb-icon-btn', title: 'Walkthrough: a live walkthrough from this take (steps from narration; the drawing replayed with the guide)', disabled: !take, onclick: () => app.walkthroughs.fromTake(p.take).then(w => app.log(`Walkthrough “${w.title}” is in Docs → Walkthroughs and the palette.`)), html: WALKTHROUGH }),
+      h('button', { class: 'wb-icon-btn', title: 'Make an editable lesson from this take', 'data-guide': 'timeline:lesson', disabled: !take, onclick: () => app.walkthroughs.editTake(p.take), html: WALKTHROUGH }),
       h('button', { class: 'wb-icon-btn', title: 'Export', disabled: !take, onclick: e => showMenu(exportItems(), e.clientX, e.clientY), html: icon('export') }),
       h('button', { class: 'wb-icon-btn', title: 'Save the edited take to Assets', disabled: !take, onclick: saveTake, html: icon('save') }),
       take ? h('button', { class: 'wb-icon-btn', title: take.assetId ? 'Delete this take from Assets (the drawing is not touched)' : 'Throw this take away (it is not saved)', html: icon('trash'), onclick: deleteTake }) : null,

@@ -27,14 +27,14 @@ export async function loadLesson(id) {
 }
 
 /** Build a lesson as a new scene. language: 'studio', 'p5' or 'expl' (barebones p5.js sketch). Returns the number of boards. */
-export async function buildLesson(app, id = 'sampling', { language = 'studio', expl = false, startAt } = {}) {
+export async function buildLesson(app, id = 'sampling', { language = 'studio', expl = false, startAt, owner } = {}) {
   const isExpl = id === 'sampling-expl' || id.endsWith('-expl') || language === 'expl' || expl;
   const baseId = id.replace(/-expl$/, '');
   const [{ buildLessonScene }, lesson] = await Promise.all([
     import('../../examples/lessons/sampling/scene.js'),
     loadLesson(baseId)
   ]);
-  return buildLessonScene(app, { language, expl: isExpl, startAt, ...(lesson ? { lesson } : {}) });
+  return buildLessonScene(app, { language, expl: isExpl, startAt, owner, ...(lesson ? { lesson } : {}) });
 }
 
 /**

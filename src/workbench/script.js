@@ -55,7 +55,7 @@ export class ScriptPlayer {
     this.tl = null; this.chain = Promise.resolve();
     document.body.append(this.bar);
     addEventListener('keydown', e => {
-      if (!this.run || e.target.closest?.('.tl-add')) return;   // (a note being typed is the note's)
+      if (!this.run || this.run.lesson || e.target.closest?.('.tl-add')) return;   // (a note being typed is the note's)
       const typing = e.target.closest?.('input, textarea, select, .cm-editor, [contenteditable]');
       if (e.key === 'Escape') { e.preventDefault(); this.stop(); }
       else if (typing) return;
@@ -268,16 +268,8 @@ export class ScriptPlayer {
     this.app.emit('script', 'end', run.script.id);
   }
 
-  async cue(c, index) {
-    const t0 = performance.now(), clip = this.run.clips[index];
-    Object.assign(this.run, { cue: index, cueStart: t0, pausedMs: 0 });
-    this.tl?.setPos(index, 0);
-    this.app.emit('say', c.say || '', 'Script');
-    this.overlay.subtitle(c.say || '');
-    const start = this.run.cap ? this.run.cap.seconds() : 0;
-    const player = clip ? (this.run.player = this.app.narrator.play(clip.buffer)) : null;
-    let spoken = !player;
-    player?.ended.then(() => { spoken = true; });
+  /** Use the same board interaction adapters in a guided lesson or a filmed script. */
+  async performCue(c) {
     if (c.goto) await this.goto(c.goto);
     if (c.restart) await this.restart(c.restart);
     if (c.drag) await this.drag(c.drag);
@@ -290,6 +282,19 @@ export class ScriptPlayer {
     if (c.point) await this.point(c.point);
     if (c.key) await this.key(c.key, c.run);
     if (c.wait) await this.pause(c.wait);
+  }
+
+  async cue(c, index) {
+    const t0 = performance.now(), clip = this.run.clips[index];
+    Object.assign(this.run, { cue: index, cueStart: t0, pausedMs: 0 });
+    this.tl?.setPos(index, 0);
+    this.app.emit('say', c.say || '', 'Script');
+    this.overlay.subtitle(c.say || '');
+    const start = this.run.cap ? this.run.cap.seconds() : 0;
+    const player = clip ? (this.run.player = this.app.narrator.play(clip.buffer)) : null;
+    let spoken = !player;
+    player?.ended.then(() => { spoken = true; });
+    await this.performCue(c);
     // the cue lasts until the voice has finished (or, without one, long enough to read the subtitle) and for its hold
     while (!spoken) { await new Promise(r => setTimeout(r, 40)); this.check(); }
     if (clip) await this.pause(250 / Math.max(this.pace, 0.0001));

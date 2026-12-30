@@ -1,3 +1,4 @@
+import { createDocument, normalizeElement } from '../process/document.js';
 /**
  * Walkthroughs (after underscores): lessons and tours played by the guide. The cursor goes to
  * the real controls, actions run through the same MCP tools an agent uses (so they are logged,
@@ -5,11 +6,9 @@
  *
  * Step: { say, target?, click?, run?(ctx), until?(app) → bool (wait for the learner), hold? ms }
  */
-import { h } from './ui.js';
+import { Library } from './learn/library.js';
 import { EXERCISES } from '../process/exercises.js';
 import * as SENECIO from './studies/senecio.js';
-import { applyDiff } from '../process/take.js';
-import { normalizeElement } from '../process/document.js';
 
 const call = (name, args) => window.ams.callTool(name, args);
 
@@ -49,7 +48,7 @@ async function typeInto(editor, text, g, { append = false } = {}) {
 function goTo(app, title) {
   const bs = [{ ...app.store.doc.artboard, id: 'main', kind: undefined }, ...app.store.doc.boards];
   const b = bs.find(x => x.title === title && x.kind === 'frame') || bs.find(x => x.title === title);
-  if (b) app.goToBoard(b.id, { animate: true });
+  if (b) app.goToBoard(b.id, { animate: app.guide.active });
 }
 
 /** A lesson (lessons.js) as the open scene: built the first time, opened after that. */
@@ -58,6 +57,7 @@ export async function openLesson(app, id, language = 'studio') {
   const L = LESSONS.find(l => l.id === id) || LESSONS[0];
   const isExpl = id === 'sampling-expl' || language === 'expl';
   const title = `Lesson: ${L.title}${isExpl ? ' (p5.js expl)' : language === 'p5' ? ' (p5.js)' : ''}`;
+  if (app.walkthroughs.run?.wt.lessonId === id) return;
   const have = app.scenes.all.find(s => s.title === title);
   if (have) {
     await app.scenes.switchTo(have.id);
@@ -72,7 +72,7 @@ export async function openLesson(app, id, language = 'studio') {
 
 export const WALKTHROUGHS = [
   {
-    id: 'senecio-study',
+    id: 'senecio-study', referenceId: 'klee-1922-senecio',
     title: 'Study: Senecio',
     summary: 'Study a painting, name its methods, write them as brushes and a score, reproduce it, then draw a new subject in its manner.',
     steps: [
@@ -82,7 +82,7 @@ export const WALKTHROUGHS = [
         layout: { open: ['assets'], find: 'senecio' }, target: 'panel:assets', click: false, hold: 1200 },
       { say: 'The reference: Senecio, oil on gauze. It goes under the sheet so every step can be checked against it.',
         layout: { find: '' },
-        run: async ({ app }) => { await call('ams_assets', { open: 'klee:klee-1922-senecio', narrate: 'Opening Senecio as the reference.' }); if (app.reference) { app.reference.opacity = 0.55; app.reference.visible = true; app.canvas.invalidate(); } } },
+        run: async ({ app }) => { await call('ams_assets', { asReference: true, open: 'klee:klee-1922-senecio', narrate: 'Opening Senecio as the reference.' }); if (app.reference) { app.reference.opacity = 0.55; app.reference.visible = true; app.canvas.invalidate(); } } },
       { say: 'First, looking with the studio\'s eyes: value masses and regions. Mostly middle and light values, all warm; few hard edges.',
         layout: { open: ['decide'], reference: { visible: true, opacity: 0.55 } },
         run: () => call('ams_analyze', { narrate: 'Analyzing the reference: values, regions, edges, directions.' }), hold: 800 },
@@ -122,14 +122,14 @@ export const WALKTHROUGHS = [
     ]
   },
   {
-    id: 'line-walk',
+    id: 'line-walk', referenceId: 'klee-1922-twittering-machine',
     title: 'Taking a line for a walk',
     summary: 'After Klee and William Ngan: the active line, whose line it is, and making your own line before you draw it.',
     steps: [
       { say: 'Klee: “An active line on a walk, moving freely, without goal.” This lesson takes that walk, then asks William Ngan\'s question: when a line is drawn by software, whose line is it?',
         run: async ({ app, save }) => {
           await save();
-          await call('ams_run_score', { source: "artboard(1000, 700, '#f3efe6')\nstage('Walk', 'marks')", title: 'Taking a line for a walk', narrate: 'A new sheet. Your drawing is saved in Assets, and Undo brings it back.' });
+          await call('ams_run_score', { source: "artboard(1000, 700, '#f3efe6')\nstage('Walk', 'marks')", title: 'Taking a line for a walk', narrate: 'A new sheet. Restore brings back your original scene.' });
         } },
       { say: 'The walk. Watch the pace: slow at first, then hurried, then lingering in loops. Every point records when it was made, so the line keeps its time.',
         run: async ({ app, state }) => {
@@ -154,11 +154,13 @@ export const WALKTHROUGHS = [
         } },
       { say: 'Your turn. Trace a master\'s line to feel it: Twittering Machine is under the sheet. Pick the Line tool and follow one of Klee\'s wires, slowly, then quickly.',
         run: async ({ app, state }) => {
-          await call('ams_assets', { open: 'klee:klee-1922-twittering-machine', narrate: 'Klee\'s Twittering Machine as the reference.' });
+          await call('ams_assets', { asReference: true, open: 'klee:klee-1922-twittering-machine', narrate: 'Klee\'s Twittering Machine as the reference.' });
           app.setTool('line');
           state.count = app.store.doc.elements.length;
         },
-        target: 'tool:line', until: (app, state) => app.store.doc.elements.length > state.count, waitLabel: 'Draw a line, then it continues' },
+        target: 'tool:line', check: { kind: 'added', role: 'line', value: 1 },
+        hint: 'Choose Line (1). Hold the pointer down and make a looping stroke.',
+        actions: [{ kind: 'gesture', tool: 'line', points: activeWalk().map(([x,y]) => [x,y - 105]), ms: 1600 }], waitLabel: 'Draw a line, then it continues' },
       { say: 'That line is yours. In Properties, give it “teeth”, or one of Ngan\'s forms, and see what each says about your hand.',
         run: ({ app }) => { const last = app.store.doc.elements.at(-1); if (last) app.selectIds([last.id]); }, target: 'panel:properties', click: false },
       { say: 'Last: rewrite defineLine in the Score so the line says something else: it hesitates, it breathes. Keep it short. In code complexity is free; simplicity is elusive.', target: 'panel:script', click: false }
@@ -181,11 +183,11 @@ export const WALKTHROUGHS = [
     ]
   },
   {
-    id: 'lesson-sampling',
+    id: 'lesson-sampling', lessonId: 'sampling',
     title: 'Lesson: sampling Seurat and Munch',
     summary: 'Builds the lesson (Pointillism and Expressionism, by sampling) as a scene of slides and walks through it: how we see, Seurat\'s dot, Munch\'s stroke, a walking figure, a brush that samples.',
     steps: [
-      { say: 'A picture is a function from a place to a color. Ask it, then decide what to draw there. This builds the lesson as a scene of 16:9 slides (a few seconds); your drawing is kept in Assets.',
+      { say: 'A picture is a function from a place to a color. Ask it, then decide what to draw there. This builds the lesson as a scene of 16:9 slides (a few seconds); your drawing stays in its own scene.',
         run: async ({ app, save }) => { await save(); await openLesson(app, 'sampling'); goTo(app, 'Pointillism and Expressionism, by sampling'); }, hold: 1500 },
       { say: 'The cover. Each slide is a frame: step through them with the arrow keys, or present them. Every drawing is a board with its own code (Code → Board); the notes beside it hold the idea, the pseudocode and the other language.',
         run: ({ app }) => goTo(app, '§ How we see') },
@@ -208,7 +210,7 @@ export const WALKTHROUGHS = [
     ]
   },
   {
-    id: 'lesson-threejs',
+    id: 'lesson-threejs', lessonId: 'threejs',
     title: 'Lesson: Three.js for body and sound',
     summary: 'Builds the lecture and walks through it: a spinning cube, the anatomy of a scene, controls in code, a body as joints, a pin screen, the body in metres, a laser harp, a body drum, costumes, one line, paint marks and an installation, each a live three.js board, with the editor, snippets, controls, Perform and export along the way.',
     steps: [
@@ -245,7 +247,7 @@ export const WALKTHROUGHS = [
     ]
   },
   {
-    id: 'lesson-diffusion',
+    id: 'lesson-diffusion', lessonId: 'diffusion',
     title: 'Lesson: diffusion models',
     summary: 'Builds the diffusion lecture and walks through it: six diagrams (noise forward, learned reverse, schedule, training, sampling, latent space, the score) and five p5.js simulations.',
     steps: [
@@ -276,7 +278,7 @@ export const WALKTHROUGHS = [
     ]
   },
   {
-    id: 'painterly-klee',
+    id: 'painterly-klee', referenceId: 'klee-1922-senecio',
     title: 'Painterly, fading strokes (Klee)',
     summary: 'A source repainted continuously with textured brushes: layers of strokes that follow the forms, draw themselves on and fade. Sliders, effects, p5.js.',
     steps: [
@@ -284,7 +286,7 @@ export const WALKTHROUGHS = [
         run: async ({ app, save }) => {
           await save();
           if (!app.sources.def('senecio')) await app.sources.add({ kind: 'asset', assetId: 'klee:klee-1922-senecio', name: 'senecio' });
-          await app.scenes.create({ title: 'Painterly: Senecio' });
+          app.loadDocument(createDocument({ title: 'Painterly: Senecio' }));
           await app.sources.whenReady(['senecio']);
           app.store.updateBoard('main', { title: 'Senecio · painterly', width: 640, height: 640 });
         } },
@@ -301,148 +303,24 @@ export const WALKTHROUGHS = [
     ]
   },
   {
-    id: 'decide',
+    id: 'decide', referenceId: 'klee-1922-senecio',
     title: 'Teaching a decision policy',
     summary: 'Analyze a reference, let a policy propose, override it, and keep your choices as training labels.',
     steps: [
       { say: 'Decide treats drawing as small typed decisions: what next, where, which technique, how dark, which direction, how dense.', target: 'panel:decide', click: false },
       { say: 'First the studio looks: the reference becomes value masses and regions, each with a place, a value, a hue, edges and a direction.',
-        run: async () => { await call('ams_assets', { open: 'klee:klee-1922-senecio', narrate: 'Senecio as the reference.' }); await call('ams_analyze', {}); } },
+        run: async () => { await call('ams_assets', { asReference: true, open: 'klee:klee-1922-senecio', narrate: 'Senecio as the reference.' }); await call('ams_analyze', {}); } },
       { say: 'The policy proposes one step with probabilities. Rules are the baseline; lev is a 350M model you can train on your own choices.',
         run: () => call('ams_decide_step', { backend: 'rules' }) },
       { say: 'Your turn: click any option to change it, then Apply step. What you change is what the model learns.', target: 'button:apply-step', click: false,
-        until: app => !app.decidePanel?.proposal, waitLabel: 'Apply or skip the step' },
+        do: session => session.app.decidePanel?.apply('policy'), until: app => !app.decidePanel?.proposal, waitLabel: 'Apply or skip the step' },
       { say: 'Labels collect below. Save them to Assets as a dataset, or export JSONL and train lev (training/decisions).' }
     ]
   }
 ];
 
-/**
- * A walkthrough made from a take: each narration starts a step; the drawing's changes until the
- * next narration are replayed in that step (a single stroke traced by the guide); the first step
- * restores the take's starting drawing. Kept in Assets (kind walkthrough).
- */
-export function walkthroughFromTake(take) {
-  const clips = take.clips.filter(c => ['say', 'title', 'draw'].includes(c.track)).slice().sort((a, b) => a.start - b.start);
-  const steps = [{ say: take.title, load: take.baseline, apply: [] }];
-  for (const c of clips) {
-    if (c.track === 'say' || c.track === 'title') steps.push({ say: c.text, apply: [] });
-    else steps[steps.length - 1].apply.push({ diff: c.diff, label: c.label || 'change' });
-  }
-  if (steps.length === 1) for (const d of steps[0].apply.splice(0)) steps.push({ say: d.label, apply: [d] });
-  return { id: `take-${Date.now().toString(36)}`, title: take.title, summary: `From a recording (${steps.length} steps)`, user: true, steps };
+export { fromTake as walkthroughFromTake } from './learn/program.js';
+
+export class Walkthroughs extends Library {
+  constructor(app) { super(app, WALKTHROUGHS); }
 }
-
-/** Run one data step: restore a drawing, replay changes (tracing single strokes). */
-async function runDataStep(step, { app, g }) {
-  if (step.load) app.loadDocument(structuredClone(step.load), 'walkthrough start');
-  for (const a of step.apply || []) {
-    const adds = a.diff?.add || [];
-    if (adds.length === 1 && adds[0].points?.length > 1 && g.active) {
-      const e = adds[0];
-      await g.trace(e.points, n => { app.canvas.draft = normalizeElement({ ...e, id: 'draft', stage: 'draft', points: e.points.slice(0, n) }, 'draft'); app.canvas.invalidate(); });
-      app.canvas.draft = null;
-    }
-    app.store.change(a.label || 'walkthrough', d => { const next = applyDiff(d, a.diff); for (const k of Object.keys(next)) d[k] = next[k]; });
-    await g.wait(adds.length > 1 ? 500 : 150);
-  }
-}
-
-export class Walkthroughs {
-  constructor(app) {
-    this.app = app; this.run = null; this.user = [];
-    // Your walkthroughs (made from takes) live in Assets.
-    setTimeout(() => this.loadUser(), 50);
-  }
-
-  async loadUser() {
-    try { this.user = (await this.app.assetStore.all()).filter(a => a.kind === 'walkthrough' && a.program?.steps).map(a => ({ ...a.program, assetId: a.id })); } catch { this.user = []; }
-  }
-
-  all() { return [...WALKTHROUGHS, ...this.user]; }
-
-  list() { return this.all().map(({ id, title, summary, steps, user }) => ({ id, title, summary, steps: steps.length, user: Boolean(user) })); }
-
-  /** Make a walkthrough from a take and keep it in Assets. */
-  async fromTake(take) {
-    const wt = walkthroughFromTake(take);
-    const blob = await new Promise(r => { const c = document.createElement('canvas'); c.width = 320; c.height = 200; const x = c.getContext('2d'); x.fillStyle = '#f3efe6'; x.fillRect(0, 0, 320, 200); x.fillStyle = '#1d1b19'; x.font = '600 16px Inter, sans-serif'; x.fillText(wt.title.slice(0, 32), 16, 40); x.font = '13px Inter, sans-serif'; x.fillText(`Walkthrough · ${wt.steps.length} steps`, 16, 66); r(c); }).then(c => canvasBlobLocal(c));
-    const a = await this.app.assetStore.add(blob, { title: wt.title, kind: 'walkthrough', folder: 'Walkthroughs', tags: ['walkthrough', 'from-take'], program: JSON.parse(JSON.stringify(wt)) });
-    wt.assetId = a.id;
-    this.user.push(wt);
-    return wt;
-  }
-
-  async start(id) {
-    const wt = this.all().find(w => w.id === id);
-    if (!wt) throw new Error(`No walkthrough "${id}"`);
-    this.stop();
-    const g = this.app.guide;
-    const run = this.run = { wt, i: 0, paused: false, stopped: false, state: {}, pace: g.pace, jump: null, layout: this.app.layoutSnapshot() };
-    if (g.pace === 0) g.pace = 1;
-    this.app.log(`Walkthrough: ${wt.title}`);
-    const rec = this.app.recorder;
-    if (rec?.settings.autoWalkthroughs && !rec.recording) { rec.start({ title: wt.title, source: 'walkthrough' }); run.recording = true; }
-    const btn = (label, title, fn) => h('button', { class: 'wb-btn', title, onclick: fn }, label);
-    const pauseBtn = btn('Pause', 'Pause or continue', () => { run.paused = !run.paused; pauseBtn.textContent = run.paused ? 'Continue' : 'Pause'; run.wake?.(); });
-    g.setControls([
-      btn('Back', 'Previous step', () => { run.jump = Math.max(0, run.i - 1); run.wake?.(); }),
-      pauseBtn,
-      btn('Next', 'Next step', () => { run.jump = run.i + 1; run.wake?.(); }),
-      btn('Stop', 'End the walkthrough', () => this.stop())
-    ]);
-    const ctx = { app: this.app, state: run.state, g, save: () => this.saveCurrent() };
-    while (!run.stopped && run.i < wt.steps.length) {
-      const step = wt.steps[run.i];
-      g.label = `${wt.title} · ${run.i + 1}/${wt.steps.length}`;
-      g.say(step.say);
-      run.jump = null;
-      try {
-        // Make sure what the step shows is visible, whatever the layout or pace.
-        if (step.layout) await call('ams_layout', { ...step.layout, narrate: step.say });
-        const panel = String(step.target || '').match(/^panel:(.+)$/)?.[1];
-        if (panel) this.app.setLayout({ open: [panel] });
-        if (step.target) await g.moveTo(step.target, { click: step.click !== false });
-        if (step.run) await step.run(ctx);
-        if (step.load || step.apply) await runDataStep(step, ctx);
-        g.label = `${wt.title} · ${run.i + 1}/${wt.steps.length}`;
-        g.say(step.say);
-      } catch (err) { this.app.log(`Walkthrough step failed: ${err.message}`, 'error'); }
-      // Hold: time to read, or until the learner has done the thing (Next skips).
-      const readMs = Math.max(2600, step.say.split(/\s+/).length * 330) * Math.max(0.5, g.pace) + (step.hold || 0);
-      const t0 = Date.now();
-      while (!run.stopped && run.jump === null) {
-        if (step.until) { if (step.until(this.app, run.state)) break; g.meta.textContent = `${g.label} · ${step.waitLabel || 'Your turn'}`; }
-        else if (!run.paused && Date.now() - t0 > readMs) break;
-        await new Promise(r => { run.wake = r; setTimeout(r, 250); });
-      }
-      run.i = run.jump ?? run.i + 1;
-    }
-    if (this.run === run) this.stop(!run.stopped);
-  }
-
-  stop(finished = false) {
-    const run = this.run;
-    if (!run) return;
-    run.stopped = true;
-    run.wake?.();
-    this.run = null;
-    const g = this.app.guide;
-    g.label = null;
-    g.pace = run.pace;
-    if (run.wt.restoreLayout !== false) this.app.restoreLayout(run.layout);
-    if (run.recording) this.app.recorder.stop();
-    if (finished) g.say(`${run.wt.title}: done.`, 'Walkthrough');
-    g.setControls(null);
-  }
-
-  /** Before a lesson replaces the sheet: keep the current drawing in Assets (if it has anything in it). */
-  async saveCurrent() {
-    const doc = this.app.store.doc;
-    if (!doc.elements.length) return null;
-    return this.app.saveDocToAssets(structuredClone(doc), { tags: ['before-walkthrough'] });
-  }
-}
-
-/** Synchronous PNG (toBlob can stall in background tabs). */
-function canvasBlobLocal(c) { const u = c.toDataURL('image/png'), b = atob(u.slice(u.indexOf(',') + 1)), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], { type: 'image/png' }); }

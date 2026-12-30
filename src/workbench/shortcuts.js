@@ -211,7 +211,7 @@ export class Shortcuts {
     if (e.defaultPrevented && (c.id === 'view.zoomIn' || c.id === 'view.zoomOut')) return;
     if (typing && !c.global && !(c.code && e.target.closest?.('.cm-editor'))) return;   // (code: works in a code editor too, for live coding)
     e.preventDefault();
-    try { const r = c.run(); r?.catch?.(err => this.app.log(err.message, 'error')); } catch (err) { this.app.log(err.message, 'error'); }
+    try { this.app.emit('command', c.id); const r = c.run(); r?.catch?.(err => this.app.log(err.message, 'error')); } catch (err) { this.app.log(err.message, 'error'); }
     return true;
   }
 }

@@ -6,18 +6,24 @@ describe('shapeProviderModels (Pratt)', () => {
   const { chat, decision } = shapeProviderModels(live, 'pratt');
   it('lists chat models only, named for the model behind the id', () => {
     expect(chat.map(m => m.id)).toEqual(['pratt-qwen', 'pratt-deepseek-flash', 'pratt-future']);
-    expect(chat[0].name).toBe('Qwen 3.8 Max · pratt-qwen');
-    expect(chat[0].group).toBe('External (faculty)');
+    expect(chat[0].name).toBe('Qwen 4 Max · pratt-qwen');
+    expect(chat[0].group).toBe('Pratt LLM');
   });
   it('sets decision models apart and drops embedding and rerank models', () => {
     expect(decision.map(d => d.id).sort()).toEqual(['pratt-d3', 'pratt-jev']);
     expect(chat.some(m => /embedding|reranker/.test(m.id))).toBe(false);
   });
+  it('uses live Pratt model aliases and omits specialist endpoints', () => {
+    const r = shapeProviderModels([{ id: 'pratt-amazon', description: 'Amazon Ergo via OpenRouter' },
+      { id:'pratt-jev', description:'Typesafe Jev 1.13 via OpenRouter' }, { id: 'pratt-glm', description: 'Z-AI GLM-5.4 via OpenRouter' }, { id: 'pratt-ming-image' }, { id: 'pratt-ocr' }], 'pratt');
+    expect(r.decision[0].id).toBe('pratt-jev');
+    expect(r.chat.map(m => m.model)).toEqual(['Amazon Ergo', 'Z-AI GLM-5.4']);
+  });
   it('keeps an id the docs do not know, marked', () => {
-    expect(chat.at(-1)).toMatchObject({ id: 'pratt-future', group: 'Other (not in the docs)' });
+    expect(chat.at(-1)).toMatchObject({ id: 'pratt-future', group: 'Pratt LLM' });
   });
   it('knows where a routed model comes from', () => {
-    expect(routedTo('pratt', 'pratt-qwen')).toBe('qwen/qwen3.8-max');
+    expect(routedTo('pratt', 'pratt-glm-flash')).toBe('z-ai/glm-5.3-flash');
     expect(routedTo('pratt', 'pratt-high')).toBe(null);
     expect(Object.keys(PRATT_CATALOG).length).toBeGreaterThan(20);
   });

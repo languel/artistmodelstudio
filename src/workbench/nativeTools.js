@@ -34,8 +34,10 @@ ${chosen.length ? `Selected ("it" and "this" mean these):\n${chosen.map(line).jo
 /** The tools as { name, description, parameters, execute } for a model's chat(): each call goes through the real tool and reports. */
 export function nativeToolset(app, { brief = null, quiet = true, onCall = () => {} } = {}) {
   const catalog = window.ams.listTools().filter(t => !['ams_pi', 'ams_answer', 'ams_pending', 'ams_decision_answer'].includes(t.name));
-  const common = ['ams_scene', 'ams_active_brush', 'ams_controls', 'ams_act', 'ams_physics', 'ams_toolbar', 'ams_circuit', 'ams_body', 'ams_wb_state'];
+  const common = ['ams_learn','ams_select','ams_panel','ams_scene', 'ams_active_brush', 'ams_controls', 'ams_act', 'ams_physics', 'ams_toolbar', 'ams_circuit', 'ams_body', 'ams_wb_state'];
   const relevant = name => !brief || name === 'ams_wb_state' ||
+    (/(teach|learn|tutor|assess|guide|lesson|walkthrough|submit|feedback)/i.test(brief) && name==='ams_learn') ||
+    (/(select|panel)/i.test(brief) && ['ams_select','ams_panel'].includes(name)) ||
     (/(scene|brush|pen|ink|stroke)/i.test(brief) && ['ams_scene','ams_active_brush'].includes(name)) ||
     (/physics|collision|gravity|rope|chain|body|bodies|bounce|pendulum|hinge|fall/i.test(brief) && ['ams_body','ams_physics','ams_act'].includes(name)) ||
     (/arduino|circuit|electronics|pcomp|wiring/i.test(brief) && name === 'ams_circuit') ||

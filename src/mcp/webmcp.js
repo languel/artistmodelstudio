@@ -945,9 +945,9 @@ export function initWebMCP(studioApp) {
   window.ams = bridge;
   window.webmcp = bridge;
 
-  // WebMCP (navigator.modelContext) where the browser supports it.
+  // WebMCP (document.modelContext or navigator.modelContext) where the browser supports it.
   try {
-    registerWebTools(navigator.modelContext, bridge.listTools(), (name, args) => bridge.callTool(name, args));
+    registerWebTools(globalThis.document?.modelContext || globalThis.navigator?.modelContext, bridge.listTools(), (name, args) => bridge.callTool(name, args));
   } catch (err) { console.warn('WebMCP registration failed', err); }
 
   // Dev relay: external MCP clients (src/mcp/mcpServer.js) reach this tab through the

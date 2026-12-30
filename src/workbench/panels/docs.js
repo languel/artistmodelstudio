@@ -20,6 +20,7 @@ export function mountDocs(root, app) {
   const sizeInput = h('input', { type: 'number', class: 'wb-inline wb-docs-size', min: 10, max: 22, value: size, title: 'Text size' });
   const box = h('div', { class: 'wb-docs', style: { '--docs-size': `${size}px` } },
     h('div', { class: 'wb-row wb-docs-bar' },
+      h('button', { class: 'wb-btn', title: 'Learn and teach', onclick: () => app.walkthroughs.open() }, 'Learn'),
       h('button', { class: 'wb-btn', title: 'A guided tour of the workbench', onclick: () => app.walkthroughs.start('tour') }, 'Quick tour'),
       h('button', { class: 'wb-btn', title: 'Lesson: taking a line for a walk (Klee, Ngan)', onclick: () => app.walkthroughs.start('line-walk') }, 'Line walk lesson'),
       h('span', { style: { flex: 1 } }),

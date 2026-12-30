@@ -35,3 +35,5 @@ export function seedSamples(assetStore) {
     ...localSamples()
   ]).catch(() => {});
 }
+
+export { bundledReferences };

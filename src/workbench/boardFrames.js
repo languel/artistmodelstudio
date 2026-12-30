@@ -177,7 +177,7 @@ function frameDoc(kind, code, token, board, p5Source = '', files = {}, perf = fa
   let fwd = false;
   for (const t of ['pointermove', 'pointerdown', 'pointerup', 'mousemove', 'mousedown', 'mouseup', 'click', 'wheel', 'keydown', 'keyup']) {
     addEventListener(t, e => {
-      if (!fwd) return;
+      if (!fwd || e.target?.closest?.('input,textarea,[contenteditable]')) return;
       const k = t.startsWith('key');
       parent.postMessage({ amsFrame: token, type: 'input', ev: { t, x: k ? 0 : e.clientX / innerWidth, y: k ? 0 : e.clientY / innerHeight, button: e.button, buttons: e.buttons, dx: e.deltaX, dy: e.deltaY, key: e.key, code: e.code, keyCode: e.keyCode, shift: e.shiftKey, ctrl: e.ctrlKey, alt: e.altKey, meta: e.metaKey } }, '*');
     }, true);
@@ -437,7 +437,7 @@ export class BoardFrames {
 
   holdKeys(id, on) { const f = this.frames.get(id); try { f?.iframe?.contentWindow?.postMessage({ amsFrame: f.token, type: 'holdkeys', on: Boolean(on) }, '*'); } catch { /* gone */ } }
   /** Tell a sketch whether to send its pointer and keys on (to the twin in an output window). */
-  sendForward(f) { try { f.iframe?.contentWindow?.postMessage({ amsFrame: f.token, type: 'fwd', on: Boolean(this.app.outputs?.live(f.id)) }, '*'); } catch { /* gone */ } }
+  sendForward(f) { try { f.iframe?.contentWindow?.postMessage({ amsFrame: f.token, type: 'fwd', on: Boolean(this.app.outputs?.live(f.id) || this.app.walkthroughs?.demo?.active) }, '*'); } catch { /* gone */ } }
   sendPipe(f) { try { f.iframe.contentWindow?.postMessage({ amsFrame: f.token, type: 'pipe', on: Boolean(this.pipes?.has(f.id) || this.taps?.get(f.id)?.size) }, '*'); } catch { /* gone */ } }
 
   release(id, f) {
@@ -586,8 +586,11 @@ export class BoardFrames {
     if (!cur) return;
     const code = rewriteControl(cur.code || '', name, value);
     if (code === cur.code) return;
+    const lesson=this.app.walkthroughs?.demo;
+    const start=lesson?.active && lesson.take.clips.length;
     this.app.store.updateBoard(f.id, { code });
     this.ctl(f.id, code);
+    if (typeof start==='number') lesson.control(f.id,name,value,start);
     f.panelSig = `${panelOf(code)}|${JSON.stringify(controlSpecs(code))}`;   // (its own change: the panel stays as it is)
   }
 
@@ -1119,7 +1122,7 @@ export class BoardFrames {
     if (d.type === 'walzer-song') { if (e.source === f?.iframe?.contentWindow) f.walzer?.accept(d); return; }
     const reply = (msg, transfer) => e.source?.postMessage({ amsFrame: d.amsFrame, type: 'reply', id: d.id, ...msg }, '*', transfer);
     if (d.type === 'perf') { this.perf.set(id, { fps: d.fps, calls: d.calls, ms: d.ms, at: performance.now() }); return; }
-    if (d.type === 'input') { this.app.outputs?.forward(id, d.ev, d.amsFrame); return; }
+    if (d.type === 'input') { this.app.walkthroughs?.demo?.frame(id, d.ev); this.app.outputs?.forward(id, d.ev, d.amsFrame); return; }
     // A key the studio keeps for itself, pressed while the sketch had the focus: the studio gets it too.
     if (d.type === 'present?') { try { e.source?.postMessage({ amsFrame: d.amsFrame, type: 'present', on: Boolean(this.app.presenting) }, '*'); } catch { /* gone */ } return; }
     if (d.type === 'hotkey' && d.ev) { document.body.dispatchEvent(new KeyboardEvent('keydown', { ...d.ev, bubbles: true, cancelable: true })); return; }

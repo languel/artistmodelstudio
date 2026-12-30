@@ -86,12 +86,14 @@ function heightFor(md, width) {
   return Math.ceil(h + 8);
 }
 
-export async function buildLessonScene(app, { language = 'studio', expl = false, startAt, lesson: LESSON = SAMPLING, title = `Lesson: ${LESSON.title}${expl || language === 'expl' ? ' (p5.js expl)' : language === 'p5' ? ' (p5.js)' : ''}` } = {}) {
+export async function buildLessonScene(app, { language = 'studio', expl = false, startAt, owner, lesson: LESSON = SAMPLING, title = `Lesson: ${LESSON.title}${expl || language === 'expl' ? ' (p5.js expl)' : language === 'p5' ? ' (p5.js)' : ''}` } = {}) {
   // Bibliography columns: the lesson's, or the sampling lesson's two (pictures, literature).
   const bibs = LESSON.bibliography || [{ title: 'Pictures', items: BIBLIOGRAPHY.pictures, width: 440 }, { title: 'Literature', items: BIBLIOGRAPHY.history }];
   const bibTitle = t => `Bibliography: ${t.toLowerCase()}`, bib1 = bibTitle(bibs[0].title);
   const mainId = LESSON.main || 'seurat';
-  await app.scenes.create({ title });
+  const scene = await app.scenes.create({ title }, owner);
+  if (scene === null) throw Error('Finish the current lesson or scene change first.');
+  if (owner) app.walkthroughs.ownScene();
   // Code is shown formatted (Prettier): in an editor beside the notes (a lesson with a code panel; the column is about 70 wide), or in a
   // callout (about 64 wide), and its long comments wrapped. Once, here, before the boards are made.
   const formatted = new Map(), callouts = new Map();
@@ -107,6 +109,8 @@ export async function buildLessonScene(app, { language = 'studio', expl = false,
       else callouts.set(b, await fmt(useExpl ? b.p5expl : (b.three ?? (native ? b.p5 : p5For(b, LESSON))), b.three ? 'three' : 'p5', 64));
     }
   }
+  if (scene && app.scenes.current?.id !== scene) throw Error('The lesson scene is no longer open.');
+  owner?.controller.signal.throwIfAborted();
   const st = app.store, run = app.runScript || runScript;
   for (const [name, def] of Object.entries(LESSON.sources || {})) {
     if (app.sources.def(name)) continue;

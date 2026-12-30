@@ -59,7 +59,7 @@ export function buildCommands(app) {
   // (Generate and Decide are modes of the Assistant panel)
   for (const [id, [panel, mode]] of Object.entries(app.docks.aliases || {})) if (panel === 'assistant') out.push(cmd('Panel', `Assistant: ${mode[0].toUpperCase()}${mode.slice(1)}`, () => app.docks.open(id), '', `The Assistant panel in ${mode} mode`));
   for (const e of EXERCISES) out.push(cmd('Exercise', e.title, () => { app.docks.open('script'); app.scriptPanel?.setSource(e.source); app.scriptPanel?.run(); }, '', e.brief));
-  for (const w of app.walkthroughs.list()) out.push(cmd('Walkthrough', w.title, () => app.walkthroughs.start(w.id), '', w.summary));
+  for (const w of app.walkthroughs.list().filter(x => !x.course && !x.script)) out.push(cmd('Walkthrough', w.title, () => app.walkthroughs.start(w.id), '', w.summary));
   for (const sc of app.script?.list() || []) out.push(cmd('Script', sc.title, () => app.script.play(sc.id), '', sc.summary));
   for (const sc of app.script?.list() || []) out.push(cmd('Script', `${sc.title}: record as a video`, () => app.script.play(sc.id, { record: {} }), '', 'Records this tab (cropped to the stage) with the narration as MP4 or WebM, with the subtitles as a .vtt file. The browser asks which tab to share; choose this one'));
   for (const sc of app.script?.list() || []) out.push(
@@ -113,11 +113,14 @@ export function buildCommands(app) {
 export function slashCommands(app) {
   const all = slashAll(app);
   // (the lean embedded editor has no presentation, samples, lessons or program boards)
-  return app.embed && !app.embed.full ? all.filter(c => !/^(ui|present|convert|samples|lesson)$/.test(c.name)) : all;
+  return app.embed && !app.embed.full ? all.filter(c => !/^(ui|present|convert|samples|lesson|learn|teach|task)$/.test(c.name)) : all;
 }
 
 function slashAll(app) {
   return [
+    { name: 'task', args: '[brief]', doc: 'Start or resume a focused assistant task', run: arg => { app.docks.open('assistant'); app.setAssistMode('task'); if (arg.trim()) app.tasks.start({ goal:arg }); } },
+    { name: 'learn', args: '[lesson id]', doc: 'Learn, teach and assess', run: arg => arg ? app.walkthroughs.start(arg.trim()) : app.walkthroughs.open() },
+    { name: 'teach', args: '', doc: 'Record a lesson', run: () => app.walkthroughs.open('teach') },
     { name: 'browser', args: '[light | standard]', doc: 'Use only models that run in this browser, with nothing to install: LFM3-Omni for conversation, commands, drawing and voice, and a small coder for writing board code (light: about 1 GB, standard: about 2 GB). Each downloads the first time it is used', run: async arg => { const { browserSetup, BROWSER_TIERS, hasWebGPU } = await import('./browserSetup.js'); if (!hasWebGPU()) { app.log('This browser has no WebGPU. Use Chrome or Edge to run models in the page.', 'error'); return; } const t = browserSetup(app, /light/i.test(arg || '') ? 'light' : 'standard'); app.log(`Browser only (${BROWSER_TIERS[t].label}): LFM3-Omni for conversation and drawing, ${BROWSER_TIERS[t].codeName} for code. They download the first time they are used (about ${BROWSER_TIERS[t].gb} GB in all).`); } },
     { name: 'agent', args: '<what to do>', doc: 'Have the assistant do it where you can watch: the cursor travels to each control, captions say what and why, and it is kept as an agent run you can replay (⋯ › How did you do that?). Pace: the Guide card (Instant to Slow). Without /agent the / field acts quietly. Also: /show', run: arg => { if (!arg) { app.log('/agent <what to do>, for example: /agent describe the scene'); return; } const at = app.pointerAt || [window.innerWidth / 2, window.innerHeight / 3]; return askInFlow(app, arg, { x: at[0], y: at[1] }, { visible: true }); } },
     { name: 'show', args: '<what to do>', doc: 'The same as /agent: do it where you can watch', run: arg => slashAll(app).find(s => s.name === 'agent').run(arg) },
@@ -281,7 +284,7 @@ export function openPalette(app, { compact = false } = {}) {
   const runIt = c => {
     const typed = input.value.trim(), log = typed && c.id !== 'ask' ? app.requests?.start(typed, String(c.id).startsWith('intent:') ? 'phrase' : 'command', { command: c.name }) : null;
     close();
-    try { const r = c.run(); if (r?.then) r.then(() => log && app.requests.done(log), e => { log && app.requests.done(log, { error: e.message }); app.log(e.message, 'error'); }); else log && app.requests.done(log); }
+    try { app.emit('command', c.sc || c.id); const r = c.run(); if (r?.then) r.then(() => log && app.requests.done(log), e => { log && app.requests.done(log, { error: e.message }); app.log(e.message, 'error'); }); else log && app.requests.done(log); }
     catch (e) { log && app.requests.done(log, { error: e.message }); app.log(e.message, 'error'); }
   };
   input.addEventListener('input', () => { index = 0; render(); });

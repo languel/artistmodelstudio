@@ -2,6 +2,8 @@
 
 **A creative environment for teaching and learning, for humans and machines alike.**
 
+[Learning and Assistant guide](docs/learning.md) · tours, lesson recording, paired tutoring and checked tasks
+
 ### ▶ [Open the studio](https://languel.github.io/artistmodelstudio/) · runs in your browser, nothing to install
 
 ![Seurat redrawn in dots, a Schlemmer-style triadic dancer in three.js, the Arecibo message as a playable score, and Muybridge's walker in expressive strokes](docs/images/hero.jpg)

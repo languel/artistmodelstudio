@@ -2,6 +2,8 @@
 
 Artmost exposes the current workbench tool catalog through the browser and a local MCP relay. Call `ams.listTools()` to see the tools available in the open editor.
 
+See [Learning and Assistant](learning.md) for `ams_learn`, `ams_task`, sketch controls, model access and live test results.
+
 ## Delegate work in Artmost
 
 In the Assistant model menu, select **Engine → Pi · LFM3**. The first use downloads the tuned `languel/LFM3-1.7B-pi-GGUF` weights (about 1.1 GB). Inference runs on WebGPU. Settings → Model also has Download and Test. The text model reads document and tool results. Review slide content and visual composition before presenting.

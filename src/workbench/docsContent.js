@@ -85,7 +85,7 @@ Training on finished images teaches surface texture. The studio keeps every step
 
     T('start-walkthroughs', 'Getting started', 'Walkthroughs', 'Guided lessons and tours, played with the real controls.', () => h('div', {},
       prose('Walkthroughs move the guide cursor to the real controls, run actions through the same tools agents use (logged and undoable), and sometimes wait for you. The narration card has Back, Pause, Next and Stop.'),
-      ...app.walkthroughs.list().map(w => h('div', { class: 'wb-doc-card' }, h('div', {}, h('b', {}, w.title), h('p', { class: 'wb-muted' }, `${w.summary} (${w.steps} steps)`)),
+      ...app.walkthroughs.list().filter(w => !w.course && !w.script).map(w => h('div', { class: 'wb-doc-card' }, h('div', {}, h('b', {}, w.title), h('p', { class: 'wb-muted' }, `${w.summary} (${w.steps} steps)`)),
         h('button', { class: 'wb-btn primary', onclick: () => app.walkthroughs.start(w.id) }, 'Start'))))),
 
     T('start-keys', 'Getting started', 'Keys and the palette', 'Shortcuts, the command palette, and the canvas.', () => prose(`

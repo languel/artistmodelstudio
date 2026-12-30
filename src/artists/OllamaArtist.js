@@ -185,6 +185,20 @@ export class OllamaArtist extends Artist {
     return this._rec.get(model);
   }
 
+  /** Request native function calls without executing them. The task runner validates the proposals. */
+  async proposeTools({ messages, tools, signal }) {
+    const res = await fetch(`${this.endpoint}/api/chat`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
+      body: JSON.stringify({ model: this.model, stream: false, think: false, messages,
+        tools: tools.map(({ name, description, parameters }) => ({ type: 'function', function: { name, description, parameters } })),
+        options: { temperature: 0, num_predict: 750 }
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw Error(data?.error || `HTTP ${res.status}`);
+    return data.message;
+  }
+
   async complete({ system, user, image = null, temperature = null, signal, json = false, maxTokens = 2000, model = this.model } = {}) {
     const res = await fetch(`${this.endpoint}/api/chat`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,

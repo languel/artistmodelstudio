@@ -3,6 +3,7 @@
  * and the process document at the center. Everything the user can do is also a
  * command (see mcp.js), so agents drive the same surface.
  */
+import { FocusedTask } from './task.js';
 import { mountAssist } from './panels/assist.js';
 import { Speaker } from './voiceOut.js';
 import { RequestLog } from './requestLog.js';
@@ -520,6 +521,13 @@ export class Workbench {
     this.canvas?.finishClickPath?.();
     this.tool = t; this.canvas?.updateCursor(); this.canvas?.invalidate(); this.canvas?.paintAffected?.(); this.emit('tool'); this.renderChrome();
   }
+  async lessonReference(id) {
+    const { bundledReferences } = await import('./samples.js');
+    const ref = bundledReferences?.().find(r => r.id === id);
+    if (!ref) throw Error('This lesson requires a reference bundled with the full studio.');
+    return this.assetStore.ensureReference(ref);
+  }
+
   setViewMode(m) { this.view.mode = m; this.canvas.invalidate(); this.emit('view'); this.renderChrome(); }
   setUpTo(i) { this.view.upTo = i; this.canvas.upTo = i; this.canvas.invalidate(); this.emit('view'); }
   selectedElements() { return this.store.doc.elements.filter(e => this.canvas?.selected.has(e.id)); }
@@ -1591,7 +1599,7 @@ export class Workbench {
     if (this.persist) {
       let t = 0;
       try { const v = localStorage.getItem(`${DOC_KEY}_saved`); t = v != null ? Number(v) || 0 : localStorage.getItem(DOC_KEY) ? Infinity : 0; } catch { /* ignore */ }
-      if (t !== Infinity) this.scenes.restoreNewer(t).catch(() => {});
+      if (t !== Infinity) this.sceneReady = this.scenes.restoreNewer(t).catch(() => {});
     }
     this.scenes.on(() => this.renderChrome());
     if (!this.embed) { try { const u = JSON.parse(localStorage.getItem('ams_ui') || 'null'); if (u) requestAnimationFrame(() => this.setUI(u)); } catch { /* ignore */ } }   // (an embedded editor is told its interface by the host)
@@ -1623,6 +1631,7 @@ export class Workbench {
     window.addEventListener('pointermove', e => { this.pointerClient = [e.clientX, e.clientY]; }, { capture: true, passive: true });
     this.shortcuts = new Shortcuts(this);
     this.userActions = new UserActions(this);   // (the keys and clicks you make, and what they do: View → Show user actions)
+    if (!this.embed || this.embed.full) this.tasks = new FocusedTask(this);
     this.registerPanels();
     const hadCamera = Boolean(localStorage.getItem('ams_workbench_camera_v1'));
     this.docks.render();
@@ -1633,6 +1642,7 @@ export class Workbench {
     this.followSources();
     this.sources.startAll();
     initWorkbenchMCP(this);
+    if (!this.embed || this.embed.full) this.walkthroughs.boot().catch(e => this.log('Learn · ' + e.message, 'error'));
     this.diagnostics = startDiagnostics(this);
     // Copy: the selected marks as studio JSON (paste them into any scene, or another tab).
     document.addEventListener('copy', e => {
@@ -1681,6 +1691,7 @@ export class Workbench {
     reg('assistant', 'Assistant', 'chat', 'right', mountAssist);   // Chat, Generate and Decide are its modes (panels/assist.js)
     reg('settings', 'Settings', 'gear', 'right', mountSettings);
     reg('shortcuts', 'Shortcuts', 'keyboard', 'right', mountShortcuts);
+    if (!this.embed || this.embed.full) reg('learn', 'Learn', 'book', 'right', el => this.walkthroughs.mount(el));
     reg('docs', 'Docs', 'help', 'right', mountDocs);   // (a question mark, last in the row)
     reg('timeline', 'Timeline', 'film', 'bottom', mountTimeline);
     reg('mixer', 'Mixer', 'mixer', 'bottom', mountMixer);
@@ -2934,6 +2945,7 @@ export class Workbench {
       { label: 'Settings', keys: this.shortcuts.label('app.settings'), run: () => this.docks.open('settings') },
       { label: 'Shortcuts', keys: this.shortcuts.label('app.shortcuts'), run: () => this.docks.open('shortcuts') },
       { label: 'Command palette', keys: this.shortcuts.label('app.palette'), run: () => openPalette(this) },
+      ...(!this.embed || this.embed.full ? [{ label: 'Learn', hint: 'Walkthroughs, tutoring and recording', run: () => this.walkthroughs.open() }] : []),
       { label: 'Docs', keys: this.shortcuts.label('app.docs'), run: () => this.openDocs() },
       '-',
       { label: 'Toolbar', items: [

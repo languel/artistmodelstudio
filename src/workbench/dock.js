@@ -55,6 +55,7 @@ export class DockManager {
   register(panel) {
     const body = document.createElement('div');
     body.className = 'wb-panel-body';
+    body.dataset.panel = panel.id;
     this.panels.set(panel.id, { ...panel, body, mounted: false });
     if (!this.state.panels[panel.id]) this.state.panels[panel.id] = { placement: panel.natural, open: panel.openByDefault !== false, x: 80, y: 80, w: 340, h: 480 };
   }

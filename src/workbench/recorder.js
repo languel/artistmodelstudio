@@ -328,10 +328,10 @@ export class Recorder {
 
   onTool(name, args, { replay = false, summary = '', quiet = false } = {}) {
     // (quiet: the quick command field. An edit you asked for in passing is not an agent's run to keep: no take of its own.)
-    if (!this.take && this.settings.autoAgents && !replay && !quiet && !/^ams_(record|timeline|wb_state|vocabulary|get|snapshot|candidates|pending|sessions|show|decision_pending|decision_labels|layout|score)$/.test(name)) {
+    if (!this.take && !this.app.walkthroughs?.run && this.settings.autoAgents && !replay && !quiet && !/^ams_(record|timeline|wb_state|vocabulary|get|snapshot|candidates|pending|sessions|show|decision_pending|decision_labels|layout|score)$/.test(name)) {
       this.start({ title: `Agent run ${new Date().toLocaleString()}`, source: 'agent' });
     }
-    if (!this.take) return;
+    if (!this.take || this.take.source === 'lesson') return;
     this.push({ track: 'action', start: this.now(), dur: 600, name, label: summary || name.replace(/^ams_/, '').replace(/_/g, ' '), args: brief(args) });
   }
 }

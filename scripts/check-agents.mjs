@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline';
 import puppeteer from 'puppeteer-core';
 
 const url = process.argv[2] || 'http://127.0.0.1:3017/';
-const browser = await puppeteer.launch({ executablePath: process.env.CHROME || [
+const browser = await puppeteer.launch({ args: process.env.AMS_WEBMCP ? ['--enable-experimental-web-platform-features'] : [], executablePath: process.env.CHROME || [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'
 ].find(existsSync) });
 const mcp = spawn(process.execPath, ['src/mcp/mcpServer.js'], { env: { ...process.env, AMS_STUDIO_URL: new URL(url).origin } });
@@ -32,6 +32,7 @@ try {
   await page.goto(url);
   await page.waitForFunction(() => window.ams?.act);
   assert.equal(await page.evaluate(async () => (await ams.state()).enabled), false);
+  assert.match(await page.evaluate(()=>ams.callTool('ams_task',{action:'start',goal:'Test'}).then(()=>'',e=>e.message)),/Enable Agent controls/);
   await page.goto(new URL('?agent=1', url).href);
   await page.waitForFunction(() => window.ams?.act);
   await page.waitForFunction(async () => (await (await fetch('/__ams/tabs')).json()).at(-1)?.url.includes('agent=1'));
@@ -61,6 +62,90 @@ try {
   assert.equal((await call('ams_answer', { id: turn.id, text })).delivered, false);
   assert.equal((await page.evaluate(() => window.task)).say, 'Shown');
   assert.equal((await call('ams_toolbar')).modular, true);
+  // A focus task can span several external turns. Stale answers, including answers to a paused request, must not edit the drawing.
+  assert.ok(tools.some(t=>t.name==='ams_task') && tools.some(t=>t.name==='ams_learn'));
+  const web=await page.evaluate(async()=>{
+    const c=document.modelContext || navigator.modelContext;
+    const registration={hasContext:!!c,registered:ams.webTools};
+    if(!c)return registration;
+    const list=await c.getTools?.();
+    const test=navigator.modelContextTesting;
+    if(!c.executeTool && !test?.executeTool)return registration;
+    const run=async(name,args)=>{
+      const tool=list?.find(t=>t.name===name);
+      const raw=c.executeTool ? await c.executeTool(tool,args) : await test.executeTool(name,JSON.stringify(args));
+      const reply=typeof raw==='string' ? JSON.parse(raw) : raw;
+      if(reply.isError) throw Error(reply.content[0].text);
+      return JSON.parse(reply.content[0].text);
+    };
+    const state=await run('ams_learn',{action:'state'});
+    const task=await run('ams_task',{action:'status'});
+    await run('ams_command',{id:'tool.line'});
+    const tool=(await run('ams_wb_state',{})).tool;
+    return {...registration,state,task,tool};
+  });
+  if(web.hasContext) assert.ok(web.registered.includes('ams_task') && web.registered.includes('ams_learn'));
+  if (process.env.AMS_WEBMCP) {
+    assert.equal(web.state?.status,'idle');
+    assert.equal(web.task?.status,'idle');
+    assert.equal(web.tool,'line');
+    console.log('Executed lesson, task, command and readback through browser WebMCP.');
+  }
+  console.log('WebMCP registered',web.registered?.length || 0,'tools in',await browser.version());
+  await call('ams_scene',{action:'new',title:'Task rehearsal'});
+  const waitTurn=async()=>{
+    await page.waitForFunction(()=>ams.app.artists.get('agent').asking);
+    const turn=await call('ams_pending');
+    assert.equal(turn.kind,'task');
+    return turn;
+  };
+  const reply=(id,actions,done=true)=>call('ams_answer',{id,text:JSON.stringify({actions,done})});
+  const draw={tool:'ams_add',args:{shape:'circle',box:[300,200,400,300],fill:'#114499'}};
+  const select={tool:'ams_select',args:{id:'circle'}};
+  await call('ams_task',{action:'start',show:false,steps:[
+    {goal:'Draw one blue circle next to the point.',checks:{marks:2,hasMarks:[{fill:'#114499'}]}},
+    {goal:'Select the circle.',checks:{selected:1}}
+  ]});
+  const stale=await waitTurn();
+  await call('ams_add',{role:'point',points:[[120,440]]});
+  assert.ok((await reply(stale.id,[draw])).delivered);
+  const next=await waitTurn();
+  assert.notEqual(next.id,stale.id);
+  assert.equal((await call('ams_wb_state')).elements,1);
+  assert.match(JSON.parse(next.user).feedback,/document changed/);
+  assert.ok((await reply(next.id,[draw])).delivered);
+  const interrupted=await waitTurn();
+  assert.equal((await call('ams_wb_state')).elements,2);
+  await call('ams_task',{action:'pause'});
+  assert.equal((await reply(interrupted.id,[select])).delivered,false);
+  await page.waitForFunction(()=>!ams.app.tasks.controller);
+  await page.evaluate(async()=>{await ams.app.scenes.persist();ams.app.saveDoc();});
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.ams?.app?.tasks);
+  await page.evaluate(()=>ams.app.walkthroughs.ready.then(()=>true));
+  const checkpoint=await call('ams_task',{action:'status'});
+  assert.equal(checkpoint.status,'paused');
+  assert.equal(checkpoint.index,1);
+  assert.equal(checkpoint.items[0].status,'verified');
+  await call('ams_task',{action:'resume',guidance:'Select by shape name.'});
+  const resumed=await waitTurn();
+  assert.match(resumed.user,/Select by shape name/);
+  assert.ok((await reply(resumed.id,[select])).delivered);
+  await page.waitForFunction(()=>!ams.app.tasks.controller);
+  const job=await call('ams_task',{action:'status'});
+  assert.equal(job.status,'finished',job.error);
+  assert.equal(job.items[1].status,'verified');
+  assert.equal((await call('ams_wb_state')).elements,2);
+  const list=await call('ams_learn',{action:'list'});
+  assert.ok(list.some(x=>x.id==='teach-tour'));
+  const l=await call('ams_learn',{action:'start',mode:'guide',pace:0,id:'flight'});
+  assert.equal(l.step,2);
+  const example=await call('ams_learn',{action:'do',attempt:l.attempt});
+  assert.equal(example.result.via,'assisted');
+  await call('ams_learn',{action:'stop'});
+  await call('ams_learn',{action:'restore'});
+  assert.equal((await call('ams_wb_state')).elements,2);
+  console.log('MCP task handoff, late-answer guard, pause across reload, resume, lesson and restore passed.');
   const { board } = await call('ams_circuit', { action: 'create', controller: 'uno' });
   const source = 'void setup() {}\nvoid loop() {}';
   assert.equal((await call('ams_circuit', { action: 'sketch', board, source })).source, source);

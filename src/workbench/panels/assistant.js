@@ -86,7 +86,7 @@ ${tools}
 To create and open a scene use ams_scene {"action":"new"}. To set the next pen stroke use ams_active_brush {"action":"set","id":"pen","stroke":"red","activate":true}. Do not repeat successful edits.
 Every action may include "narrate": one short sentence explaining it to the user.
 To draw, prefer ams_run_score with a score (JS: artboard, stage, point, line, plane, guide, gesture, note, decide, walk, circle, rect, random, noise, range). Call ams_vocabulary if you need the full vocabulary.
-To show how something was done, use ams_sessions with action "replay".
+To teach or practice, use ams_learn. Start with action "list" or "state", choose "start" and mode "show", "guide" or "try". Use "hint", "show", "do", "assess" or "submit" for the current step. To replay an agent session, use ams_sessions with action "replay".
 
 Current state: ${state}
 
@@ -315,6 +315,13 @@ export function mountAssistant(root, app) {
     if (!text || busy) return;
     input.value = ''; grow();
     if (text.startsWith('!')) { await runCommand(text); return; }
+    if (/^\/task(?:\s|$)/i.test(text) && app.tasks) {
+      app.docks.open('assistant'); app.setAssistMode('task');
+      const goal=text.slice(5).trim();
+      if (!goal) return {say:'Task opened.'};
+      try { app.tasks.start({goal}); return {say:'Started a task.'}; }
+      catch(e) { app.taskInput.value=goal; app.taskMessage.textContent=e.message; return {error:e.message}; }
+    }
     const files = attachments.splice(0); paintChips();
     add('you', files.length ? `${text}\n${files.map(f => `📎 ${f.name}`).join('  ')}` : text);
     const full = files.length ? `${text}\n\n${files.map(f => `Attached ${f.name}:\n\`\`\`\n${f.text}\n\`\`\``).join('\n\n')}` : text;

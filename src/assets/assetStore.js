@@ -273,18 +273,36 @@ export class AssetStore {
     this.emit();
   }
 
+  /** A lesson may start before first-run seeding finishes. Share each in-flight load. */
+  ensureReference(r) {
+    this.loadingRefs ||= new Map();
+    if (!this.loadingRefs.has(r.id)) {
+      const pending = this.loadReference(r).finally(() => this.loadingRefs.delete(r.id));
+      this.loadingRefs.set(r.id, pending);
+    }
+    return this.loadingRefs.get(r.id);
+  }
+
+  async loadReference(r) {
+    const id = 'klee:' + r.id;
+    const current = await this.get(id);
+    if (current) return current;
+    const response = await fetch(r.url);
+    if (!response.ok) throw Error('Missing reference “' + r.title + '”.');
+    return this.add(await response.blob(), {
+      id, title: r.title, kind: 'klee', folder: 'Klee',
+      tags: ['klee', String(r.year || '')].filter(Boolean),
+      meta: { artist: r.artist, year: r.year, source: r.source?.commonsPage, rights: r.rights?.commonsLicense }
+    });
+  }
+
   /** Seed the bundled Klee references once. */
   async seed(refs) {
     const key = 'ams_assets_seeded_v1';
     try { if (localStorage.getItem(key)) return; } catch { /* storage unavailable */ }
     for (const r of refs) {
       try {
-        const blob = await (await fetch(r.url)).blob();
-        await this.add(blob, {
-          id: 'klee:' + r.id, title: r.title, kind: 'klee', folder: 'Klee',
-          tags: ['klee', String(r.year || '')].filter(Boolean),
-          meta: { artist: r.artist, year: r.year, source: r.source?.commonsPage, rights: r.rights?.commonsLicense }
-        });
+        await this.ensureReference(r);
       } catch (err) { console.warn('Could not seed', r.id, err); }
     }
     try { localStorage.setItem(key, '1'); } catch { /* storage unavailable */ }

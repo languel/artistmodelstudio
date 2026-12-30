@@ -78,7 +78,7 @@ function catalog(app) {
     return { ...folder(title, items), id };
   });
   categories.push(folder('Lessons', lessons));
-  categories.push(folder('Walkthroughs', app.walkthroughs.list().map(w =>
+  categories.push(folder('Walkthroughs', app.walkthroughs.list().filter(w => !w.course && !w.script).map(w =>
     entry(w.title, () => app.walkthroughs.start(w.id), w.summary))));
   if (user.length) categories.push(folder('User', user));
   return { categories, lessons };

@@ -119,7 +119,7 @@ export class OpenAICompatibleArtist extends Artist {
     const res = await fetch(this.modelsURL(), { headers });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data?.error?.message || data?.message || `HTTP ${res.status}`);
-    const list = (Array.isArray(data) ? data : data.data || data.models || []).map(m => { const id = String(m.id || m.name || '').replace(/^models\//, ''); return { id, name: m.name && m.name !== m.id && !/^models\//.test(m.name) ? `${m.name} (${id})` : id }; }).filter(m => m.id && !/embed|rerank|safety-guard|guard|content-safety/i.test(m.id));   // (only models that chat)
+    const list = (Array.isArray(data) ? data : data.data || data.models || []).map(m => { const id = String(m.id || m.name || '').replace(/^models\//, ''); return { id, description: m.description, name: m.name && m.name !== m.id && !/^models\//.test(m.name) ? `${m.name} (${id})` : id }; }).filter(m => m.id && !/embed|rerank|safety-guard|guard|content-safety/i.test(m.id));   // (only models that chat)
     const shaped = shapeProviderModels(list.sort((a, b) => a.id.localeCompare(b.id)), this.catalogName);
     this.decisionModels = shaped.decision;   // (set apart: they answer /v1/systemone, not chat)
     this.fetched = shaped.chat;

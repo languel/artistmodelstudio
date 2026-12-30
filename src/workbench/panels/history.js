@@ -102,6 +102,7 @@ export function mountHistory(root, app) {
       h('button', { class: 'wb-icon-btn', title: playing ? 'Stop' : 'Play the selected changes in order, each at its own pace (Space; muted ones are skipped)', disabled: !n && !playing, onclick: () => (playing ? stopPlay() : playSteps([...selected])), html: icon(playing ? 'stop' : 'play') }),
       h('span', { style: { flex: 1 } }),
       h('span', { class: 'wb-muted wb-small' }, n ? `${n} selected` : `${H().entries.length}`),
+      h('button', { class: 'wb-icon-btn', title: 'Create a lesson from History', disabled: !H().entries.length, html: icon('book'), onclick: () => app.walkthroughs.edit(app.walkthroughs.history(),true) }),
       h('button', { class: 'wb-btn', disabled: !n, title: 'A new take from the selected changes (or drag them onto the Timeline)', onclick: makeTake }, 'Make take'),
       h('button', { class: 'wb-icon-btn', title: 'Forget the history so far (the drawing is unchanged)', onclick: async () => { if (await askConfirm('Clear the history? The drawing stays as it is.')) { selected.clear(); H().clear(); } }, html: icon('trash') }));
   };

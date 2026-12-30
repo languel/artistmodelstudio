@@ -98,9 +98,18 @@ export class Scenes {
     await put(this.list.active, this.snapshot());
   }
 
+  // A lesson owns its practice scene until the learner chooses Keep or Restore.
+  // Prevent a late keyboard shortcut or tool call from directing a step at the original.
+  blocked(owner) {
+    const lesson = this.app.walkthroughs?.run;
+    if (!lesson || lesson === owner) return false;
+    this.app.log?.('Exit the lesson and choose Keep or Restore before changing scenes.');
+    return true;
+  }
+
   /** Open another scene (the current one is kept as it is). */
-  async switchTo(id) {
-    if (this.busy || id === this.list.active || !this.list.scenes.some(s => s.id === id)) return;
+  async switchTo(id, owner) {
+    if (this.blocked(owner) || this.busy || id === this.list.active || !this.list.scenes.some(s => s.id === id)) return;
     this.busy = true;
     try {
       await this.saveCurrent();
@@ -135,18 +144,18 @@ export class Scenes {
   }
 
   /** A new scene: empty, a copy of a document (an opened asset, a file), and open it. */
-  async create({ doc = null, title = null } = {}) {
-    if (this.busy) return null;
+  async create({ doc = null, title = null } = {}, owner) {
+    if (this.blocked(owner) || this.busy) return null;
     this.busy = true;
     try {
       await this.saveCurrent();
       const d = normalizeDocument(doc || createDocument({ title: title || `Scene ${this.list.scenes.length + 1}` }));
       if (title) d.title = title;
       const id = newSceneId();
+      await put(id, { doc: d, saved: Date.now() });
       this.list.scenes.splice(this.list.scenes.findIndex(s => s.id === this.list.active) + 1, 0, { id, title: d.title });
       this.list.active = id;
       this.saveList();
-      await put(id, { doc: d, saved: Date.now() });
       this.open(d);
       return id;
     } finally { this.busy = false; }
@@ -159,13 +168,14 @@ export class Scenes {
   }
 
   /** Remove a scene (not the last). Its drawing is gone: save it to Assets first to keep it. */
-  async remove(id = this.list.active) {
-    if (this.list.scenes.length < 2) return false;
+  async remove(id = this.list.active, owner) {
+    if (this.blocked(owner) || this.list.scenes.length < 2) return false;
     const i = this.list.scenes.findIndex(s => s.id === id);
     if (i < 0) return false;
     if (id === this.list.active) {
       const next = this.list.scenes[i + 1] || this.list.scenes[i - 1];
-      await this.switchTo(next.id);
+      await this.switchTo(next.id, owner);
+      if (id === this.list.active) return false;
     }
     this.list.scenes = this.list.scenes.filter(s => s.id !== id);
     this.memory.delete(id);
@@ -191,6 +201,7 @@ export class Scenes {
 
   /** Start over: one empty scene; the others are gone (keep them in Assets first to keep them). */
   async resetProject() {
+    if (this.blocked()) return false;
     const old = this.list.scenes.map(s => s.id);
     const id = newSceneId();
     const d = createDocument({ title: 'Scene 1' });
@@ -203,6 +214,7 @@ export class Scenes {
   }
 
   rename(id, title) {
+    if (id !== this.list.active && this.blocked()) return;
     if (id === this.list.active) { this.app.store.change('title', d => { d.title = title; }); return; }
     const s = this.list.scenes.find(x => x.id === id);
     if (!s) return;

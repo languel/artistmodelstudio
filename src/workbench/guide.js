@@ -29,7 +29,7 @@ export class Guide {
     this.app = app;
     this.enabled = true;
     try { this.pace = Number(localStorage.getItem(PACE_KEY) ?? 1); } catch { this.pace = 1; }
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) this.pace = 0;
+    this.reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     this.cursor = h('div', { class: 'wb-guide-cursor', html: pointerSvg('arrow') });
     this.hot = POINTER_SHAPES.arrow.hot;
     this.halo = h('div', { class: 'wb-guide-halo' });
@@ -69,7 +69,7 @@ export class Guide {
     this.cursor.style.setProperty('--glow', String(glow));
   }
 
-  get active() { return this.enabled && this.pace > 0; }
+  get active() { return this.enabled && this.pace > 0 && !this.reduceMotion?.matches; }
   wait(ms) { return new Promise(r => setTimeout(r, ms * this.pace)); }
 
   place(x, y) { this.pos = { x, y }; this.cursor.style.transform = `translate(${x - this.hot[0]}px, ${y - this.hot[1]}px)`; }

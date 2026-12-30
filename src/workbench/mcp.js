@@ -1,6 +1,6 @@
 /**
  * Workbench tools for agents: the same actions a user takes, as MCP tools.
- * Exposed on window.ams, navigator.modelContext (when present), and the dev relay
+ * Exposed on window.ams, document.modelContext or navigator.modelContext (when present), and the dev relay
  * (/__ams/*) that src/mcp/mcpServer.js proxies for Claude Code and other clients.
  * Every mutating call is written to the Log in purple.
  */
@@ -44,6 +44,29 @@ export function workbenchTools(app) {
   const png = c => c.toDataURL('image/png');
   return [
     ...agentTools(app),
+    { name:'ams_select', description:'Select marks by id, ids, last, all, color or shape. Empty ids clears selection.',
+      inputSchema:S({ id:str('Mark id or name'), ids:{ type:'array', items:str('Mark') } }), run:a=>{
+        const refs = a.ids || (a.id ? [a.id] : []);
+        const ids = resolveMarks(app,refs);
+        if (refs.length && !ids.length) throw Error('No matching marks.');
+        app.selectIds(ids);
+        return { selected:[...app.canvas.selected] };
+      } },
+    ...(app.tasks ? [{ name:'ams_task', description:'Run a persistent task via the chosen Assistant. Start with goal or steps [{goal,checks}], then read status, pause, resume with guidance or stop. Checks include title, marks, hasMarks, selected, panel, hasBoard, tool.',
+      inputSchema:S({action:str('start | status | list | select | pause | resume | stop'),id:str('Task id'),goal:str('Brief or numbered steps'), steps:{type:'array',items:{type:'object'}}, show:bool('Show actions'), guidance:str('Extra guidance')}),
+      run:a=>{
+        const t=app.tasks;
+        if (!app.agentControls) {
+          if (!a.action || a.action==='status') return {status:t.job?.status || 'idle'};
+          throw Error('Enable Agent controls to operate Assistant tasks.');
+        }
+        if (a.action==='start') return t.start({goal:a.goal,steps:a.steps,show:a.show});
+        if (a.action==='select') return t.select(a.id);
+        if (a.action==='list') return [t.job,...t.recent].filter(Boolean).map(j=>({id:j.id,goal:j.items[0].goal,status:j.status}));
+        if (a.action==='resume') return t.resume(a.guidance);
+        if (a.action==='pause' || a.action==='stop') t.pause(a.action==='stop');
+        return t.state();
+      } }] : []),
     { name: 'ams_pi', description: 'Delegate a checklist to the local Pi browser agent. Select Pi in Assistant with Studio tools on and enable Agent controls first. Start returns immediately. Poll status or stop.',
       inputSchema: S({ action: { type: 'string', enum: ['status', 'start', 'stop'] }, tasks: { type: 'array', items: str('One concrete task'), maxItems: 12 } }),
       run: ({ action = 'status', tasks }) => {
@@ -297,7 +320,7 @@ export function workbenchTools(app) {
       if (a.download) download(html, `${String(a.title || doc().title || 'page').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.html`, 'text/html');
       return { html, bytes: html.length };
     } },
-    { name: 'ams_board', description: 'Boards (artboards; the main one is the drawing\'s artboard at the origin). list; add {title, width, height, x?, y?, ground?} (placed right of the others unless x, y); update {id, patch: {title, width, height, x, y, ground (paper; any color, transparent, or 8-digit hex with opacity), hideLabel (no title above the board), opacity (0 to 1: the board as a layer), blend (normal | multiply | screen | overlay | darken | lighten | difference | exclusion | add: how it mixes with what is under it; later boards are above earlier ones), hideBorder (no shadow or frame line: with both on the board is only structure and draws just its marks), locked, hidden, kind, code, mask (crop its marks to the board), maskWith {source | board, mode: luma | alpha, invert, feather, fx}, fx [post effects on its picture], sourceFx [on the source under it]}} (effects and masks are opt-in; ams_vocabulary lists the effects) (moving a board moves its marks; kind: drawing | markdown | html | p5 | three, with code its source: Markdown with math, Mermaid, callouts and [[links]], an HTML page, a p5 sketch with window.ams, or a three.js sketch: an ES module that imports \'three\' and addons, with ams.width and ams.height); move {id, delta} in the sequence; delete {id, deleteMarks?} (marks go to the blackboard unless deleteMarks); go {id} (make active and fit the view); train {id} (the board models learn from); assign {id, ids} (put marks on a board; id "_" is the blackboard); code {id, source} (the board\'s own score: runs with the board as its artboard, fractions of the board, and replaces the marks its last run made; kept on the board, shown on the page). Scores use board(title) to draw on a board.', inputSchema: S({ action: { type: 'string', enum: ['list', 'add', 'update', 'move', 'delete', 'go', 'train', 'assign', 'code'] }, id: str('Board id or title'), source: str('Code (action code)'), title: str(''), width: num(''), height: num(''), x: num(''), y: num(''), ground: str(''), patch: { type: 'object' }, delta: num('±1'), deleteMarks: { type: 'boolean' }, ids: { type: 'array', items: { type: 'string' } } }, ['action']), run: (a) => {
+    { name: 'ams_board', description: 'Boards (artboards; the main one is the drawing\'s artboard at the origin). list; add {title, width, height, x?, y?, ground?} (placed right of the others unless x, y); update {id, patch: {title, width, height, x, y, ground (paper; any color, transparent, or 8-digit hex with opacity), hideLabel (no title above the board), opacity (0 to 1: the board as a layer), blend (normal | multiply | screen | overlay | darken | lighten | difference | exclusion | add: how it mixes with what is under it; later boards are above earlier ones), hideBorder (no shadow or frame line: with both on the board is only structure and draws just its marks), locked, hidden, kind, code, mask (crop its marks to the board), maskWith {source | board, mode: luma | alpha, invert, feather, fx}, fx [post effects on its picture], sourceFx [on the source under it]}} (effects and masks are opt-in; ams_vocabulary lists the effects) (moving a board moves its marks; kind: drawing | markdown | html | p5 | three, with code its source: Markdown with math, Mermaid, callouts and [[links]], an HTML page, a p5 sketch with window.ams, or a three.js sketch: an ES module that imports \'three\' and addons, with ams.width and ams.height); move {id, delta} in the sequence; delete {id, deleteMarks?} (marks go to the blackboard unless deleteMarks); go {id} (make active and fit the view); select {id} (show board handles); train {id} (the board models learn from); assign {id, ids} (put marks on a board; id "_" is the blackboard); code {id, source} (the board\'s own score: runs with the board as its artboard, fractions of the board, and replaces the marks its last run made; kept on the board, shown on the page). Scores use board(title) to draw on a board.', inputSchema: S({ action: { type: 'string', enum: ['list', 'add', 'update', 'move', 'delete', 'go', 'select', 'train', 'assign', 'code'] }, id: str('Board id or title'), source: str('Code (action code)'), title: str(''), width: num(''), height: num(''), x: num(''), y: num(''), ground: str(''), patch: { type: 'object' }, delta: num('±1'), deleteMarks: { type: 'boolean' }, ids: { type: 'array', items: { type: 'string' } } }, ['action']), run: (a) => {
       const list = () => boardsOf(doc()).map((b, i) => ({ index: i, id: b.id, title: b.title, x: b.x, y: b.y, width: b.width, height: b.height, ground: b.ground, marks: marksOf(doc(), b.id).length, main: b.main, train: trainBoard(doc()) === b.id }));
       if (a.action === 'list') return { boards: list(), blackboard: marksOf(doc(), BLACKBOARD).length, active: app.activeBoard || MAIN };
       if (a.action === 'add') { const b = app.store.addBoard({ title: a.title, width: a.width, height: a.height, x: a.x, y: a.y, ground: a.ground }, { by: 'agent' }); return b; }
@@ -307,7 +330,9 @@ export function workbenchTools(app) {
       if (a.action === 'update') app.store.updateBoard(b.id, a.patch || {}, { by: 'agent' });
       if (a.action === 'move') app.store.moveBoard(b.id, a.delta || 1, { by: 'agent' });
       if (a.action === 'delete') app.store.removeBoard(b.id, { deleteMarks: Boolean(a.deleteMarks) }, { by: 'agent' });
+      if (!['update','move','delete','go','select','train','assign','code'].includes(a.action)) throw Error('Unknown board action.');
       if (a.action === 'go') app.goToBoard(b.id);
+      if (a.action === 'select') { app.setTool('select');app.canvas.selectBoard(b.id);app.canvas.invalidate(); }
       if (a.action === 'train') app.store.setTrainBoard(b.id, { by: 'agent' });
       if (a.action === 'assign') app.store.assignBoard(a.ids || [], b.id, { by: 'agent' });
       if (a.action === 'code') { const r = app.store.runBoardCode(b.id, a.source || '', runScript, { by: 'agent' }); if (r.error) return { error: r.error, line: r.line }; return { ok: true, marks: r.marks, logs: r.logs }; }
@@ -341,11 +366,21 @@ export function workbenchTools(app) {
       const x = await app.saveToAssets();
       return { id: x.id, title: x.title };
     } },
-    { name: 'ams_assets', description: 'List assets (query words, #tag), or open one by id (processes load; images become the reference underlay).', inputSchema: S({ query: str(''), open: str('Asset id to open') }), run: async (a) => {
-      if (a.open) { const x = await app.assetStore.get(a.open); if (!x) throw new Error('Not found'); await app.openAsset(x); return { opened: x.title }; }
+    { name: 'ams_assets', description: 'List assets by query or #tag. Open by id. Images open as source boards unless asReference is true.', inputSchema: S({ query: str(''), open: str('Asset id to open'), asReference: { type:'boolean', description:'Use this image as the reference underlay for ams_analyze' } }), run: async (a) => {
+      if (a.open) {
+        const x = await app.assetStore.get(a.open);
+        if (!x) throw new Error('Asset not found: ' + a.open);
+        if (a.asReference) {
+          if (!x.blob?.type.startsWith('image/')) throw Error('Choose an image asset for the reference.');
+          await app.setReferenceFromBlob(x.blob, x.title);
+        } else await app.openAsset(x);
+        return { opened: x.title, asReference: !!a.asReference };
+      }
       return (await app.assetStore.all()).filter(x => matches(x, a.query || '')).map(x => ({ id: x.id, title: x.title, kind: x.kind, folder: x.folder, tags: x.tags, rating: x.rating }));
     } },
     { name: 'ams_panel', description: 'Open a panel (stages, assets, properties, script, process, log) or move it: left, right, bottom, floating.', inputSchema: S({ id: str(''), to: str('open | left | right | bottom | floating | close') }, ['id']), run: (a) => {
+      if (!app.docks.panels.has(a.id) && !Object.hasOwn(app.docks.aliases,a.id)) throw Error('Unknown panel. Choose '+[...app.docks.panels.keys()].join(', '));
+      if (a.to && !['open','left','right','bottom','floating','close'].includes(a.to)) throw Error('Unknown panel placement.');
       if (!a.to || a.to === 'open') app.docks.open(a.id); else if (a.to === 'close') app.docks.close(a.id); else app.docks.move(a.id, a.to);
       return { ok: true };
     } },
@@ -398,11 +433,20 @@ export function workbenchTools(app) {
       const saved = a.save ? await app.decider.saveToProject() : undefined;
       return { count: labels.length, saved, bySource: labels.reduce((m, l) => ((m[l.meta?.source] = (m[l.meta?.source] || 0) + 1), m), {}) };
     } },
-    { name: 'ams_walkthrough', description: 'Walkthroughs (guided lessons and tours with the real controls): action "list", "start" {id}, or "stop".', inputSchema: S({ action: str('list | start | stop'), id: str('Walkthrough id') }), run: (a) => {
-      if (a.action === 'start') { app.walkthroughs.start(a.id).catch(e => app.log(e.message, 'error')); return { started: a.id }; }
-      if (a.action === 'stop') { app.walkthroughs.stop(); return { ok: true }; }
-      return app.walkthroughs.list();
-    } },
+    ...(!app.embed || app.embed.full ? ['ams_learn','ams_walkthrough'].map(name => ({
+      name, description: 'Teach or learn in Artmost. List lessons, start by id in show/guide/try, get state, help, assess, submit or give feedback. Use schema for authoring. Restore after stop or completion.',
+      inputSchema: S({ action: { type: 'string', enum: ['list','get','open','start','state','pause','resume','pace','next','back','skip','replay','stop','keep','restore','mode','hint','show','do','retry','choose','assess','submit','feedback','ask','stopTurn','roles','trace','record','endRecording','fromHistory','schema','validate','draft','drafts','openDraft','preview','publish','coverage'] },
+        id: str('Lesson id'), mode: str('show, guide, try'), step: num('Current step, one-based. Prevents applying stale feedback.'),
+        text: str('Response or feedback'), role:str('teacher or student for ask'), attempt:str('Attempt identifier from state'), revision:num('Document revision from state'), pass: bool('Teacher review'), roles: S({ teacher: str('ai or human'), student: str('ai or human') }),
+        pace: num('0 instant, 0.5 fast, 1 normal, 2 slow'), title: str('Recording title'), tab: str('library, teach, tutor, report'),
+        program: { type: 'object' }, rev: num('Expected revision when updating a lesson') }),
+      run: async a => {
+        if (!app.agentControls && (['record','endRecording','publish','fromHistory','draft','drafts','openDraft','preview','ask','stopTurn'].includes(a.action) || (a.action==='get' && app.walkthroughs.user.some(w=>w.id===a.id))))
+          throw Error('Enable Agent controls for lesson authoring and reading local files.');
+        const state = await app.walkthroughs.action(a);
+        return name === 'ams_walkthrough' && a.action === 'start' ? { ...state, started: a.id } : state;
+      }
+    })) : []),
     { name: 'ams_brush', description: 'Brushes are code: brush({ id, label, roles, doc, params: { key: [min, max, default, doc] }, draw(ctx, e, p, k) { … } }). k is the brush kit: k.frames(e) → [{ x, y, nx, ny, speed, pressure }], k.smoothPath, k.spans(poly, y), k.rotatePts, k.segment(ctx, x1, y1, x2, y2), k.beginInk(ctx, e, { width, opacity }) … ctx.restore(), k.tracePath, k.draw(id, ctx, e, params), k.rng(), k.noise(x, y). action "list"; "get" {id} returns the source (built-ins too: read them to learn); "save" {source, to: library | drawing} (checked by compiling; built-in ids are refused — fork under a new id); "delete" {id}; "use" {id} on the selection or the current tool.', inputSchema: S({ action: str('list | get | save | delete | use'), id: str('Brush id'), source: str('Brush code'), to: str('library (default) or drawing') }, ['action']), run: (a) => {
       if (a.action === 'list') return Object.entries(BR).filter(([, b]) => !b.construction || b.custom).map(([id, b]) => ({ id, label: b.label, roles: b.roles, scope: isBuiltin(id) ? 'built-in' : b.scope || 'drawing', doc: b.doc, params: b.params.map(q => q.key) }));
       if (a.action === 'get') { const src = brushSource(a.id); if (!src) throw new Error(`No brush "${a.id}"`); return { id: a.id, source: src }; }
@@ -569,9 +613,11 @@ export function workbenchTools(app) {
       if (a.action === 'state') return { recording: I.capturing, steps: I.entries.length };
       return { recording: I.capturing, steps: I.steps() };
     } },
-    { name: 'ams_timeline', description: 'Takes on the timeline: action "list" (takes in Assets), "open" {id}, "play", "pause", "seek" {ms}, "summary" (a short-form cut of the open take, saved), "walkthrough" (make a live walkthrough from it), "export" {format: html | project | video | json, rate}. For cameras, shots, cuts and rendering a take frame by frame see ams_camera; for keyframes ams_keys; for whole films and explainers ams_film.', inputSchema: S({ action: str('list | open | play | pause | seek | summary | walkthrough | export'), id: str('Take asset id'), ms: num('Time in ms'), format: str('html | project | video | json'), rate: num('Video speed') }, ['action']), run: async (a) => {
+    { name: 'ams_timeline', description: 'Takes on the timeline: action "list" (takes in Assets), "state", "open" {id}, "close", "play", "pause", "seek" {ms}, "summary" (a short-form cut of the open take, saved), "walkthrough" (make a live walkthrough from it), "export" {format: html | project | video | json, rate}. For cameras, shots, cuts and rendering a take frame by frame see ams_camera; for keyframes ams_keys; for whole films and explainers ams_film.', inputSchema: S({ action: str('list | open | play | pause | seek | summary | walkthrough | export'), id: str('Take asset id'), ms: num('Time in ms'), format: str('html | project | video | json'), rate: num('Video speed') }, ['action']), run: async (a) => {
       const p = app.player;
       if (a.action === 'list') return (await app.assetStore.all()).filter(x => x.kind === 'take').map(x => ({ id: x.id, title: x.title, seconds: Math.round((x.meta?.duration || 0) / 1000), clips: x.meta?.clips }));
+      if (a.action === 'close') { p.close();return {open:false}; }
+      if (a.action === 'state') return {open:p.take?.title || null,t:Math.round(p.t),playing:p.playing,duration:p.duration};
       if (a.action === 'open') { await app.openTake(a.id); return { open: p.take.title, seconds: Math.round(p.duration / 1000) }; }
       // (the transport runs without a take: scores play on it)
       if (a.action === 'play') { p.play(); return { playing: true }; }
@@ -697,16 +743,18 @@ export function workbenchTools(app) {
       throw new Error('Unknown action');
     } },
     // Everything the keys and the command palette (Cmd+K, and / at the pointer) can do, by name: one registry, so nothing in the interface is out of reach here.
-    { name: 'ams_commands', description: 'List the studio commands (everything the shortcuts and the command palette do: frame the selection, fit the board, group, tools, panels, exports, …) with their ids and keys; query ranks them the way the palette does, with the current selection as context. Run one with ams_command.', inputSchema: S({ query: str('Words to search for, e.g. "fit" or "group"') }), run: (a) => {
+    { name: 'ams_commands', description: 'List the studio commands (everything the shortcuts and the command palette do: frame the selection, fit the board, group, tools, panels, exports, …) with their ids and keys; query ranks them the way the palette does, with the current selection as context. Run one with ams_command.', inputSchema: S({ query: str('Words to search for, e.g. "fit" or "group"'),offset:num('Skip earlier matches'), limit:num('Maximum results, 1 to 500') }), run: (a) => {
       const all = buildCommands(app), ctx = contextOf(app);
       const list = a.query ? rank(app, all, String(a.query), ctx) : all;
-      return { context: { selected: ctx.sel, hovered: ctx.hover }, commands: list.slice(0, 60).map(c => ({ id: c.id, name: c.name, category: c.category, keys: c.keys || undefined, hint: c.hint || undefined })), slash: slashCommands(app).map(c => ({ id: `/${c.name}`, args: c.args, doc: c.doc })) };
+      const offset=Math.max(0,Number(a.offset)||0), limit=Math.min(500,Math.max(1,Number(a.limit)||60));
+      return { context: { selected: ctx.sel, hovered: ctx.hover }, total:list.length, commands: list.slice(offset, offset+limit).map(c => ({ id: c.id, shortcutId:c.sc, name: c.name, category: c.category, keys: c.keys || undefined, hint: c.hint || undefined })), slash: slashCommands(app).map(c => ({ id: `/${c.name}`, args: c.args, doc: c.doc })) };
     } },
     { name: 'ams_command', description: 'Run a studio command by id or exact name (from ams_commands), a slash command ("/grid off"), or a plain phrase about the selection ("change the fill to red", "opacity 50", "ink brush", "hide it"). It acts on the current selection like the user\'s own key would.', inputSchema: S({ id: str('A command id (e.g. view.frameSelection), its name, or /name'), arg: str('Argument, for a slash command') }, ['id']), run: async (a) => {
       const id = String(a.id);
       if (id.startsWith('/')) { const [n, ...rest] = id.slice(1).split(/\s+/); const s = slashCommands(app).find(x => x.name === n); if (!s) throw new Error(`No slash command ${id}`); await s.run(a.arg ?? rest.join(' ')); return { ok: true, ran: `/${n}` }; }
-      const c = buildCommands(app).find(x => x.id === id || x.name === id) || intentCommand(app, id);
+      const c = buildCommands(app).find(x => x.id === id || x.sc === id || x.name === id) || intentCommand(app, id);
       if (!c) throw new Error(`No command “${id}” (ams_commands lists them)`);
+      app.emit('command', c.sc || c.id);
       await c.run();
       return { ok: true, ran: c.name };
     } },
@@ -792,7 +840,8 @@ export function initWorkbenchMCP(app) {
   const listTools = () => tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema: { ...inputSchema, properties: { ...(inputSchema.properties || {}), narrate: { type: 'string', description: 'Optional: one sentence shown to the user while this action plays' } } } }));
   app.sessions = app.sessions || new SessionRecorder(app);
   /** Run a tool the way a user would see it: guide cursor, narration, then the action. */
-  const callTool = async (name, args = {}, { replay = false, quiet = false } = {}) => {   // quiet: no guide cursor, no pauses (the quick command field)
+  const callTool = async (name, args = {}, { replay = false, quiet = false, task = false, signal } = {}) => {   // quiet: no guide cursor, no pauses (the quick command field)
+    signal?.throwIfAborted();
     // Names a model is likely to guess, mapped to the real tool (and what they are called with kept as is).
     const COMMANDS = { ams_duplicate: 'edit.duplicate', ams_group: 'edit.group', ams_ungroup: 'edit.ungroup', ams_select_all: 'edit.selectAll', ams_frame: 'view.frameSelection', ams_fit: 'view.fit' };
     const ALIAS = { ams_edit: 'ams_update', ams_modify: 'ams_update', ams_change: 'ams_update', ams_set: 'ams_update', ams_remove: 'ams_delete', ams_create: 'ams_add', ams_draw: 'ams_add', ams_move: 'ams_transform', ams_scale: 'ams_transform', ams_resize: 'ams_transform', ams_rotate: 'ams_transform' };
@@ -802,8 +851,10 @@ export function initWorkbenchMCP(app) {
     if (!t) { const near = Object.keys(byName).filter(n => n.split('_').some(w => w.length > 2 && name.includes(w))).slice(0, 6); throw new Error(`Unknown tool ${name}.${near.length ? ` Did you mean: ${near.join(', ')}?` : ''} ams_add draws, ams_update changes, ams_transform moves or scales, ams_delete removes, ams_command runs things like edit.duplicate`); }
     const { narrate, ...rest } = args || {};
     const g = app.guide;
+    // Lesson transport and inspections must not start agent takes, narrate over the tutor or record themselves.
+    if (['ams_learn','ams_walkthrough','ams_task'].includes(name)) return t.run(rest);
     app.emit('tool-call', name, rest, { replay, quiet, summary: summarize(name, rest) });
-    const inspection = (name === 'ams_physics' && (!rest.action || rest.action === 'state')) ||
+    const inspection = (name==='ams_sketch' && (!rest.action || rest.action==='inspect')) || (name === 'ams_physics' && (!rest.action || rest.action === 'state')) ||
       (name === 'ams_toolbar' && rest.shown === undefined) || (name === 'ams_circuit' && (!rest.action || ['list','inspect'].includes(rest.action))) ||
       (name === 'ams_body' && !['type','shape','collisionMask'].some(k => k in rest));
     const visible = !inspection && (!READ_ONLY.test(name) || rest.open);
@@ -822,13 +873,17 @@ export function initWorkbenchMCP(app) {
       }
     }
     try {
+      signal?.throwIfAborted();
+      const take = app.recorder?.take;
+      const capture = take?.source === 'lesson' ? { take, index: take.clips.length, args: structuredClone(rest),boards:app.store.doc.boards.map(b=>b.id) } : null;
       const out = await t.run(rest);
+      app.emit('tool-result', name, capture?.args || rest, out, capture);
       if (visible && !quiet && (name === 'ams_run_score' || (name === 'ams_exercise' && rest.load)) && !out?.error) await revealScore(g, app);
       return out;
     } catch (err) { app.log(`Agent ${name} failed: ${err.message}`, 'error'); throw err; }
     finally {
       // Showing an action may switch dock tabs; keep a conversation (Assistant) in view.
-      if (!direct) for (const [dock, id] of Object.entries(tabsBefore)) if (id === 'assistant' && app.docks.state.active[dock] !== id) { app.docks.state.active[dock] = id; app.docks.render(); }
+      if (!direct && !task && !['ams_panel','ams_layout','ams_command'].includes(name)) for (const [dock, id] of Object.entries(tabsBefore)) if (id === 'assistant' && app.docks.state.active[dock] !== id) { app.docks.state.active[dock] = id; app.docks.render(); }
     }
   };
   tools.push(
@@ -842,11 +897,12 @@ export function initWorkbenchMCP(app) {
   window.ams = { listTools, callTool, app, diagnostics: minutes => console.log(app.diagnostics?.(minutes)) };
 
   window.webmcp = window.ams;
+  window.ams.learn = args => callTool('ams_learn', args);
   window.ams.state = args => callTool('ams_controls', args);
   window.ams.act = args => callTool('ams_act', args);
   window.ams.readTurn = () => callTool('ams_pending');
   window.ams.answerTurn = (id, text) => callTool('ams_answer', { id, text });
-  try { window.ams.webTools = registerWebTools(navigator.modelContext, listTools(), callTool); }
+  try { window.ams.webTools = registerWebTools(globalThis.document?.modelContext || globalThis.navigator?.modelContext, listTools(), callTool); }
   catch (error) { console.warn('WebMCP unavailable', error); }
 
   if (!import.meta.env?.DEV) return;

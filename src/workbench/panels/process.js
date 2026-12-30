@@ -13,7 +13,7 @@ export function mountProcess(el, app) {
   const render = () => {
     const { doc } = app.store;
     el.innerHTML = '';
-    const scrub = h('input', { type: 'range', class: 'wb-range', min: 0, max: doc.stages.length, step: 1, value: Number.isFinite(app.view.upTo) ? app.view.upTo + 1 : doc.stages.length });
+    const scrub = h('input', { 'aria-label': 'Last visible stage', type: 'range', class: 'wb-range', min: 0, max: doc.stages.length, step: 1, value: Number.isFinite(app.view.upTo) ? app.view.upTo + 1 : doc.stages.length });
     const label = h('span', { class: 'wb-muted' }, Number.isFinite(app.view.upTo) ? `up to ${doc.stages[app.view.upTo]?.name || ''}` : 'all stages');
     scrub.addEventListener('input', () => {
       const v = Number(scrub.value);
