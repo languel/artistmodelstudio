@@ -98,9 +98,13 @@ export function polygonCentroid(pts) {
 /** A closed outline round enough to be a circle: its centre and radius, else null. */
 export function roundness(pts) {
   if (pts.length < 6) return null;
-  const { c } = polygonCentroid(pts);
+  const { c, area } = polygonCentroid(pts);
   const r = pts.map(q => Math.hypot(q[0] - c[0], q[1] - c[1]));
   const m = r.reduce((s, v) => s + v, 0) / r.length;
+  // A bar can have many samples on its rounded ends but none along
+  // the sides. Its vertices look equidistant while the disc is mostly
+  // empty. Require at least the area coverage of an inscribed hexagon.
+  if (area < 1.5 * Math.sqrt(3) * m * m - 1e-8) return null;
   const sd = Math.sqrt(r.reduce((s, v) => s + (v - m) ** 2, 0) / r.length);
   return m > 0 && sd / m < 0.08 ? { c, r: m } : null;
 }
@@ -145,7 +149,10 @@ function thin(pts, d) {
   const out = [pts[0]];
   for (let i = 1; i < pts.length - 1; i++) if (Math.hypot(pts[i][0] - out.at(-1)[0], pts[i][1] - out.at(-1)[1]) >= d) out.push(pts[i]);
   if (pts.length > 1) out.push(pts.at(-1));
-  return out.slice(0, 200);
+  // Cover the entire path. Truncating it creates a false closing edge
+  // across a closed outline and drops the tail of an open stroke.
+  if (out.length <= 200) return out;
+  return Array.from({ length: 200 }, (_, i) => out[Math.round(i * (out.length - 1) / 199)]);
 }
 
 /** Is a point (board pixels) inside a body (at rest), with a little slack for lines? */

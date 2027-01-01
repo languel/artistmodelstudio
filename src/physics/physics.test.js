@@ -25,6 +25,34 @@ describe('physics: what the drawing is', () => {
     expect(candidatesAt({ elements: [{ id: 'a', role: 'plane', points: circle(50, 50, 20) }, { id: 'b', role: 'plane', points: circle(50, 50, 20), ...auto }, { id: 'n', role: 'note', points: [[50, 50]] }] }, 'main', 50, 50)).toEqual(['a']);
   });
 
+  it('does not inflate rounded bars and narrow chain links into discs', () => {
+    for (const [half, radius, steps] of [[174, 7, 12], [15, 1.5, 6]]) {
+      const points = [-1, 1].flatMap(sign => Array.from({ length: steps + 1 }, (_, i) => {
+        const t = Math.PI * (i / steps - 0.5);
+        return [sign * (half + radius * Math.cos(t)), sign * radius * Math.sin(t)];
+      }));
+      const mark = { role: 'plane', path: 'straight', points };
+      const body = shapesOf(mark);
+      expect(body.shapes[0].kind).toBe('hull');
+      expect(bodyContains(body, 0, 0)).toBe(true);
+      expect(bodyContains(body, 0, half * 0.8)).toBe(false);
+      expect(shapesOf(mark, 'circle').shapes[0].kind).toBe('ball');
+    }
+    expect(roundness(circle(20, 40, 15, 6)).r).toBeCloseTo(15);
+  });
+
+  it('keeps the far side of dense outlines and both ends of long strokes', () => {
+    const mark = { role: 'plane', points: circle(0, 0, 220, 600), path: 'straight' };
+    const body = shapesOf(mark, 'chain');
+    expect(body.shapes.length).toBeLessThanOrEqual(200);
+    for (const [x, y] of [[220, 0], [-220, 0], [0, 220], [0, -220]]) {
+      expect(bodyContains(body, x, y)).toBe(true);
+    }
+    expect(bodyContains(body, 0, 0)).toBe(false);
+    const line = { role: 'line', path: 'straight', points: Array.from({ length: 450 }, (_, i) => [2 * i, 0]) };
+    expect(bodyContains(shapesOf(line), 898, 0)).toBe(true);
+  });
+
   it('finds circles, hulls and chains', () => {
     expect(roundness(circle(50, 60, 20)).r).toBeCloseTo(20, 0);
     const sq = [[0, 0], [10, 0], [10, 10], [0, 10], [5, 5]];

@@ -1,5 +1,5 @@
 import { springPath } from '../physics/links.js';
-import { frameAngle, frameAxes, frameBounds } from '../process/selectionFrame.js';
+import { frameAngle, frameAxes, frameBounds, isLinkBar } from '../process/selectionFrame.js';
 import { ROTATE_CURSOR, resizeCursor } from './icons.js';
 /**
  * The workbench canvas: an infinite surface with the artboard at its origin.
@@ -332,7 +332,7 @@ export class CanvasView {
       const ids = new Set([...this.selected, this.hovered].filter(Boolean));
       const text = css.getPropertyValue('--wb-text').trim() || '#ddd', panel = css.getPropertyValue('--wb-panel').trim() || '#222', accent = css.getPropertyValue('--wb-accent-2').trim() || '#c8664f';
       ctx.save(); ctx.lineWidth = 1;
-      for (const el of this.store.doc.elements) {
+      for (const el of doc.elements) {
         if (!ids.has(el.id)) continue;
         el.points.forEach((q, i) => {
           const [x, y] = this.toScreen(q[0], q[1]), on = sel.has(`${el.id}:${i}`);
@@ -522,7 +522,11 @@ export class CanvasView {
   }
 
   frame() {
-    const marks = this.store.doc.elements.filter(e => this.selected.has(e.id));
+    const doc = this.store.doc, posed = this.posed?.(doc);
+    // Transform handles edit the saved geometry. Suppress both drawing and
+    // hit testing when any selected mark is displaying a physics pose.
+    if (posed && posed.elements.some((e, i) => this.selected.has(e.id) && e !== doc.elements[i])) return null;
+    const marks = doc.elements.filter(e => this.selected.has(e.id));
     if (!marks.length) return null;
     const angle = frameAngle(marks[0]);
     const b = frameBounds(marks, angle);
@@ -531,7 +535,7 @@ export class CanvasView {
     // No pad: the frame passes through the points' centers, so a snapped selection's edges sit on grid lines.
     if (r - l < 24) { const c = (l + r) / 2; l = c - 12; r = c + 12; }
     if (btm - t < 24) { const c = (t + btm) / 2; t = c - 12; btm = c + 12; }
-    return { l, t, r, b: btm, bounds: b, angle };
+    return { l, t, r, b: btm, bounds: b, angle, bar: marks.length === 1 && isLinkBar(marks[0]) };
   }
 
   /**
@@ -671,7 +675,7 @@ export class CanvasView {
     ctx.strokeStyle = color;
     ctx.lineWidth = 1;
     ctx.globalAlpha = hd ? 0.9 : 0.35;
-    if (this.selected.size > 1 || hd) ctx.strokeRect(Math.round(f.l) + 0.5, Math.round(f.t) + 0.5, Math.round(f.r - f.l), Math.round(f.b - f.t));
+    if (!f.bar && (this.selected.size > 1 || hd)) ctx.strokeRect(Math.round(f.l) + 0.5, Math.round(f.t) + 0.5, Math.round(f.r - f.l), Math.round(f.b - f.t));
     // Keep the four corner handles visible, as on electronic parts.
     ctx.globalAlpha = 1;
     ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--wb-panel').trim() || '#222';
@@ -734,7 +738,7 @@ export class CanvasView {
 
   hitTop(wx, wy, accept) {
     const tol = 6 / this.cam.z;
-    const els = this.store.ordered().filter(e => this.editable(e));
+    const els = this.store.ordered(this.posed?.(this.store.doc) || this.store.doc).filter(e => this.editable(e));
     for (let i = els.length - 1; i >= 0; i--) {
       const e = els[i];
       if (accept && !accept(e)) continue;

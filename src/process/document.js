@@ -651,9 +651,9 @@ export class ProcessStore {
   }
 
   /** Elements in drawing order: stage order, then creation order within a stage. */
-  ordered() {
-    const rank = new Map(this.doc.stages.map((s, i) => [s.id, i]));
-    return this.doc.elements
+  ordered(doc = this.doc) {
+    const rank = new Map(doc.stages.map((s, i) => [s.id, i]));
+    return doc.elements
       .map((e, i) => [e, i])
       .sort((a, b) => (rank.get(a[0].stage) ?? 0) - (rank.get(b[0].stage) ?? 0) || a[1] - b[1])
       .map(([e]) => e);

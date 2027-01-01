@@ -146,7 +146,21 @@ export function createCore(R, scene, { beforeStep } = {}) {
     return Math.hypot((va?.x || 0) - (vb?.x || 0), (va?.y || 0) - (vb?.y || 0)) * ppm;
   };
 
+  // A fast pointer may be far beyond a strand's reach. Limit the spring
+  // extension at the actual grab point each step, including during a hold.
+  // Move both pin poses so pointer jumps do not inject kinematic velocity.
+  function pullLink(w, target) {
+    const body = w.getRigidBody(handleOf.get(grab.id)), pin = w.getRigidBody(grab.pin.handle);
+    const p = body.translation(), a = body.rotation(), c = Math.cos(a), s = Math.sin(a);
+    const x = p.x + c * grab.anchor.x - s * grab.anchor.y, y = p.y + s * grab.anchor.x + c * grab.anchor.y;
+    const dx = target.x - x, dy = target.y - y;
+    const scale = Math.min(1, m(16) / Math.hypot(dx, dy));
+    const pos = { x: x + dx * scale, y: y + dy * scale };
+    pin.setTranslation(pos, true);
+    pin.setNextKinematicTranslation(pos);
+  }
   function stepOnce(events) {
+    if (grab?.link) pullLink(world, grab.target);
     for (const b of followers) { const [x, y] = followAt(b.follow, (n + 1) * DT); world.getRigidBody(handleOf.get(b.id))?.setNextKinematicTranslation({ x: m(x), y: m(y) }); }
     before = events ? new Map(moving.map(id => [id, world.getRigidBody(handleOf.get(id))?.linvel()])) : null;
     beforeStep?.(bodyOf, ppm, DT);
@@ -240,10 +254,14 @@ export function createCore(R, scene, { beforeStep } = {}) {
         const pin = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y));
         const p = body.translation(), a = body.rotation(), c = Math.cos(a), s = Math.sin(a);
         const anchor = { x: (x - p.x) * c + (y - p.y) * s, y: (y - p.y) * c - (x - p.x) * s };
-        world.createImpulseJoint(R.JointData.spring(0, 120, 12, { x: 0, y: 0 }, anchor), pin, body, true);
-        grab = { id, pin };
+        const link = scene.bodies.find(b => b.id === id).link != null;
+        // Scale the spring to light links and use critical damping.
+        const k = link ? Math.min(120, body.mass() * 2400) : 120;
+        world.createImpulseJoint(R.JointData.spring(0, k, link ? 2 * Math.sqrt(k * body.mass()) : 12, { x: 0, y: 0 }, anchor), pin, body, true);
+        grab = { id, pin, link, anchor };
       }
-      grab.pin.setNextKinematicTranslation({ x, y });
+      if (grab.link) grab.target = { x, y };
+      else grab.pin.setNextKinematicTranslation({ x, y });
       body.wakeUp();
     },
     // Pose a paused assembly in a scratch world. Keep the clock, other bodies,
@@ -268,11 +286,18 @@ export function createCore(R, scene, { beforeStep } = {}) {
       }
       const preview = grab.preview;
       const target = { x: m(point[0]), y: m(point[1]) };
-      const pin = preview.getRigidBody(grab.pin.handle);
-      pin.setTranslation(target, true);
-      pin.setNextKinematicTranslation(target);
+      if (!grab.link) {
+        const pin = preview.getRigidBody(grab.pin.handle);
+        pin.setTranslation(target, true);
+        pin.setNextKinematicTranslation(target);
+      }
       preview.getRigidBody(handleOf.get(grab.id)).wakeUp();
-      for (let i = 0; i < (settle ? 24 : 6); i++) preview.step(queue, hooks);
+      // Strands already run extra solver passes. Keep pointer updates cheap.
+      const steps = settle ? 24 : grab.link ? 2 : 6;
+      for (let i = 0; i < steps; i++) {
+        if (grab.link) pullLink(preview, target);
+        preview.step(queue, hooks);
+      }
       for (const id of grab.assembly) {
         const src = preview.getRigidBody(handleOf.get(id)), dest = bodyOf(id);
         dest.setTranslation(src.translation(), true);

@@ -12,7 +12,7 @@ import { envelope, reveal, expired, nextChange, cutPath } from './envelope.js';
 import { BRUSHES, mulberry32, resolveParams, installLines, KIT } from './brushes.js';
 import { boardDoc, boardsOf, MAIN } from './boards.js';
 import { inkOn } from './document.js';
-import { frameAngle, frameBounds } from './selectionFrame.js';
+import { frameAngle, frameBounds, isLinkBar } from './selectionFrame.js';
 import { drawNote, noteProps, isRichNote } from './notes.js';
 import { txBeginFrame, txArm, txDisarm, txKnown, txBlit, txHash, txPpu } from './texture.js';
 
@@ -134,7 +134,12 @@ export function drawOutlines(ctx, elements, selected, hovered, selectColor, scal
     const angle = frameAngle(e), b = frameBounds(marks || [e], angle);
     const pad = 5 / scale;
     if (angle) ctx.rotate(angle);
-    if (b) ctx.strokeRect(b.x0 - pad, b.y0 - pad, b.x1 - b.x0 + pad * 2, b.y1 - b.y0 + pad * 2);
+    if (b && isLinkBar(e)) {
+      const w = b.x1 - b.x0 + 2 * pad, h = b.y1 - b.y0 + 2 * pad;
+      ctx.beginPath();
+      ctx.roundRect(b.x0 - pad, b.y0 - pad, w, h, h / 2);
+      ctx.stroke();
+    } else if (b) ctx.strokeRect(b.x0 - pad, b.y0 - pad, b.x1 - b.x0 + pad * 2, b.y1 - b.y0 + pad * 2);
     ctx.restore();
   }
 }

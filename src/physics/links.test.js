@@ -81,6 +81,41 @@ describe('physics connections', () => {
     });
   }
 
+  for (const live of [true, false]) {
+    it('keeps a loaded rope together during a fast ' + (live ? 'live' : 'paused') + ' drag around a wheel', () => {
+      const scene = sceneOf([
+        { id: 'weight', role: 'plane', points: [[220, 320], [260, 320], [260, 380], [220, 380]],
+          play: { phys: { type: 'dynamic' } } },
+        ...strand('rope', [240, 110], [240, 350], true),
+        { id: 'wheel', role: 'plane', play: { phys: { type: 'static', shape: 'circle' } },
+          points: Array.from({ length: 24 }, (_, i) => [190 + 50 * Math.cos(i * Math.PI / 12), 110 + 50 * Math.sin(i * Math.PI / 12)]) }
+      ]);
+      const core = createCore(R, scene), link = scene.bodies.find(b => b.link === 7);
+      const centres = new Map(scene.bodies.map(b => [b.id, b.c]));
+      let gap = 0, travel = 0;
+      try {
+        core.grab(link.id, link.c);
+        for (let f = 1; f <= 70; f++) {
+          const point = [240 - 200 * Math.sin(f / 12), link.c[1] - 200 * (1 - Math.cos(f / 12))];
+          if (live) core.grab(link.id, point);
+          else core.adjust(point, f === 70);
+          const p = core.to(live ? f / 60 : 0).poses;
+          const at = (id, anchor) => {
+            const i = core.moving.indexOf(id);
+            if (i < 0) return anchor;
+            return placeAt({ x: p[3 * i], y: p[3 * i + 1], a: p[3 * i + 2] }, centres.get(id), ...anchor);
+          };
+          const distance = ([x, y], [u, v]) => Math.hypot(x - u, y - v);
+          travel = Math.max(travel, distance(link.c, at(link.id, link.c)));
+          for (const j of scene.joints) gap = Math.max(gap, distance(at(j.a, j.anchor), at(j.b, j.anchor)));
+        }
+        core.grab(link.id, null);
+        expect(travel).toBeGreaterThan(50);
+        expect(gap).toBeLessThan(1);
+      } finally { core.free(); }
+    });
+  }
+
   it('keeps crossing strands separate and can pin both ends', () => {
     const scene = sceneOf([...strand('rope', [100, 100], [340, 100], true),
       ...strand('chain', [228, 40], [228, 220])]);
