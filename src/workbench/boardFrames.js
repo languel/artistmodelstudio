@@ -411,7 +411,7 @@ export class BoardFrames {
     }
   }
   /** A running sketch's control, now (what automation reads). */
-  getCtl(id, key) { const f = this.frames.get(id); const v = f?.vals?.[key]; if (v !== undefined) return v; const c = liveValues(this.app.store.doc.boards?.find(b => b.id === id)?.code || ''); return c[key]; }
+  getCtl(id, key) { const f = this.frames.get(id); const v = f?.vals?.[key]; if (v !== undefined) return v; const c = liveValues(boardById(this.app.store.doc,id)?.code || ''); return c[key]; }
   /** Set a running sketch's control without touching its code (automation: the code keeps its default). */
   setCtl(id, key, value) {
     const f = this.frames.get(id);

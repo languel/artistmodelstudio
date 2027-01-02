@@ -1,3 +1,5 @@
+import { semesters } from './semesters.js';
+import { liveValues, rewriteControl } from '../../process/controls.js';
 import { voices } from './voice.js';
 import { h } from '../ui.js';
 import { icon } from '../icons.js';
@@ -47,6 +49,22 @@ export function initializeUI(L) {
   });
   g.card.firstChild.addEventListener('pointerdown', e => { if (L.run && !e.target.closest('button,select')) L.run.positioned = true; });
   new ResizeObserver(() => position(L)).observe(app.stageArea);
+  // The learner can also change the setting in Code or use Undo. Retire
+  // feedback for the old value as soon as the sketch source changes.
+  app.store.subscribe(doc => {
+    const r = L.run, control = r?.wt.study?.control;
+    if (r?.wt.focusCircuit && !r.busy && !r.finished) {
+      const host = app.physical.mounted.get(r.state.arduino);
+      if (host) for (const el of g.controls.querySelectorAll('[data-sim-input]')) el.update(host.controls[el.dataset.simInput]);
+    }
+    if (!control || r.busy || r.finished || r.i<2) return;
+    const menu = g.controls.querySelector('[data-guide="learn:experiment"]');
+    if (menu && menu.value !== (liveValues(doc.artboard.code || '')[control[0]] ?? '')) {
+      r.result = null;
+      r.message = '';
+      L.showCard();
+    }
+  });
 }
 function position(L) {
   const r = L.run, app = L.app;
@@ -92,16 +110,92 @@ export function showCard(L) {
     else if (r.message) extra(r.message,'learn-feedback');
     if (s?.check?.kind === 'answer' && r.waiting) g.text.append(field('Your answer',r.attempt.answer, v => { r.attempt.answer = v; }));
     const practice = r.waiting && (s?.check || s?.until);
+    if (practice && r.error && !r.busy && ['show','do'].includes(r.attempt.help)) {
+      nodes.push(btn('Return to my work',()=>{
+        r.error = ''; r.message = ''; r.result = null;
+        L.showCard();
+      },{id:'resume-practice',primary:true}));
+    }
     if ((practice || r.busy) && s?.choices && !r.state.choice) nodes.push(row(...s.choices.map(choice =>
       btn(choice[0].toUpperCase() + choice.slice(1), () => L.action({action:'choose',text:choice}),{id:'choice-'+choice,disabled:r.busy}))));
+    if (r.wt.study?.control && r.i >= 2 && !r.busy) {
+      const [key,...options] = r.wt.study.control;
+      const name = key.replace(/[A-Z]/g, c => ' '+c.toLowerCase());
+      const value = liveValues(L.app.store.doc.artboard.code)[key];
+      const menu = pick(Object.fromEntries(options.map(v=>[v,v])),value,next=>{
+        r.wt.flushEditor(L.app,r.state);
+        const code = rewriteControl(L.app.store.doc.artboard.code,key,next);
+        L.app.store.updateBoard('main',{code});
+        L.app.frames.ctl('main',code);
+        if (L.app.activeBoard !== 'main') r.wt.focusStudy(L.app,r.state);
+        r.message = '';
+        r.result = null;
+        L.showCard();
+      }, name);
+      menu.dataset.guide = 'learn:experiment';
+      if (value === undefined) menu.selectedIndex = -1;
+      menu.disabled = value === undefined || r.mode === 'show';
+      nodes.push(row(sub(name[0].toUpperCase()+name.slice(1)),menu));
+    }
+    if (r.wt.focusCircuit && r.state.arduino && !r.busy && r.inputRow) {
+      const host = L.app.physical.mounted.get(r.state.arduino);
+      const inputs = row();
+      if (host) {
+        // A physical sensor already drives its bound input, e.g. the ball's proximity.
+        const bound = new Set(host.workbench.physics?.sensors?.map(s=>s.bindControl));
+        for (const part of host.diagram.parts.filter(p => !bound.has(p.id) && Object.hasOwn(host.controls,p.id))) {
+          const input = r.inputRow(host,part,true);
+          input.dataset.simInput = part.id;
+          input.prepend(sub(part.label || part.id));
+          const check = input.querySelector('[title="No echo"]');
+          if (check) {
+            const label = h('label',{class:'learn-sub'},'No echo');
+            check.after(label);
+            label.prepend(check);
+          }
+          // A checkbox changes the simulator on change, after the input event.
+          // Updating it earlier would restore its previous value before the edit.
+          const refresh = () => input.update(host.controls[part.id]);
+          input.querySelector('input[type=range]')?.addEventListener('input',refresh);
+          check?.addEventListener('change',refresh);
+          inputs.append(input);
+        }
+      }
+      if (inputs.childElementCount) nodes.push(inputs);
+      const views = L.app.canvas.w < 1000
+        ? [['Both','pair'],['Circuit','arduino'],['p5','p5'],['Arduino code','editor'],['p5 code','js']]
+        : [['Circuit + p5','pair'],['Arduino code','editor'],['p5 code','js']];
+      nodes.push(row(...views.map(([label,key]) => btn(label, () => r.wt.focusCircuit(L.app,r.state,key), {id:'sim-'+key})),
+        btn('Run again', async () => {
+          if (r.busy) return;
+          L.cancelTimer();
+          r.busy = true; r.waiting = true; r.result = null; r.message = ''; r.error = '';
+          L.showCard();
+          try {
+            r.wt.focusCircuit(L.app,r.state);
+            await r.wt.afterReset(L.app,r.state,r);
+          } catch (e) { return L.fail(r,e); }
+          finally { r.busy = false; }
+          L.showCard();
+        }, {id:'sim-run'})));
+    }
     if (r.turn) nodes.push(button('Stop '+r.turn,'stopTurn'));
     if (practice && !r.busy && !r.error && !r.turn) {
-      const actions = [button('Hint','hint')];
-      if (s.actions?.length || s.do) actions.push(button('Show me','show',{title:'Watch once, then return to your work'}),button('Do it for me','do'));
+      const solo = r.wt.study && r.mode === 'try' && !r.attempt.help;
+      const actions = solo ? [button('Get help','hint')] : [button('Hint','hint')];
+      if (!solo && (s.actions?.length || s.do)) actions.push(button('Show me','show',{title:'Watch once, then return to your work'}),button('Do it for me','do'));
       actions.push(button(s.check?.kind === 'review' ? 'Submit' : 'Assess',s.check?.kind === 'review' ? 'submit' : 'assess',{ primary: !r.result?.pass }));
       if (r.result) actions.push(button('Retry','retry'));
       actions.push(btn('Tutor', () => L.open('tutor'), { id:'tutor',title:'Ask for help or give feedback' }));
       nodes.push(row(...actions));
+    }
+    if (r.wt.focusStudy && r.state.editor && !r.busy) {
+      const boards = [['Sketch','main'],['Code',r.state.editor]];
+      if (r.state.notes && (r.state.separateBrief || L.app.canvas.w<860)) boards.push(['Brief',r.state.notes]);
+      nodes.push(row(...boards.map(([label,id],i) => btn(label, () => {
+        r.wt.focusStudy(L.app,r.state,id);
+        L.showCard();
+      }, {id:'study-'+i,cls:L.app.activeBoard===id ? 'on' : ''}))));
     }
     const choice=L.voice?L.voiceName:'off';
     const voice=pick({...voices,[choice]:r.voiceStatus || voices[choice]},choice,name=>L.chooseVoice(name),'Lesson voice');
@@ -148,19 +242,42 @@ function library(L, box) {
   }
   const list = L.list();
   const item = list.find(w => w.id === L.selected) || list[0];
-  const search = h('input',{type:'search', class:'wb-inline',placeholder:'Find a lesson', 'aria-label':'Find a lesson',value:L.query || ''});
+  const semester = semesters.find(s=>s.id===item.semester);
+  const study = semester?.lessons.find(w=>w.id===item.id)?.study;
+  const select = (id, clear = true) => {
+    L.selected = id;
+    if (clear) L.query = '';
+    L.refresh();
+    box.closest('.wb-dock-content')?.scrollTo(0,0);
+  };
+  const search = h('input',{type:'search', class:'wb-inline',placeholder:study ? 'Find a class' : 'Find a lesson', 'aria-label':'Find a lesson',value:L.query || ''});
   const choices = h('div',{class:'learn-list'});
   const render = () => {
     choices.replaceChildren();
-    for (const [label, filter] of [
+    const q = search.value.trim().toLowerCase();
+    if (!semester) {
+      const courses = semesters.filter(s=>s.title.toLowerCase().includes(q));
+      if (courses.length) choices.append(sub('Semesters'));
+      for (const s of courses) {
+        choices.append(btn(s.title,()=>select(s.lessons[0].id),{id:s.id.split('-')[0],cls:'learn-item'}));
+      }
+    }
+    let week;
+    const groups = semesters.map(s=>[s.title, w=>w.semester===s.id]);
+    for (const [label, filter] of semester ? [[semester.title, w => w.semester===semester.id]] : [
+      ...(q ? groups : []),
       ['Start here', w => ['flight','teach-tour','tour'].includes(w.id)],
       ['Your lessons', w => w.user],
-      ['Walkthroughs', w => !w.user && !w.script && !w.course && !['flight','teach-tour','tour'].includes(w.id)],
+      ['Walkthroughs', w => !w.user && !w.script && !w.course && !w.series && !['flight','teach-tour','tour'].includes(w.id)],
       ['Live courses', w => w.course], ['Performed scripts',w => w.script]]) {
-      const found = list.filter(w => filter(w) && (w.title + ' ' + w.summary).toLowerCase().includes(search.value.toLowerCase()));
+      const found = list.filter(w => filter(w) && [w.series,w.title,w.summary].join(' ').toLowerCase().includes(q));
       if (found.length) choices.append(sub(label));
       for (const w of found) {
-        const b = btn(w.title, () => { L.selected = w.id; L.refresh(); }, {id:'choose-' + w.id, title:w.summary || w.title,cls:'learn-item' + (w.id === item.id ? ' on' : '')});
+        if (w.group && week !== w.group) {
+          week = w.group;
+          choices.append(sub(week));
+        }
+        const b = btn(w.title, () => select(w.id, false), {id:'choose-' + w.id, title:w.series ? w.title + ' · ' + w.summary : w.summary || w.title,cls:'learn-item' + (w.id === item.id ? ' on' : '')});
         choices.append(b);
       }
     }
@@ -169,17 +286,44 @@ function library(L, box) {
   search.oninput = () => { L.query = search.value; render(); };
   render();
   const modes = row(...Object.entries(MODES).map(([mode,name]) => btn(name, () => L.start(item.id,{mode}),
-    {primary: mode === 'show',id:mode})));
+    {primary: !study?.circuit && mode === (study ? 'guide' : 'show'),id:mode})));
   const actions = row();
   if (item.user) actions.append(btn('Edit',() => { const w = L.user.find(w => w.id === item.id); L.edit(w,w.local); }),btn('Export',() => downloadLesson(readProgram(L.user.find(w=>w.id === item.id)))));
   else actions.append(btn('Copy link',async e => {
     const b = e.currentTarget, url = new URL(location.pathname,location.origin);
     url.searchParams.set('learn',item.id);
+    if (study?.circuit) url.searchParams.set('mode','guide');
     await navigator.clipboard.writeText(url.href);
     b.textContent = 'Copied';
   },{cls:'learn-link'}));
   if (item.script) actions.append(btn('Film tools',() => L.app.script.play(item.id.slice(7)),{title:'Run the original script with its timeline and notes'}));
-  box.append(h('div',{class:'learn-intro'}, h('h3',{},item.title), copy(item.summary), modes, actions),search,choices);
+  let notes;
+  if (study) {
+    box.append(row(btn('‹ All lessons',()=>select('flight'),{id:'all-lessons',cls:'learn-link'}),sub(semester.short)));
+  }
+  if (study?.circuit) {
+    actions.prepend(btn('Add simulation',async () => {
+      const project = await L.app.physical.example(study.circuit);
+      if (project) {
+        L.app.frames.update();
+        await L.app.physical.run(project.arduino.id);
+      }
+    },{id:'add-simulation',primary:true,title:'Add this circuit and its linked sketch to the current scene and run it'}));
+  } else if (study) {
+    const link = (label,href) => h('a',{href,target:'_blank',rel:'noopener',class:'learn-resource'},label);
+    const week = semester.weeks[study.week - 1];
+    notes = h('details',{}, h('summary',{},'Class plan'),copy(week.goal), week.reading && copy(week.reading), copy(week.discussion),
+      study.example && link(...week.reference),
+      study.demoCue && sub('Demo · '+study.demoTitle), study.demoCue && copy(study.demoCue),
+      sub('Studio'),copy(study.studio),sub('Critique'),copy(study.critique),
+      study.exit && sub('Exit question'), study.exit && copy(study.exit),copy(week.due));
+    actions.append(study.example ? link('Portfolio example',study.example) : link('Lecture notes',week.reference[1]));
+    if (study.demoLink) actions.append(link('Class demo',study.demoLink));
+    const related = list.find(w=>w.id==='course-'+study.related);
+    if (related) actions.append(btn('Also in Learn · '+related.title,()=>select(related.id),{cls:'learn-item',title:related.title}));
+  }
+  const buttons = study?.circuit ? [actions,modes] : [modes,actions];
+  box.append(h('div',{class:'learn-intro'}, h('h3',{},item.title), copy(item.summary), ...buttons, notes),search,choices);
 }
 
 function teach(L, box) {

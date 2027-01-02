@@ -47,6 +47,10 @@ function restoreView(app, v, full = true) {
   app.canvas.invalidate();
   app.renderChrome();
 }
+function evaluateCondition(step, app, state) {
+  const pass = !!step.until(app, state);
+  return { pass, message: step.outcome?.(state, pass) || step.waitLabel };
+}
 function snapshot(app, r) {
   return { doc: structuredClone(app.store.doc), view: view(app), scene: app.scenes.current.id,
     state: structuredClone(r.state), overlay:structuredClone(app.canvas.draft), reference: app.reference, draft: r.lessonDraft && structuredClone(r.lessonDraft) };
@@ -61,6 +65,8 @@ function reset(app, r, s) {
   app.canvas.draft = structuredClone(s.overlay) || null;
   r.state = structuredClone(s.state);
   r.lessonDraft = s.draft && structuredClone(s.draft);
+  // Simulation workers are live resources and cannot be stored in a checkpoint.
+  return r.wt.afterReset?.(app,r.state,r);
 }
 
 export class LessonSession {
@@ -235,7 +241,7 @@ export class LessonSession {
     this.note(rewind ? 'replay' : 'step');
     try {
       if (checkpoint) {
-        reset(app, r, checkpoint);
+        await reset(app, r, checkpoint);
         if (checkpoint.capture) this.demo.restore(checkpoint.capture);
       }
       // Bound checkpoint memory for long courses. Each entry includes camera, tools and layout.
@@ -279,7 +285,7 @@ export class LessonSession {
           else this.check('demonstration');
         }
       }
-      if (r.mode === 'try' && r.waiting) r.collapsed = true;
+      if (r.mode === 'try' && r.waiting && !r.wt.study) r.collapsed = true;
       r.busy = false;
       r.rehearsing=false;
       if (r.controller.signal.aborted) return;
@@ -352,8 +358,9 @@ export class LessonSession {
   check(source = 'attempt') {
     const r = this.run, s = this.exercise;
     if (r.busy && source === 'attempt') throw Error('Wait for the demonstration to finish.');
+    r.wt.flushEditor?.(this.app,r.state);
     const result = s.check ? assess(this.app, s.check, r.practice, r.attempt)
-      : s.until ? { pass: !!s.until(this.app,r.state), message: s.outcome?.(r.state) || s.waitLabel } : { pass: null, message: 'This step has no automatic check.' };
+      : s.until ? evaluateCondition(s,this.app,r.state) : { pass: null, message: 'This step has no automatic check.' };
     const via = r.attempt.assisted ? 'assisted' : source;
     r.result = { ...result, via };
     r.message = (result.pass === true ? (via === 'assisted' ? 'Completed with help. ' : 'Matched. ') : result.pass === false ? 'Try again. ' : '') + result.message;
@@ -371,31 +378,46 @@ export class LessonSession {
     r.attempt.help = action;
     if (action === 'hint') { r.message = s.hint || s.waitLabel || s.say; this.showCard(); return; }
     if (action === 'retry') {
-      reset(this.app, r, r.practice);
-      r.attempt = newAttempt(); r.result = null; r.error = ''; r.message = '';
+      r.busy = true;
+      try {
+        await reset(this.app, r, r.practice);
+        r.attempt = newAttempt(); r.result = null; r.error = ''; r.message = '';
+      } catch (e) { return this.fail(r,e); }
+      finally { r.busy = false; }
       this.showCard(); return;
     }
     if (!s.actions?.length && !s.do) { r.message = 'Awaiting a teacher demonstration.'; this.showCard(); return; }
     r.busy = true;
     if(!rehearsal) r.paused = false;
+    let attempt, prior;
     try {
-      const attempt = snapshot(this.app, r);
-      const prior=structuredClone(r.attempt);
-      reset(this.app, r, r.practice);
+      r.wt.flushEditor?.(this.app,r.state);
+      attempt = snapshot(this.app, r);
+      prior = structuredClone(r.attempt);
+      await reset(this.app, r, r.practice);
       r.attempt={ ...newAttempt(), assisted:true, help:action };
       this.showCard();
       await this.execute(s.actions);
       if (s.do) await s.do(this);
       if (action === 'show') {
         await this.delay(1400);
-        reset(this.app, r, attempt);
+        await reset(this.app, r, attempt);
         r.attempt = {...prior,help:'show'};
         r.result = null;
         r.message = 'Your work is back. Try the step yourself.';
       } else this.check('assisted');
       r.busy = rehearsal; r.error = '';
       this.showCard();
-    } catch (e) { if (rehearsal) throw e; this.fail(r,e); }
+    } catch (e) {
+      // A failed demonstration must not replace the student's work with the practice baseline.
+      if (attempt && prior && this.run === r && this.app.scenes.current.id === attempt.scene) {
+        try { await reset(this.app,r,attempt); }
+        catch (restoreError) { if (!r.controller.signal.aborted) e = restoreError; }
+        r.attempt = prior;
+      }
+      if (rehearsal) throw e;
+      this.fail(r,e);
+    }
   }
   submit(text, by=this.run.roles.student) {
     const r=this.run;

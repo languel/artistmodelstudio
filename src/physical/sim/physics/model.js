@@ -780,7 +780,7 @@ export function selectionBounds(scene, bodyIds, jointIds = []) {
       expand(b.x, b.y, b.r || 18);
     } else if (b.shape === "gear") {
       const geo = gearGeometry(b.teeth, b.module);
-      expand(b.x, b.y, geo.outerR);
+      expand(b.x, b.y, geo.tipR);
     } else if (b.shape === "box") {
       const hx = (b.w || 40) / 2;
       const hy = (b.h || 24) / 2;

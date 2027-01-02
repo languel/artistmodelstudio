@@ -1,0 +1,290 @@
+{
+  "version": 2,
+  "diagram": {
+    "version": 1,
+    "parts": [
+      {
+        "id": "board",
+        "type": "wokwi-arduino-uno",
+        "left": 0,
+        "top": 90,
+        "label": "Uno",
+        "attrs": {}
+      },
+      {
+        "id": "rR",
+        "type": "wokwi-resistor",
+        "left": 365,
+        "top": 170.35,
+        "label": "220 Ω",
+        "attrs": {
+          "value": "220"
+        }
+      },
+      {
+        "id": "ledR",
+        "type": "wokwi-led",
+        "left": 464,
+        "top": 121,
+        "label": "D9",
+        "attrs": {
+          "color": "red"
+        },
+        "flipX": true
+      },
+      {
+        "id": "rG",
+        "type": "wokwi-resistor",
+        "left": 365,
+        "top": 54.35,
+        "label": "220 Ω",
+        "attrs": {
+          "value": "220"
+        }
+      },
+      {
+        "id": "ledG",
+        "type": "wokwi-led",
+        "left": 464,
+        "top": 5,
+        "label": "D10",
+        "attrs": {
+          "color": "green"
+        },
+        "flipX": true
+      },
+      {
+        "id": "pot",
+        "type": "wokwi-potentiometer",
+        "left": 460,
+        "top": 256,
+        "label": "Balance",
+        "attrs": {}
+      },
+      {
+        "id": "btn",
+        "type": "wokwi-pushbutton",
+        "left": 342,
+        "top": 274,
+        "label": "Swap",
+        "attrs": {}
+      }
+    ],
+    "connections": [
+      [
+        "board:9",
+        "rR:1",
+        "#d95d44",
+        [
+          {
+            "x": 163,
+            "y": 73
+          },
+          {
+            "x": 326,
+            "y": 73
+          },
+          {
+            "x": 326,
+            "y": 176
+          }
+        ]
+      ],
+      [
+        "rR:2",
+        "ledR:A",
+        "#d95d44",
+        [
+          {
+            "x": 479,
+            "y": 176
+          }
+        ]
+      ],
+      [
+        "board:GND.1",
+        "ledR:C",
+        "#828891",
+        [
+          {
+            "x": 115.5,
+            "y": -29
+          },
+          {
+            "x": 533,
+            "y": -29
+          },
+          {
+            "x": 533,
+            "y": 176
+          },
+          {
+            "x": 489,
+            "y": 176
+          }
+        ]
+      ],
+      [
+        "board:10",
+        "rG:1",
+        "#388b7a",
+        [
+          {
+            "x": 153.5,
+            "y": 60
+          }
+        ]
+      ],
+      [
+        "rG:2",
+        "ledG:A",
+        "#388b7a",
+        [
+          {
+            "x": 479,
+            "y": 60
+          }
+        ]
+      ],
+      [
+        "board:GND.1",
+        "ledG:C",
+        "#828891",
+        [
+          {
+            "x": 115.5,
+            "y": -29
+          },
+          {
+            "x": 533,
+            "y": -29
+          },
+          {
+            "x": 533,
+            "y": 60
+          },
+          {
+            "x": 489,
+            "y": 60
+          }
+        ]
+      ],
+      [
+        "board:5V",
+        "pot:VCC",
+        "#c46a62",
+        [
+          {
+            "x": 160,
+            "y": 369
+          },
+          {
+            "x": 509,
+            "y": 369
+          }
+        ]
+      ],
+      [
+        "board:GND.2",
+        "pot:GND",
+        "#828891",
+        [
+          {
+            "x": 169.5,
+            "y": 358
+          },
+          {
+            "x": 489,
+            "y": 358
+          }
+        ]
+      ],
+      [
+        "board:A0",
+        "pot:SIG",
+        "#388b7a",
+        [
+          {
+            "x": 208,
+            "y": 347
+          },
+          {
+            "x": 499,
+            "y": 347
+          }
+        ]
+      ],
+      [
+        "board:2",
+        "btn:1.l",
+        "#668ca3",
+        [
+          {
+            "x": 236.5,
+            "y": 84
+          },
+          {
+            "x": 319,
+            "y": 84
+          },
+          {
+            "x": 319,
+            "y": 287
+          }
+        ]
+      ],
+      [
+        "board:GND.2",
+        "btn:2.l",
+        "#828891",
+        [
+          {
+            "x": 169.5,
+            "y": 357
+          },
+          {
+            "x": 306,
+            "y": 357
+          },
+          {
+            "x": 306,
+            "y": 326
+          },
+          {
+            "x": 329,
+            "y": 326
+          },
+          {
+            "x": 329,
+            "y": 306
+          }
+        ]
+      ]
+    ]
+  },
+  "controls": {
+    "pot": 235,
+    "btn": false
+  },
+  "canvas": {
+    "orthogonal": true,
+    "labels": true,
+    "snap": true
+  },
+  "arduino": "// Each branch has a 220 ohm resistor. Estimate on-current with\n// I = (5 V - LED forward voltage) / R. PWM changes the on-time.\nvoid setup() {\n  pinMode(2, INPUT_PULLUP);\n  pinMode(9, OUTPUT);\n  pinMode(10, OUTPUT);\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  int knob = analogRead(A0);\n  bool pressed = digitalRead(2) == LOW;\n  int red = map(knob, 0, 1023, 0, 255);\n  if (pressed) red = 255 - red;\n  int green = 255 - red;\n  analogWrite(9, red);\n  analogWrite(10, green);\n\n  Serial.print(knob); Serial.print(',');\n  Serial.print(pressed); Serial.print(',');\n  Serial.print(red); Serial.print(',');\n  Serial.println(green);\n  delay(35);\n}\n",
+  "api": "native",
+  "p5": {
+    "native": "// @receive knob pressed warm cool\n// DDA647 · Physical Computing · FA26\nconst paper = '#f6f1e5', ink = '#19383a', pale = '#dcded1';\nconst cider = '#df593e', leaf = '#187e70', honey = '#eba32d';\n\nfunction setup() {\n  createCanvas(480, 460);\n  pixelDensity(1);\n  frameRate(30);\n  textFont('monospace');\n}\n\nfunction label(words, x, y, size = 16, tone = ink) {\n  noStroke();\n  fill(tone);\n  textSize(size);\n  text(words, x, y);\n}\n\nfunction draw() {\n  background(paper);\n  textAlign(LEFT, CENTER);\n  label('02 · Button and LED crossfade', 24, 34, 21);\n  stroke(ink);\n  strokeWeight(1);\n  line(24, 61, 456, 61);\n  line(24, 404, 456, 404);\n  textAlign(CENTER, CENTER);\n  noStroke();\n  const s = ams.serial.signals;\n  if (!ams.serial.connected || s.knob == null) {\n    label('Waiting for the Uno', 240, 195, 22);\n    label('PComp settings → Run simulation', 240, 240);\n    label('Turn Balance. Hold Swap to trade sides.', 240, 432, 15);\n    return;\n  }\n  label('Turn Balance. Hold Swap to trade sides.', 240, 432, 15);\n  const duty = [s.warm, s.cool];\n  for (let i = 0; i < 2; i++) {\n    const x = 140 + i * 200;\n    const tone = i ? leaf : cider;\n    fill(pale);\n    circle(x, 202, 162);\n    fill(tone);\n    circle(x, 202, 160 * sqrt(duty[i] / 255));\n    label('D' + (9+i) + '  ' + round(100 * duty[i] / 255) + '%', x, 311, 21);\n  }\n  label('A0  ' + s.knob + (s.pressed ? '   /   swapped' : '   /   normal'), 240, 371, 18);\n}\n"
+  },
+  "workbench": {
+    "name": "02 · Button and LED crossfade",
+    "arduinoName": "sketch.ino",
+    "p5Name": "sketch.js"
+  },
+  "artifact": {
+    "source": "// Each branch has a 220 ohm resistor. Estimate on-current with\n// I = (5 V - LED forward voltage) / R. PWM changes the on-time.\nvoid setup() {\n  pinMode(2, INPUT_PULLUP);\n  pinMode(9, OUTPUT);\n  pinMode(10, OUTPUT);\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  int knob = analogRead(A0);\n  bool pressed = digitalRead(2) == LOW;\n  int red = map(knob, 0, 1023, 0, 255);\n  if (pressed) red = 255 - red;\n  int green = 255 - red;\n  analogWrite(9, red);\n  analogWrite(10, green);\n\n  Serial.print(knob); Serial.print(',');\n  Serial.print(pressed); Serial.print(',');\n  Serial.print(red); Serial.print(',');\n  Serial.println(green);\n  delay(35);\n}\n",
+    "buildKey": "// Each branch has a 220 ohm resistor. Estimate on-current with\n// I = (5 V - LED forward voltage) / R. PWM changes the on-time.\nvoid setup() {\n  pinMode(2, INPUT_PULLUP);\n  pinMode(9, OUTPUT);\n  pinMode(10, OUTPUT);\n  Serial.begin(9600);\n}\n\nvoid loop() {\n  int knob = analogRead(A0);\n  bool pressed = digitalRead(2) == LOW;\n  int red = map(knob, 0, 1023, 0, 255);\n  if (pressed) red = 255 - red;\n  int green = 255 - red;\n  analogWrite(9, red);\n  analogWrite(10, green);\n\n  Serial.print(knob); Serial.print(',');\n  Serial.print(pressed); Serial.print(',');\n  Serial.print(red); Serial.print(',');\n  Serial.println(green);\n  delay(35);\n}\n{}",
+    "hex": ":100000000C9462000C948A000C948A000C948A0070\r\n:100010000C948A000C948A000C948A000C948A0038\r\n:100020000C948A000C948A000C948A000C948A0028\r\n:100030000C948A000C948A000C948A000C948A0018\r\n:100040000C9420030C948A000C9490030C946A0383\r\n:100050000C948A000C948A000C948A000C948A00F8\r\n:100060000C948A000C948A000000000023002600F3\r\n:10007000290000000000240027002A0000000000E2\r\n:10008000250028002B0004040404040404040202D4\r\n:100090000202020203030303030301020408102007\r\n:1000A0004080010204081020010204081020000012\r\n:1000B0000008000201000003040700000000000027\r\n:1000C0000000FD0411241FBECFEFD8E0DEBFCDBF7E\r\n:1000D00011E0A0E0B1E0E2E1FBE002C005900D928A\r\n:1000E000A631B107D9F721E0A6E1B1E001C01D9228\r\n:1000F000AC3BB207E1F710E0C2E6D0E004C02197C4\r\n:10010000FE010E948105C136D107C9F70E94C203D2\r\n:100110000C9487050C940000833081F028F4813022\r\n:1001200099F08230A9F008958730A9F08830C9F09D\r\n:100130008430B1F4809180008F7D03C08091800075\r\n:100140008F7780938000089584B58F7784BD08955C\r\n:1001500084B58F7DFBCF8091B0008F778093B00006\r\n:1001600008958091B0008F7DF9CF1F93CF93DF93D7\r\n:10017000282F30E0F901E255FF4F8491F901E6564E\r\n:10018000FF4FD491F901EA57FF4FC491CC23A9F056\r\n:10019000162F81110E948C00EC2FF0E0EE0FFF1F54\r\n:1001A000E458FF4FA591B4918FB7F894EC911111D9\r\n:1001B00008C0D095DE23DC938FBFDF91CF911F91D4\r\n:1001C0000895DE2BF8CFCF93DF9390E0FC01E65645\r\n:1001D000FF4F24918A579F4FFC0184918823D1F0CF\r\n:1001E00090E0880F991FFC01EE58FF4FA591B49144\r\n:1001F000FC01E458FF4FC591D491623071F49FB770\r\n:10020000F8943C91822F809583238C93E8812E2B48\r\n:1002100028839FBFDF91CF9108958FB7F894EC9119\r\n:100220002E2B2C938FBFF6CF1F93CF93DF93182FD6\r\n:10023000EB0161E00E94E300209739F460E0812F38\r\n:10024000DF91CF911F910C94B500CF3FD10511F4F0\r\n:1002500061E0F5CFE12FF0E0E255FF4FE491E330AC\r\n:1002600031F140F4E130B1F0E230E1F0C038D105D5\r\n:100270007CF7E4CFE73029F1E83059F1E430B1F709\r\n:1002800080918000806280938000D0938B00C09327\r\n:100290008A0004C084B5806884BDC7BDDF91CF915A\r\n:1002A0001F91089584B5806284BDC8BDF7CF809149\r\n:1002B0008000806880938000D0938900C09388007C\r\n:1002C000EDCF8091B00080688093B000C093B30000\r\n:1002D000E5CF8091B00080628093B000C093B400FD\r\n:1002E000DDCF3FB7F89480911B0190911C01A09144\r\n:1002F0001D01B0911E0126B5A89B05C02F3F19F026\r\n:100300000196A11DB11D3FBFBA2FA92F982F882795\r\n:10031000BC01CD01620F711D811D911D42E0660F70\r\n:10032000771F881F991F4A95D1F70895AF92BF9202\r\n:10033000CF92DF92EF92FF920F931F93CF93DF93B1\r\n:100340006C017B018B01040F151FEB015E01AE18E0\r\n:10035000BF08C017D10759F06991D601ED91FC9102\r\n:100360000190F081E02DC6010995892B79F7C5012F\r\n:10037000DF91CF911F910F91FF90EF90DF90CF9081\r\n:10038000BF90AF900895FC01538D448D252F30E030\r\n:10039000842F90E0821B930B541710F0CF96089592\r\n:1003A00001970895FC01918D828D981761F0A28DBF\r\n:1003B000AE0FBF2FB11D5D968C91928D9F5F9F7385\r\n:1003C000928F90E008958FEF9FEF0895FC01918D3B\r\n:1003D000828D981731F0828DE80FF11D858D90E0A8\r\n:1003E00008958FEF9FEF0895FC01918D228D892F45\r\n:1003F00090E0805C9F4F821B91098F73992708952D\r\n:100400008FE191E00E94F40121E0892B09F420E0C2\r\n:10041000822F089580E090E0892B29F00E9400024D\r\n:1004200081110C9400000895FC01A48DA80FB92F30\r\n:10043000B11DA35ABF4F2C91848D90E001968F730C\r\n:100440009927848FA689B7892C93A089B1898C912B\r\n:10045000837080648C93938D848D981306C002887A\r\n:10046000F389E02D80818F7D80830895EF92FF9244\r\n:100470000F931F93CF93DF93EC0181E0888F9B8DC7\r\n:100480008C8D98131AC0E889F989808185FF15C081\r\n:100490009FB7F894EE89FF896083E889F9898081A4\r\n:1004A0008370806480839FBF81E090E0DF91CF9173\r\n:1004B0001F910F91FF90EF900895F62E0B8D10E095\r\n:1004C0000F5F1F4F0F731127E02E8C8D8E110CC004\r\n:1004D0000FB607FCFACFE889F989808185FFF5CF4F\r\n:1004E000CE010E941402F1CFEB8DEC0FFD2FF11D18\r\n:1004F000E35AFF4FF0829FB7F8940B8FEA89FB898C\r\n:1005000080818062CFCF682F8FE191E00C9436021A\r\n:10051000CF93DF93EC01888D8823B9F0AA89BB893A\r\n:10052000E889F9898C9185FD03C0808186FD0DC025\r\n:100530000FB607FCF7CF8C9185FFF2CF808185FF46\r\n:10054000EDCFCE010E941402E9CFDF91CF91089543\r\n:100550008F929F92AF92BF920F931F93CF93DF938F\r\n:10056000CDB7DEB7A1970FB6F894DEBF0FBECDBFF3\r\n:1005700019A2423008F44AE08E010F5D1F4F842E0D\r\n:10058000912CB12CA12CA50194010E944905E62FC4\r\n:10059000B901CA01EA3044F5E05DD801EE938D015E\r\n:1005A000232B242B252B79F790E080E0109769F01E\r\n:1005B000FD0101900020E9F73197AF014A1B5B0B69\r\n:1005C000BD018FE191E00E949601A1960FB6F894CB\r\n:1005D000DEBF0FBECDBFDF91CF911F910F91BF90B6\r\n:1005E000AF909F908F900895E95CD7CFCF92DF9224\r\n:1005F000EF92FF92CF93DF9397FF19C06B017C01BD\r\n:100600008DE20E948302EC0166277727CB016C19EB\r\n:100610007D098E099F094AE00E94A8028C0F9D1F48\r\n:10062000DF91CF91FF90EF90DF90CF9008954AE057\r\n:10063000DF91CF91FF90EF90DF90CF900C94A802C4\r\n:100640001F920F920FB60F9211242F933F938F9307\r\n:100650009F93AF93BF938091170190911801A09140\r\n:100660001901B0911A013091160123E0230F2D37A3\r\n:1006700058F50196A11DB11D209316018093170115\r\n:1006800090931801A0931901B0931A0180911B0156\r\n:1006900090911C01A0911D01B0911E010196A11D18\r\n:1006A000B11D80931B0190931C01A0931D01B09379\r\n:1006B0001E01BF91AF919F918F913F912F910F900C\r\n:1006C0000FBE0F901F90189526E8230F0296A11DCC\r\n:1006D000B11DD2CF1F920F920FB60F9211242F93FC\r\n:1006E0003F934F935F936F937F938F939F93AF93BA\r\n:1006F000BF93EF93FF938FE191E00E941402FF916B\r\n:10070000EF91BF91AF919F918F917F916F915F9189\r\n:100710004F913F912F910F900FBE0F901F90189502\r\n:100720001F920F920FB60F9211242F938F939F93C6\r\n:10073000EF93FF93E0912F01F09130018081E091E0\r\n:100740003501F091360182FD1BC090818091380106\r\n:100750008F5F8F7320913901821741F0E09138014A\r\n:10076000F0E0E15EFE4F958F80933801FF91EF91AD\r\n:100770009F918F912F910F900FBE0F901F90189502\r\n:100780008081F4CF789484B5826084BD84B5816023\r\n:1007900084BD85B5826085BD85B5816085BD80914C\r\n:1007A0006E00816080936E001092810080918100C4\r\n:1007B00082608093810080918100816080938100BC\r\n:1007C000809180008160809380008091B10084607E\r\n:1007D0008093B1008091B00081608093B0008091DF\r\n:1007E0007A00846080937A0080917A00826080939E\r\n:1007F0007A0080917A00816080937A0080917A00FB\r\n:10080000806880937A001092C10062E082E00E94CA\r\n:10081000E30061E089E00E94E30061E08AE00E9479\r\n:10082000E300E0912F01F091300182E08083E091BC\r\n:100830002B01F0912C011082E0912D01F0912E01FD\r\n:100840008FEC808310923701E0913301F0913401F5\r\n:1008500086E08083E0913101F091320180818061F6\r\n:100860008083E0913101F091320180818860808342\r\n:10087000E0913101F0913201808180688083E091C4\r\n:100880003101F091320180818F7D808388248A94A8\r\n:1008900023E0922EA12CB12C30E0632E30E0732E99\r\n:1008A00020E420937C0080917A00806480937A0019\r\n:1008B00080917A0086FDFCCFC0917800D0917900BC\r\n:1008C000E0EBF0E08491ECE9F0E01491E8E8F0E08E\r\n:1008D0000491002309F48EC081110E948C00E02F46\r\n:1008E000F0E0EE0FFF1FE859FF4FA591B4918C91F6\r\n:1008F000182391E080E009F490E0092F182F1801E7\r\n:10090000F1E02F266E010D2E000CEE08FF082FEFF0\r\n:1009100030E0DE010E947A05A50194010E942A05BB\r\n:10092000E901012B21F4CFEFD0E0C21BD30B0FEF75\r\n:1009300010E00C1B1D0BBE0189E00E941401B801E0\r\n:100940008AE00E941401C701B6010E94F6028CE2FF\r\n:100950000E948302B101330C880B990B0E94F602AE\r\n:100960008CE20E948302BE01DD0F880B990B0E946E\r\n:10097000F6028CE20E948302B801110F880B990BDA\r\n:100980000E94F60242E050E062E171E08FE191E006\r\n:100990000E9496010E9471011B012C0183E2C82E66\r\n:1009A000D12CE12CF12C0E94710162197309840988\r\n:1009B0009509683E734081059105A8F321E0C21AAC\r\n:1009C000D108E108F10888EE280E83E0381E411CAA\r\n:1009D000511CC114D104E104F10429F7611471041C\r\n:1009E00009F45ECF0E940002882309F459CF0E94C7\r\n:1009F000000056CF10E000E082CFEFE1F1E013827B\r\n:100A0000128288EE93E0A0E0B0E084839583A68311\r\n:100A1000B78384E091E09183808385EC90E09587B3\r\n:100A2000848784EC90E09787868780EC90E0918BB8\r\n:100A3000808B81EC90E0938B828B82EC90E0958BA5\r\n:100A4000848B86EC90E0978B868B118E128E138EA2\r\n:100A5000148E0895052E97FB1EF400940E94410504\r\n:100A600057FD07D00E94490507FC03D04EF40C94B3\r\n:100A7000410550954095309521953F4F4F4F5F4F21\r\n:100A8000089590958095709561957F4F8F4F9F4FFA\r\n:100A90000895A1E21A2EAA1BBB1BFD010DC0AA1FBF\r\n:100AA000BB1FEE1FFF1FA217B307E407F50720F0D7\r\n:100AB000A21BB30BE40BF50B661F771F881F991F52\r\n:100AC0001A9469F760957095809590959B01AC019B\r\n:100AD000BD01CF010895A29FB001B39FC001A39FA4\r\n:100AE000700D811D1124911DB29F700D811D112467\r\n:100AF000911D08950E946B05B7FF0895821B930B0B\r\n:100B00000895EE0FFF1F0590F491E02D0994F894DD\r\n:020B1000FFCF15\r\n:100B12000000000036029601C3018802F401D201EE\r\n:060B2200E6010D0A0000CF\r\n:00000001FF\r\n",
+    "compiler": "local"
+  }
+}

@@ -249,5 +249,80 @@
     "name": "Relay · motion & light AC porch lamp",
     "project": "examples/relay-night-lamp.json",
     "folder": "Outputs"
+  },
+  {
+    "name": "01 · Three LED clocks",
+    "project": "examples/dda647/01.json",
+    "folder": "DDA647 · FA26"
+  },
+  {
+    "name": "02 · Button and LED crossfade",
+    "project": "examples/dda647/02.json",
+    "folder": "DDA647 · FA26"
+  },
+  {
+    "name": "03 · Photoresistor fade",
+    "project": "examples/dda647/03.json",
+    "folder": "DDA647 · FA26"
+  },
+  {
+    "name": "04 · Three distance zones",
+    "project": "examples/dda647/04.json",
+    "folder": "DDA647 · FA26"
+  },
+  {
+    "name": "05 · NeoPixel chase",
+    "project": "examples/dda647/05.json",
+    "folder": "DDA647 · FA26"
+  },
+  {
+    "name": "06 · Tilt cuff",
+    "project": "examples/dda647/06.json",
+    "folder": "DDA647 · FA26"
+  },
+  {
+    "name": "07 · Serial drawing",
+    "project": "examples/dda647/07.json",
+    "folder": "DDA647 · FA26"
+  },
+  {
+    "name": "08 · DC motor reversal",
+    "project": "examples/dda647/08.json",
+    "folder": "DDA647 · FA26"
+  },
+  {
+    "name": "09 · Stepper motor control",
+    "project": "examples/dda647/09.json",
+    "folder": "DDA647 · FA26"
+  },
+  {
+    "name": "10 · Two meshing gears",
+    "project": "examples/dda647/10.json",
+    "folder": "DDA647 · FA26"
+  },
+  {
+    "name": "11 · Four-bar linkage",
+    "project": "examples/dda647/11.json",
+    "folder": "DDA647 · FA26"
+  },
+  {
+    "name": "12 · Servo and Scotch yoke",
+    "project": "examples/dda647/12.json",
+    "folder": "DDA647 · FA26"
+  },
+  {
+    "name": "13 · Proximity gate",
+    "project": "examples/dda647/13.json",
+    "folder": "DDA647 · FA26"
+  },
+  {
+    "name": "14 · Ultrasonic timeout",
+    "project": "examples/dda647/14.json",
+    "folder": "DDA647 · FA26"
+  },
+  {
+    "name": "15 · Night bloom",
+    "project": "examples/dda647/15.json",
+    "folder": "DDA647 · FA26"
   }
 ]

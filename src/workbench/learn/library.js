@@ -5,6 +5,7 @@ import { coverage, targets } from './actions.js';
 import { LESSONS } from '../lessons.js';
 import { initializeUI, mountLearn, showCard, welcome } from './ui.js';
 import { saveDraft, readDrafts, dropDraft } from './drafts.js';
+import { semesters, semesterLessons } from './semesters.js';
 import { TOURS } from './tours.js';
 
 const clone = x => structuredClone(x);
@@ -26,7 +27,11 @@ export class Library extends LessonSession {
     const q = new URLSearchParams(location.search);
     const id = q.get('learn');
     if (this.run || this.app.embed) return;
-    if (id && this.all().some(w => !w.user && w.id === id)) {
+    const semester = semesters.find(s=>s.id===id);
+    if (semester) {
+      this.selected = semester.lessons[0].id;
+      this.open();
+    } else if (id && this.all().some(w => !w.user && w.id === id)) {
       this.selected = id;
       await this.start(id, { mode: ['guide','try'].includes(q.get('mode')) ? q.get('mode') : 'show' });
     } else if (q.has('learn')) this.open();
@@ -57,12 +62,12 @@ export class Library extends LessonSession {
     this.refresh();
   }
   all() {
-    return [...TOURS, ...this.legacy, ...this.user,
+    return [...TOURS, ...semesterLessons, ...this.legacy, ...this.user,
       ...LESSONS.map(l => ({ ...l, lessonId: l.id, id: 'course-' + l.id, course: true, steps: [] })),
       ...Array.from(this.app.script?.scripts?.values() || []).map(sc => ({ id: 'script-' + sc.id, title: sc.title, summary: sc.summary,
         lessonId: sc.lesson, script: true, steps: sc.cues.map(c => ({ say: c.say || 'Follow the pointer.', hold: c.hold, scriptCue: c })) }))];
   }
-  list() { return this.all().map(({ id, title, summary, steps, user, course, script, rev }) => ({ id, title, summary, steps: steps.length, user: !!user, course, script, rev })); }
+  list() { return this.all().map(({ id, title, summary, series, semester, group, steps, user, course, script, rev }) => ({ id, title, summary, series, semester, group, steps: steps.length, user: !!user, course, script, rev })); }
   async publish(program, { local = false, rev } = {}) {
     const p = readProgram(program);
     const old = this.all().find(w => w.id === p.id);
